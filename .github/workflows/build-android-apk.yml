@@ -1,0 +1,52 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_home_url:
+        description: "Live HTTPS URL for the Android APK"
+        required: false
+        default: "https://businesshisab.pages.dev/"
+  push:
+    paths:
+      - "android-apk/**"
+      - ".github/workflows/build-android-apk.yml"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure live App URL if provided
+        if: ${{ github.event.inputs.app_home_url != '' }}
+        run: |
+          sed -i 's|"https://businesshisab.pages.dev/"|"${{ github.event.inputs.app_home_url }}"|g' android-apk/app/build.gradle
+
+      - name: Build Debug & Release APKs
+        working-directory: android-apk
+        run: gradle assembleDebug assembleRelease
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeraBusinessHub-debug-apk
+          path: android-apk/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload Release Unsigned APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeraBusinessHub-release-unsigned-apk
+          path: android-apk/app/build/outputs/apk/release/*.apk

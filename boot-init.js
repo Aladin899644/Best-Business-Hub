@@ -1,0 +1,19 @@
+(function () {
+  var extRe = /(?:chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\//i;
+  window.addEventListener("error", function (ev) {
+    var src = String((ev && ev.filename) || "");
+    var stack = String((ev && ev.error && ev.error.stack) || "");
+    if (extRe.test(src) || extRe.test(stack)) {
+      ev.preventDefault();
+      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener("unhandledrejection", function (ev) {
+    var reason = ev && ev.reason;
+    var stack = String((reason && reason.stack) || reason || "");
+    if (extRe.test(stack)) {
+      ev.preventDefault();
+      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+    }
+  }, true);
+})();

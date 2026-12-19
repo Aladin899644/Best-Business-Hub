@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.cloud-storage/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+tmp_test.js

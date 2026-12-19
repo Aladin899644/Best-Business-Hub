@@ -1,0 +1,6 @@
+{
+  "name": "সেরা বিজনেস হাব | Sera Business Hub",
+  "description": "ছোট ব্যবসার পণ্য তালিকা, স্টক, বিক্রি, লাভ, বাকি খাতা, Cloud Storage এবং Jarvis AI Agent পরিচালনার ওয়েব অ্যাপ।",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

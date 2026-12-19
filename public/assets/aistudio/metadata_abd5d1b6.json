@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS Home Control",
+  "description": "Cybernetic Cyan 3D Local & Universal HUD for secure Windows 11 PC and Android remote control with bilingual Bengali and English Voice AI.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

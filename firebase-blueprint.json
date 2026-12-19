@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Inventory product item owned by a business user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase UID", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "description": "Product name", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "description": "Product category", "maxLength": 120 },
+        "barcode": { "type": "string", "description": "Normalized barcode string", "maxLength": 80 },
+        "productType": { "type": "string", "enum": ["general", "electronics"], "maxLength": 32 },
+        "stock": { "type": "number", "description": "Current stock quantity" },
+        "buyPrice": { "type": "number", "description": "Unit buying price in BDT" },
+        "sellPrice": { "type": "number", "description": "Unit selling price in BDT" },
+        "img": { "type": "string", "description": "Optional base64 image data URL", "maxLength": 900000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "name", "category", "stock", "buyPrice", "sellPrice", "createdAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Completed product sale record with payment method.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "quantity": { "type": "number" },
+        "buyPrice": { "type": "number" },
+        "sellPrice": { "type": "number" },
+        "profit": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "trxId": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "date": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "productId", "productName", "quantity", "buyPrice", "sellPrice", "profit", "paymentMethod", "date"]
+    },
+    "ComputerService": {
+      "title": "ComputerService",
+      "description": "Computer service, repair, typing, or printing job entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "type": { "type": "string", "maxLength": 40 },
+        "qty": { "type": "number" },
+        "details": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "name", "price", "createdAt"]
+    },
+    "SchoolStudent": {
+      "title": "SchoolStudent",
+      "description": "School or college student entry with optional custom answers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "className": { "type": "string", "maxLength": 80 },
+        "fee": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "answers": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "schoolName", "name", "createdAt"]
+    },
+    "SchoolFormQuestion": {
+      "title": "SchoolFormQuestion",
+      "description": "Custom field definition for the School & College student form.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "question", "createdAt"]
+    },
+    "SchoolDocument": {
+      "title": "SchoolDocument",
+      "description": "Word document printing record for schools/colleges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "blobId": { "type": "string", "maxLength": 128 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "pages": { "type": "number" },
+        "pricePerPage": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "schoolName", "fileName", "pages", "pricePerPage", "totalPrice", "createdAt"]
+    },
+    "PrintOrder": {
+      "title": "PrintOrder",
+      "description": "Card and photo print customer order.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "maxLength": 120 },
+        "qty": { "type": "number" },
+        "price": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "name", "price", "createdAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "bKash or Nagad agent transaction entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["cash-in", "cash-out", "payment", "send-money", "bill-pay", "float"] },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 400 },
+        "sourceColl": { "type": "string", "maxLength": 64 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "type", "amount", "createdAt"]
+    },
+    "DueRecord": {
+      "title": "DueRecord",
+      "description": "Customer due ledger entry (credit sale or payment received).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["due", "paid"] },
+        "entryType": { "type": "string", "enum": ["due", "payment"] },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
+        "note": { "type": "string", "maxLength": 400 },
+        "receiptNo": { "type": "string", "maxLength": 64 },
+        "sourceColl": { "type": "string", "maxLength": 64 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "paidAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "name", "amount", "status", "createdAt"]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Shop profile, wallet numbers, accounting rates, and online catalog toggle.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 200 },
+        "businessPhone": { "type": "string", "maxLength": 32 },
+        "businessAddress": { "type": "string", "maxLength": 400 },
+        "businessBkash": { "type": "string", "maxLength": 32 },
+        "businessBkashType": { "type": "string", "enum": ["Personal", "Merchant", "Agent"] },
+        "businessBkashVerified": { "type": "boolean" },
+        "businessBkashVerifiedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "businessNagad": { "type": "string", "maxLength": 32 },
+        "businessNagadType": { "type": "string", "enum": ["Personal", "Merchant", "Agent"] },
+        "businessNagadVerified": { "type": "boolean" },
+        "businessNagadVerifiedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "bkashOpeningBalance": { "type": "number" },
+        "bkashCommissionRate": { "type": "number" },
+        "nagadOpeningBalance": { "type": "number" },
+        "nagadCommissionRate": { "type": "number" },
+        "onlineEnabled": { "type": "boolean" },
+        "onlineDistrict": { "type": "string", "maxLength": 64 },
+        "shopType": { "type": "string", "enum": ["studio", "grocery"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid"]
+    },
+    "OnlineProduct": {
+      "title": "OnlineProduct",
+      "description": "Public district catalog listing synced from a user's product.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sourceProductId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 120 },
+        "sellPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "img": { "type": "string", "maxLength": 900000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["ownerUid", "sourceProductId", "district", "name", "category", "sellPrice", "stock", "img", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "User inventory products."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "User sales history."
+    },
+    "/computerServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/ComputerService" },
+      "description": "User computer service jobs."
+    },
+    "/schoolStudents/{studentId}": {
+      "schema": { "$ref": "#/entities/SchoolStudent" },
+      "description": "User school student entries."
+    },
+    "/schoolFormQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/SchoolFormQuestion" },
+      "description": "User custom school form fields."
+    },
+    "/schoolDocuments/{documentId}": {
+      "schema": { "$ref": "#/entities/SchoolDocument" },
+      "description": "User Word document print logs."
+    },
+    "/printOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PrintOrder" },
+      "description": "User card/photo print orders."
+    },
+    "/bkashTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "User bKash agent ledger."
+    },
+    "/nagadTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "User Nagad agent ledger."
+    },
+    "/dueLedger/{dueId}": {
+      "schema": { "$ref": "#/entities/DueRecord" },
+      "description": "User due ledger records."
+    },
+    "/businessSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "User shop and wallet accounting settings."
+    },
+    "/onlineProducts/{listingId}": {
+      "schema": { "$ref": "#/entities/OnlineProduct" },
+      "description": "Public district-level online product listings."
+    }
+  }
+}

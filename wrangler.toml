@@ -1,0 +1,34 @@
+name = "sera-business-hub"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "."
+
+[vars]
+ENVIRONMENT = "production"
+FIREBASE_PROJECT_ID = "gen-lang-client-0050429980"
+FIREBASE_AUTH_DOMAIN = "gen-lang-client-0050429980.firebaseapp.com"
+FIREBASE_DATABASE_ID = "ai-studio-business-d3116d84-5b83-4553-9b41-ce75173d8ffe"
+BKASH_SANDBOX = "false"
+NAGAD_SANDBOX = "false"
+
+# Bind your Cloudflare D1 database:
+# Create with: npx wrangler d1 create sera-business-hub-db
+# Apply migrations: npx wrangler d1 migrations apply sera-business-hub-db --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "sera-business-hub-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Required Cloudflare Pages / Workers Secrets (set via `npx wrangler pages secret put <NAME>`):
+# - BKASH_APP_KEY
+# - BKASH_APP_SECRET
+# - BKASH_USERNAME
+# - BKASH_PASSWORD
+# - BKASH_BASE_URL (optional override; defaults to https://tokenized.pay.bka.sh/v1.2.0-beta or sandbox)
+# - NAGAD_MERCHANT_ID
+# - NAGAD_MERCHANT_NUMBER
+# - NAGAD_PUBLIC_KEY
+# - NAGAD_PRIVATE_KEY
+# - NAGAD_BASE_URL (official onboarding URL from Nagad merchant documentation)
+# - PAYMENT_CALLBACK_SECRET (HMAC secret for internal callback state signature; set random 32+ byte secret)
+# - FIREBASE_API_KEY
+# - ADMIN_EMAIL
