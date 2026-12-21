@@ -7453,12 +7453,50 @@ function hubSourceNewestMtime() {
   return newest;
 }
 
+// Content-hash stale check. Mtime comparison alone failed live
+// 2026-12-21: after AI Studio sync the tools grid still showed 29
+// tools (new NID scanner missing) because synced source files can
+// carry timestamps older than the existing dist bundle. Hash the
+// source tree contents and compare with the hash recorded at build
+// time; a missing hash file (old bundle) also forces one rebuild.
+const HUB_HASH_FILE = path.join(HUB_DIST_DIR, ".hub-source-hash");
+let hubHashCache = { key: "", hash: "" };
+function hubSourceHash() {
+  const newest = hubSourceNewestMtime();
+  if (hubHashCache.hash && hubHashCache.key === String(newest)) return hubHashCache.hash;
+  const hash = crypto.createHash("sha256");
+  const addFile = (file) => {
+    try {
+      hash.update(path.relative(__dirname, file));
+      hash.update(fs.readFileSync(file));
+    } catch {}
+  };
+  const walk = (dir) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else addFile(full);
+    }
+  };
+  walk(path.join(__dirname, "src"));
+  addFile(path.join(__dirname, "hub.html"));
+  addFile(path.join(__dirname, "vite.config.mts"));
+  addFile(path.join(__dirname, "package.json"));
+  const digest = hash.digest("hex");
+  hubHashCache = { key: String(newest), hash: digest };
+  return digest;
+}
+
 function hubBundleStale() {
   try {
-    const builtAt = fs.statSync(HUB_INDEX_FILE).mtimeMs;
-    return hubSourceNewestMtime() > builtAt;
+    if (!fs.existsSync(HUB_INDEX_FILE)) return true;
+    const recorded = fs.readFileSync(HUB_HASH_FILE, "utf8").trim();
+    return recorded !== hubSourceHash();
   } catch {
-    return true; // missing bundle
+    return true; // missing bundle or hash record
   }
 }
 
@@ -7482,6 +7520,9 @@ function ensureHubBuilt() {
           return resolve(fs.existsSync(HUB_INDEX_FILE));
         }
         const ok = fs.existsSync(HUB_INDEX_FILE);
+        if (ok) {
+          try { fs.writeFileSync(HUB_HASH_FILE, hubSourceHash()); } catch {}
+        }
         console.log(ok ? "[studio-hub] Build completed." : "[studio-hub] Build finished without dist/hub.html.");
         return resolve(ok);
       }

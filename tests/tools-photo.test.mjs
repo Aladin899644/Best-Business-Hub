@@ -345,6 +345,24 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
 ok(bgSrc.includes("704 / Math.min(w, h)"), "MODNet input raised to 704 shortest edge");
 ok(bgSrc.includes("suppressFringeSpeckles(srcData.data"), "fringe speckle suppression wired");
 ok(bgSrc.includes("erodeAlpha(alphaFull, w, h, 1.8)"), "matte erosion wired in composite");
-ok(bgSrc.includes("removeAlphaIslands(clearEnclosedPockets"), "island + pocket cleanup wired");
+ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "final-alpha colour pocket clearing wired for every mask source");
+{
+  // High-alpha teal/red pockets (MODNet refined mask) cleared;
+  // dark-green shirt and skin preserved.
+  const W = 80, H = 80;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H).fill(0.02);
+  const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [32, 140, 135], 0.02); // teal bg
+  for (let y = 15; y < 70; y++) for (let x = 25; x < 55; x++) set(x, y, [28, 66, 52], 0.98); // shirt torso
+  for (let y = 15; y < 35; y++) for (let x = 32; x < 48; x++) set(x, y, [190, 135, 100], 0.98); // skin face
+  for (let y = 45; y < 62; y++) for (let x = 36; x < 46; x++) set(x, y, [32, 140, 135], 0.9); // enclosed teal pocket, high alpha
+  for (let y = 45; y < 58; y++) for (let x = 58; x < 68; x++) set(x, y, [205, 35, 55], 0.88); // red pocket beside torso
+  const out = refine.clearColorPockets(rgba, alpha, W, H);
+  ok(out[53 * W + 41] < 0.1, "high-alpha enclosed teal pocket cleared in final mask");
+  ok(out[50 * W + 62] < 0.1, "high-alpha red pocket cleared in final mask");
+  ok(out[60 * W + 30] > 0.9, "dark-green shirt preserved by colour pocket clearing");
+  ok(out[25 * W + 40] > 0.9, "skin preserved by colour pocket clearing");
+}
 
 console.log(`tools-photo: ${n} checks passed`);

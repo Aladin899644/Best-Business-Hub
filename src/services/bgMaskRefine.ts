@@ -398,6 +398,105 @@ export function clearEnclosedPockets(
 }
 
 /**
+ * Clear background-colour pockets the model kept with HIGH alpha.
+ *
+ * Live zoom check 2026-12-21 (round 2): hair/ear fringe was clean but
+ * teal/red triangles between arm and torso survived in the FINAL
+ * MODNet-refined result. clearEnclosedPockets only drives down
+ * alpha < 0.65; MODNet is confident (>0.65) inside those pockets, so
+ * they passed through untouched, and cleanupMaskProbs has the same
+ * low-probability blind spot. This pass is colour-aware and runs on
+ * the final alpha of every mask source (see compositeAlpha):
+ *  - a pixel is "background-coloured" when it is saturated teal/cyan
+ *    or saturated red/pink matching shop-wall/chair colours, and is
+ *    neither skin-like nor the dark-green shirt (g,b < 100 there);
+ *  - flood-fill from the border through low-alpha OR
+ *    background-coloured pixels (alpha < 0.92): pockets connected to
+ *    the background by colour get cleared even at high alpha, while
+ *    confident non-background-coloured foreground is a barrier;
+ *  - fully enclosed background-coloured components (not touching the
+ *    border, < 3% of frame) are cleared too.
+ */
+export function clearColorPockets(
+  rgba: Uint8ClampedArray,
+  alpha: Float32Array,
+  width: number,
+  height: number
+): Float32Array {
+  const out = new Float32Array(alpha);
+  const n = width * height;
+  if (n === 0 || alpha.length !== n || rgba.length < n * 4) return out;
+  const bgLike = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const px = i * 4;
+    const r = rgba[px];
+    const g = rgba[px + 1];
+    const b = rgba[px + 2];
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const skinLike = r > g && g > b && r - b >= 35 && r - b <= 125 && sat <= 105;
+    if (skinLike) continue;
+    const teal = g > r + 35 && b > r + 25 && g > 95 && sat > 55;
+    const red = r > g + 55 && r - b > 85 && r > 120 && sat > 70;
+    if (teal || red) bgLike[i] = 1;
+  }
+  // Border flood through low-alpha or background-coloured pixels.
+  const reachable = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  let sp = 0;
+  const push = (idx: number) => {
+    if (!reachable[idx] && alpha[idx] < 0.92 && (alpha[idx] < 0.65 || bgLike[idx])) {
+      reachable[idx] = 1;
+      stack[sp++] = idx;
+    }
+  };
+  for (let x = 0; x < width; x += 1) { push(x); push((height - 1) * width + x); }
+  for (let y = 0; y < height; y += 1) { push(y * width); push(y * width + width - 1); }
+  while (sp > 0) {
+    const idx = stack[--sp];
+    const x = idx % width;
+    const y = (idx / width) | 0;
+    if (x > 0) push(idx - 1);
+    if (x < width - 1) push(idx + 1);
+    if (y > 0) push(idx - width);
+    if (y < height - 1) push(idx + width);
+  }
+  for (let i = 0; i < n; i += 1) {
+    if (reachable[i] && bgLike[i] && alpha[i] >= 0.35) out[i] = alpha[i] * 0.05;
+  }
+  // Fully enclosed background-coloured components.
+  const label = new Int32Array(n).fill(-1);
+  for (let start = 0; start < n; start += 1) {
+    if (!bgLike[start] || alpha[start] >= 0.92 || label[start] !== -1) continue;
+    const members: number[] = [];
+    let touchesBorder = false;
+    sp = 0;
+    stack[sp++] = start;
+    label[start] = start;
+    while (sp > 0) {
+      const idx = stack[--sp];
+      members.push(idx);
+      const x = idx % width;
+      const y = (idx / width) | 0;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesBorder = true;
+      const nb = [x > 0 ? idx - 1 : -1, x < width - 1 ? idx + 1 : -1,
+        y > 0 ? idx - width : -1, y < height - 1 ? idx + width : -1];
+      for (const j of nb) {
+        if (j >= 0 && label[j] === -1 && bgLike[j] && alpha[j] < 0.92) {
+          label[j] = start;
+          stack[sp++] = j;
+        }
+      }
+    }
+    if (!touchesBorder && members.length < n * 0.03) {
+      for (const idx of members) {
+        if (alpha[idx] >= 0.35) out[idx] = alpha[idx] * 0.05;
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Suppress saturated background speckles clinging to the matte edge
  * (connected to the person by thin bridges, so island removal misses
  * them): teal/cyan and pink shop colours in the 2px edge band get

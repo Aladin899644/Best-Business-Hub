@@ -108,6 +108,21 @@ ok(
   "navigation resets utility modal + stale search"
 );
 
+// --- NID scanner discoverability in Home grid (live bug 2026-12-21:
+// grid showed 29 tools, "Scanner" search empty — stale bundle) ---
+ok(tools.length === 30, `grid tool count is 30, parsed ${tools.length}`);
+ok(toolIds.includes("nid-card-scanner"), "NID scanner present in TOOL_ITEMS (grid source)");
+{
+  const nidChunk = toolChunks.find((c) => c.includes('id: "nid-card-scanner"')) || "";
+  for (const term of ["nid", "scanner", "straightener", "স্ক্যান"]) {
+    ok(nidChunk.toLowerCase().includes(term), `NID scanner searchable by "${term}"`);
+  }
+  ok(!nidChunk.includes("isExpandable"), "NID scanner is a primary (non-expandable) grid tool");
+}
+ok(homeSrc.includes("{TOOL_ITEMS.length}টি টুল"), "grid count label derives from TOOL_ITEMS (no hardcoded count)");
+ok(serverSrc.includes(".hub-source-hash") && serverSrc.includes("hubSourceHash"),
+  "hub bundle stale check is content-hash based (sync mtimes cannot hide new tools)");
+
 const byAction = {};
 for (const t of tools) byAction[t.actionType] = (byAction[t.actionType] || 0) + 1;
 console.log(

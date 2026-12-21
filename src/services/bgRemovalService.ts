@@ -3,6 +3,7 @@ import {
   alphaFromProbs,
   boxBlur,
   cleanupMaskProbs,
+  clearColorPockets,
   clearEnclosedPockets,
   decontaminateEdges,
   erodeAlpha,
@@ -329,7 +330,16 @@ function compositeAlpha(
   // background pockets (arm/torso triangle), erode the matte ~1.3px
   // to shed the coloured halo ring, steepen the alpha curve, then a
   // light feather so the edge still looks natural.
-  alphaFull = removeAlphaIslands(clearEnclosedPockets(alphaFull, w, h), w, h);
+  // Colour-aware pocket clearing runs here, on the FINAL alpha, so
+  // it applies to every mask source (instant MediaPipe and MODNet
+  // refined alike — compositeAlpha is the shared exit path). Round 2
+  // live check: MODNet alpha inside arm/torso pockets is >0.65, so
+  // the low-alpha pocket pass alone left teal/red triangles behind.
+  alphaFull = removeAlphaIslands(
+    clearColorPockets(srcData.data, clearEnclosedPockets(alphaFull, w, h), w, h),
+    w,
+    h
+  );
   alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
   alphaFull = erodeAlpha(alphaFull, w, h, 1.8);
   for (let i = 0; i < alphaFull.length; i += 1) {
