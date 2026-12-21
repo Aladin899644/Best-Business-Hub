@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckSquare,
   Download,
+  Eraser,
   FileDown,
   FlipHorizontal2,
   FolderOpen,
@@ -164,6 +165,14 @@ export default function PhotoStudioBDModule() {
   const [aiEdgeSoftness, setAiEdgeSoftness] = useState(45);
   const [originalBackupUrl, setOriginalBackupUrl] = useState<string | null>(null);
   const [aiCutoutPngUrl, setAiCutoutPngUrl] = useState<string | null>(null);
+  // Manual pocket-cleanup erase brush (fallback when AI leaves a
+  // background triangle between arm and torso).
+  const [brushOn, setBrushOn] = useState(false);
+  const [brushSize, setBrushSize] = useState(48);
+  const [brushUndo, setBrushUndo] = useState<string[]>([]);
+  const brushCanvasRef = useRef<HTMLCanvasElement>(null);
+  const brushPaintingRef = useRef(false);
+  const brushLastRef = useRef<{ x: number; y: number } | null>(null);
 
   // Undo / Redo stacks
   const [past, setPast] = useState<PhotoEditSettings[]>([]);
@@ -310,6 +319,8 @@ export default function PhotoStudioBDModule() {
   const clearAiState = useCallback(() => {
     setOriginalBackupUrl(null);
     setAiCutoutPngUrl(null);
+    setBrushOn(false);
+    setBrushUndo([]);
     setAiBgStatus("");
     setAiBgError("");
   }, []);
@@ -396,10 +407,84 @@ export default function PhotoStudioBDModule() {
     }
   };
 
+
+  // --- ফাঁক পরিষ্কার ব্রাশ: paint over leftover background pocket ---
+  useEffect(() => {
+    if (!brushOn || !aiCutoutPngUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = brushCanvasRef.current;
+      if (!c) return;
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext("2d")?.drawImage(img, 0, 0);
+    };
+    img.src = aiCutoutPngUrl;
+  }, [brushOn, aiCutoutPngUrl]);
+
+  const brushPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const c = brushCanvasRef.current;
+    if (!c) return null;
+    const rect = c.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * c.width,
+      y: ((e.clientY - rect.top) / rect.height) * c.height,
+      scale: c.width / rect.width
+    };
+  };
+
+  const brushPaint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const c = brushCanvasRef.current;
+    const pos = brushPos(e);
+    if (!c || !pos) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = brushSize * pos.scale;
+    ctx.beginPath();
+    const last = brushLastRef.current ?? pos;
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    brushLastRef.current = pos;
+  };
+
+  const handleBrushDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!aiCutoutPngUrl) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setBrushUndo((prev) => [...prev.slice(-14), aiCutoutPngUrl]);
+    brushPaintingRef.current = true;
+    brushLastRef.current = null;
+    brushPaint(e);
+  };
+
+  const handleBrushUp = () => {
+    if (!brushPaintingRef.current) return;
+    brushPaintingRef.current = false;
+    brushLastRef.current = null;
+    const c = brushCanvasRef.current;
+    if (!c) return;
+    const url = c.toDataURL("image/png");
+    setAiCutoutPngUrl(url);
+    setPhotoSource(url, sourceName || "cutout.png");
+  };
+
+  const handleBrushUndo = () => {
+    const prev = brushUndo[brushUndo.length - 1];
+    if (!prev) return;
+    setBrushUndo((stack) => stack.slice(0, -1));
+    setAiCutoutPngUrl(prev);
+    setPhotoSource(prev, sourceName || "cutout.png");
+  };
+
   const handleRestoreOriginal = () => {
     if (!originalBackupUrl) return;
     setPhotoSource(originalBackupUrl, sourceName);
     setAiCutoutPngUrl(null);
+    setBrushOn(false);
+    setBrushUndo([]);
     setOriginalBackupUrl(null);
     setAiBgStatus("");
     setAiBgError("");
@@ -946,6 +1031,72 @@ export default function PhotoStudioBDModule() {
                     <Download className="h-3 w-3 text-[#10b981]" />
                     স্বচ্ছ PNG (Transparent) ডাউনলোড
                   </button>
+                )}
+
+                {aiCutoutPngUrl && (
+                  <div className="space-y-2 rounded-lg border border-[#263445] bg-[#111827] p-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBrushOn((v) => !v)}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          brushOn
+                            ? "bg-[#10b981] text-[#0b1117]"
+                            : "border border-[#10b981]/50 text-[#10b981] hover:bg-[#10b981]/15"
+                        }`}
+                      >
+                        <Eraser className="h-3.5 w-3.5" />
+                        ফাঁক পরিষ্কার ব্রাশ
+                      </button>
+                      <button
+                        type="button"
+                        disabled={brushUndo.length === 0}
+                        onClick={handleBrushUndo}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#263445] px-2.5 py-2 text-[11px] font-medium text-[#cbd5e1] hover:text-[#f8fafc] disabled:opacity-40"
+                      >
+                        <Undo2 className="h-3.5 w-3.5" />
+                        আনডু
+                      </button>
+                    </div>
+                    {brushOn && (
+                      <>
+                        <p className="text-[10px] leading-relaxed text-[#94a3b8]">
+                          বাহু ও শরীরের ফাঁকে রঙিন অংশ থেকে গেলে তার ওপর ব্রাশ ঘষুন — অংশটি স্বচ্ছ হয়ে যাবে।
+                        </p>
+                        <div>
+                          <div className="flex justify-between text-[10px] text-[#cbd5e1] tabular-nums">
+                            <span>ব্রাশের মাপ</span>
+                            <span>{brushSize}</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={10}
+                            max={140}
+                            value={brushSize}
+                            onChange={(e) => setBrushSize(Number(e.target.value))}
+                            className="w-full accent-[#10b981]"
+                            aria-label="ব্রাশের মাপ"
+                          />
+                        </div>
+                        <canvas
+                          ref={brushCanvasRef}
+                          onPointerDown={handleBrushDown}
+                          onPointerMove={(e) => {
+                            if (brushPaintingRef.current) brushPaint(e);
+                          }}
+                          onPointerUp={handleBrushUp}
+                          onPointerCancel={handleBrushUp}
+                          className="max-h-80 w-full cursor-crosshair touch-none rounded-lg border border-[#263445]"
+                          style={{
+                            backgroundImage:
+                              "repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%)",
+                            backgroundSize: "16px 16px"
+                          }}
+                          aria-label="ফাঁক পরিষ্কার ব্রাশ ক্যানভাস"
+                        />
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
 

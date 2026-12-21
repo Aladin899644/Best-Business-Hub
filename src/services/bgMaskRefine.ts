@@ -412,13 +412,16 @@ export function clearEnclosedPockets(
  *  - NEVER floods through high-alpha pixels: border reachability
  *    only travels through alpha < 0.65, and border-reachable strong
  *    pixels clear only below alpha 0.85 (edge remnants);
- *  - enclosed strong components clear only when SMALL (<= 1% of
- *    frame, bbox <= 12% of frame), close to low-alpha background
- *    (a real share of members within 3px of it), and not touching
- *    the border — a shirt torso is one large component or large
- *    fragments far from the matte edge and survives;
- *  - hard total budget: at most 1.6% of frame pixels clear in this
- *    pass (smallest components first), so even a pathological
+ *  - enclosed strong components are scored by TOPOLOGY/SHAPE/
+ *    LOCATION, not colour: size, bbox fill (triangular pocket vs
+ *    compact torso), elongation, lateral position relative to the
+ *    foreground box (armpit pockets sit at the sides, torso is
+ *    central), adjacency to skin/arm and to low-alpha background,
+ *    and height below the shoulders. Central compact components
+ *    (torso) are protected outright; only pocket-scoring lateral
+ *    components clear, up to 3.5% of frame each;
+ *  - hard total budget: at most 5.5% of frame pixels clear in this
+ *    pass (highest pocket score first), so even a pathological
  *    fragmented garment can never be mostly erased;
  *  - warm skin/arm pixels (r > g > b) are never strong or weak;
  *    dilation grows at most 2px into weak TEAL only (no pink/red
@@ -451,7 +454,28 @@ export function clearColorPockets(
     if (teal || red || pink) strong[i] = 1;
     if (g > r + 10 && b > r + 6 && g >= 55 && sat >= 16 && b >= g - 18) weakTeal[i] = 1;
   }
-  const budget = Math.floor(n * 0.016);
+  const skinLike = new Uint8Array(n);
+  let fgMinX = width; let fgMaxX = -1; let fgMinY = height; let fgMaxY = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      const px = i * 4;
+      if (rgba[px] > rgba[px + 1] && rgba[px + 1] > rgba[px + 2] && rgba[px] - rgba[px + 2] >= 25) {
+        skinLike[i] = 1;
+      }
+      if (alpha[i] >= 0.5) {
+        if (x < fgMinX) fgMinX = x;
+        if (x > fgMaxX) fgMaxX = x;
+        if (y < fgMinY) fgMinY = y;
+        if (y > fgMaxY) fgMaxY = y;
+      }
+    }
+  }
+  if (fgMaxX < 0) { fgMinX = 0; fgMaxX = width - 1; fgMinY = 0; fgMaxY = height - 1; }
+  const fgW = Math.max(1, fgMaxX - fgMinX + 1);
+  const fgH = Math.max(1, fgMaxY - fgMinY + 1);
+  const fgCx = (fgMinX + fgMaxX) / 2;
+  const budget = Math.floor(n * 0.055);
   let spent = 0;
   const cleared = new Uint8Array(n);
   const stack = new Int32Array(n);
@@ -505,7 +529,7 @@ export function clearColorPockets(
   }
   // Enclosed strong components: collect candidates, clear smallest
   // first within budget. Large components (torso/garment) never clear.
-  interface Cand { members: number[] }
+  interface Cand { members: number[]; score: number }
   const cands: Cand[] = [];
   const label = new Int32Array(n).fill(-1);
   for (let start = 0; start < n; start += 1) {
@@ -541,17 +565,52 @@ export function clearColorPockets(
         const dr = rgba[p0] - rgba[p1];
         const dg = rgba[p0 + 1] - rgba[p1 + 1];
         const db = rgba[p0 + 2] - rgba[p1 + 2];
-        if (dr * dr + dg * dg + db * db > 30 * 30) continue;
+        if (dr * dr + dg * dg + db * db > 8 * 8) continue;
         label[j] = start;
         stack[sp++] = j;
       }
     }
-    const small = members.length <= n * 0.01;
-    const compact = maxX - minX + 1 <= width * 0.12 && maxY - minY + 1 <= height * 0.12;
-    const nearEdge = nearCount >= Math.max(3, members.length * 0.12);
-    if (!touchesBorder && small && compact && nearEdge) cands.push({ members });
+    // Topology/shape/location scoring (colour cannot separate the
+    // lit shirt from pocket teal — see header). nearCount here is
+    // members within 3px of low-alpha background.
+    const sizeFrac = members.length / n;
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const fill = members.length / Math.max(1, bw * bh);
+    const aspect = bw / Math.max(1, bh);
+    let sumX = 0; let sumY = 0; let skinAdj = 0; let near6 = 0;
+    for (const idx of members) {
+      const x = idx % width;
+      const y = (idx / width) | 0;
+      sumX += x; sumY += y;
+      if (dist[idx] >= 0 && dist[idx] <= 6) near6 += 1;
+      if (
+        (x > 0 && skinLike[idx - 1]) || (x < width - 1 && skinLike[idx + 1]) ||
+        (y > 0 && skinLike[idx - width]) || (y < height - 1 && skinLike[idx + width])
+      ) skinAdj += 1;
+    }
+    const cx = sumX / members.length;
+    const cy = sumY / members.length;
+    const lateral = Math.abs(cx - fgCx) / fgW; // 0 centre, ~0.5 at fg edge
+    const relY = (cy - fgMinY) / fgH; // 0 head, 1 feet
+    const nearShare = Math.max(nearCount, near6) / members.length;
+    const skinShare = skinAdj / members.length;
+    // Torso protection: central + compact = garment body, never clear.
+    const torsoLike = lateral < 0.2 || (lateral < 0.24 && fill > 0.55);
+    let score = 0;
+    if (sizeFrac <= 0.01) score += 2; else if (sizeFrac <= 0.02) score += 1;
+    if (fill <= 0.6) score += 2; else if (fill <= 0.8) score += 1;
+    if (aspect >= 1.8 || aspect <= 0.55) score += 1;
+    if (lateral >= 0.3) score += 2; else if (lateral >= 0.22) score += 1;
+    if (nearShare >= 0.25) score += 2; else if (nearShare >= 0.1) score += 1;
+    if (skinShare >= 0.05) score += 2; else if (skinShare > 0) score += 1;
+    if (relY >= 0.25) score += 1;
+    const eligible =
+      !touchesBorder && !torsoLike && sizeFrac <= 0.035 &&
+      bw <= width * 0.3 && bh <= height * 0.45 && score >= 5;
+    if (eligible) cands.push({ members, score });
   }
-  cands.sort((a, b) => a.members.length - b.members.length);
+  cands.sort((a, b) => b.score - a.score || a.members.length - b.members.length);
   for (const cand of cands) {
     if (spent + cand.members.length > budget) continue;
     for (const idx of cand.members) cleared[idx] = 1;

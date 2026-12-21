@@ -412,7 +412,61 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(out[105 * W + 158] < 0.1, "small teal pocket beside torso cleared");
   ok(out[50 * W + 105] > 0.9, "face preserved rebalance");
   ok(out[130 * W + 46] > 0.9, "arm skin preserved rebalance");
-  ok(clearedTotal <= W * H * 0.016 + 1, `clearing budget capped (${clearedTotal} px)`);
+  ok(clearedTotal <= W * H * 0.055 + 1, `clearing budget capped (${clearedTotal} px)`);
+}
+
+{
+  // Topology scoring: LARGE triangular pockets (live 2026-12-21:
+  // big teal left + maroon right triangles survived the small-only
+  // pass) clear by shape/lateral/skin-adjacency, while the central
+  // compact lit-shirt torso of the SAME colour is protected.
+  const W = 400, H = 400;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H).fill(0.02);
+  const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [60, 102, 99], 0.02);
+  for (let y = 90; y < 395; y++) for (let x = 155; x < 255; x++) set(x, y, [57, 92, 92], 0.98); // lit torso
+  for (let y = 30; y < 95; y++) for (let x = 180; x < 230; x++) set(x, y, [206, 140, 109], 0.98); // face
+  for (let y = 110; y < 340; y++) for (let x = 105; x < 128; x++) set(x, y, [197, 127, 102], 0.98); // left arm
+  for (let y = 110; y < 340; y++) for (let x = 282; x < 305; x++) set(x, y, [197, 127, 102], 0.98); // right arm
+  let pocketTotal = 0;
+  for (let y = 150; y < 300; y++) {
+    const half = Math.round(26 * (1 - Math.abs(y - 225) / 75)); // triangle widening mid-height
+    for (let x = 128; x < 128 + half; x++) { set(x, y, [64, 140, 132], 0.97); pocketTotal += 1; }
+    for (let x = 282 - half; x < 282; x++) { set(x, y, [150, 40, 62], 0.97); pocketTotal += 1; }
+  }
+  const out = refine.clearColorPockets(rgba, alpha, W, H);
+  let pocketCleared = 0;
+  for (let y = 150; y < 300; y++) {
+    const half = Math.round(26 * (1 - Math.abs(y - 225) / 75));
+    for (let x = 128; x < 128 + half; x++) if (out[y * W + x] < 0.1) pocketCleared += 1;
+    for (let x = 282 - half; x < 282; x++) if (out[y * W + x] < 0.1) pocketCleared += 1;
+  }
+  let shirtKept = 0, shirtTotal = 0;
+  for (let y = 120; y < 390; y++) for (let x = 160; x < 250; x++) {
+    shirtTotal += 1;
+    if (out[y * W + x] > 0.9) shirtKept += 1;
+  }
+  ok(pocketCleared / pocketTotal >= 0.8,
+    `large triangular pockets cleared (${(100 * pocketCleared / pocketTotal).toFixed(1)}%)`);
+  ok(shirtKept / shirtTotal >= 0.99,
+    `central torso protected (${(100 * shirtKept / shirtTotal).toFixed(1)}%)`);
+  ok(out[60 * W + 205] > 0.9 && out[220 * W + 116] > 0.9 && out[220 * W + 293] > 0.9,
+    "face and arms preserved topology pass");
+}
+
+{
+  // Manual ফাঁক পরিষ্কার ব্রাশ fallback wiring.
+  ok(studioSrc.includes("ফাঁক পরিষ্কার ব্রাশ"), "erase brush Bengali label present");
+  ok(studioSrc.includes('globalCompositeOperation = "destination-out"'),
+    "brush erases to transparent");
+  ok(studioSrc.includes("brushSize") && studioSrc.includes("ব্রাশের মাপ"),
+    "brush size slider present");
+  ok(studioSrc.includes("handleBrushUndo") && studioSrc.includes("আনডু"),
+    "brush undo present");
+  ok(studioSrc.includes("onPointerDown={handleBrushDown}") &&
+     studioSrc.includes("touch-none"),
+    "brush canvas pointer painting (mouse+touch)");
 }
 
 console.log(`tools-photo: ${n} checks passed`);
