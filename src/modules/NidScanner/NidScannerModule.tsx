@@ -143,19 +143,24 @@ interface A4Options {
   gapMm: number;
   guides: boolean;
   labels: boolean;
+  copies: 1 | 2;
+  rotations: Record<SideId, { quarter: number; fine: number }>;
 }
 
 async function composeA4(
   sides: { id: SideId; canvas: HTMLCanvasElement }[],
   opts: A4Options
-): Promise<{ canvas: HTMLCanvasElement; pageMm: { widthMm: number; heightMm: number } }> {
+): Promise<{ canvas: HTMLCanvasElement; pageMm: { widthMm: number; heightMm: number }; scaled: boolean }> {
   const dpi = 300;
   const layout = computeA4Layout({
     orientation: opts.orientation,
     cardWidthMm: opts.sizeMode === "actual" ? CR80_MM.widthMm : 170,
     marginMm: opts.marginMm,
     gapMm: opts.gapMm,
-    count: sides.length
+    count: sides.length,
+    copies: opts.copies,
+    rotationsDeg: sides.map((side) => opts.rotations[side.id].quarter + opts.rotations[side.id].fine),
+    labels: opts.labels
   });
   const pageW = mmToPxAt(layout.pageMm.widthMm, dpi);
   const pageH = mmToPxAt(layout.pageMm.heightMm, dpi);
@@ -166,51 +171,54 @@ async function composeA4(
   if (!ctx) throw new Error("A4 পেজ তৈরি করা যায়নি।");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, pageW, pageH);
+  const w = mmToPxAt(layout.cardMm.widthMm, dpi);
+  const h = mmToPxAt(layout.cardMm.heightMm, dpi);
 
-  sides.forEach((side, i) => {
-    const pos = layout.positions[i];
-    const x = mmToPxAt(pos.xMm, dpi);
-    const y = mmToPxAt(pos.yMm, dpi);
-    const w = mmToPxAt(layout.cardMm.widthMm, dpi);
-    const h = mmToPxAt(layout.cardMm.heightMm, dpi);
-    ctx.drawImage(side.canvas, x, y, w, h);
+  for (const placement of layout.placements) {
+    const side = sides[placement.sideIndex];
+    const cx = mmToPxAt(placement.centerXMm, dpi);
+    const cy = mmToPxAt(placement.centerYMm, dpi);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((placement.rotationDeg * Math.PI) / 180);
+    ctx.drawImage(side.canvas, -w / 2, -h / 2, w, h);
     if (opts.guides) {
-      ctx.save();
       ctx.strokeStyle = "#94a3b8";
       ctx.lineWidth = 2;
       ctx.setLineDash([14, 10]);
-      ctx.strokeRect(x, y, w, h);
-      // Cut ticks outside the corners.
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
       ctx.setLineDash([]);
       ctx.strokeStyle = "#475569";
       const tick = mmToPxAt(4, dpi);
       const gapPx = mmToPxAt(1.5, dpi);
       ctx.beginPath();
-      for (const [cx, cy, sx, sy] of [
-        [x, y, -1, -1],
-        [x + w, y, 1, -1],
-        [x + w, y + h, 1, 1],
-        [x, y + h, -1, 1]
+      for (const [gx, gy, sx, sy] of [
+        [-w / 2, -h / 2, -1, -1],
+        [w / 2, -h / 2, 1, -1],
+        [w / 2, h / 2, 1, 1],
+        [-w / 2, h / 2, -1, 1]
       ] as const) {
-        ctx.moveTo(cx + sx * gapPx, cy);
-        ctx.lineTo(cx + sx * (gapPx + tick), cy);
-        ctx.moveTo(cx, cy + sy * gapPx);
-        ctx.lineTo(cx, cy + sy * (gapPx + tick));
+        ctx.moveTo(gx + sx * gapPx, gy);
+        ctx.lineTo(gx + sx * (gapPx + tick), gy);
+        ctx.moveTo(gx, gy + sy * gapPx);
+        ctx.lineTo(gx, gy + sy * (gapPx + tick));
       }
       ctx.stroke();
-      ctx.restore();
     }
-    if (opts.labels) {
+    ctx.restore();
+    if (opts.labels && placement.labelYMm !== null) {
       ctx.save();
       ctx.fillStyle = "#334155";
       ctx.font = `600 ${Math.round(mmToPxAt(4, dpi))}px sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText(side.id === "front" ? "Front / সামনের পাশ" : "Back / পেছনের পাশ", x + w / 2, y - mmToPxAt(2.5, dpi));
+      const base = side.id === "front" ? "Front / সামনের পাশ" : "Back / পেছনের পাশ";
+      const text = opts.copies > 1 ? `${base} (${placement.copyIndex + 1})` : base;
+      ctx.fillText(text, cx, mmToPxAt(placement.labelYMm, dpi));
       ctx.restore();
     }
-  });
+  }
 
-  return { canvas, pageMm: layout.pageMm };
+  return { canvas, pageMm: layout.pageMm, scaled: layout.scaled };
 }
 
 function SliderRow(props: {
@@ -254,7 +262,12 @@ export default function NidScannerModule() {
     marginMm: 12,
     gapMm: 12,
     guides: true,
-    labels: true
+    labels: true,
+    copies: 1,
+    rotations: {
+      front: { quarter: 0, fine: 0 },
+      back: { quarter: 0, fine: 0 }
+    }
   });
   const [busy, setBusy] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -399,6 +412,17 @@ export default function NidScannerModule() {
   }, [sides, outputSize, a4, pushToast]);
 
   const hasAny = Boolean(sides.front.dataUrl || sides.back.dataUrl);
+  const a4SideIds = (["front", "back"] as SideId[]).filter((id) => sides[id].dataUrl);
+  const a4LayoutPreview = computeA4Layout({
+    orientation: a4.orientation,
+    cardWidthMm: a4.sizeMode === "actual" ? CR80_MM.widthMm : 170,
+    marginMm: a4.marginMm,
+    gapMm: a4.gapMm,
+    count: Math.max(1, a4SideIds.length),
+    copies: a4.copies,
+    rotationsDeg: a4SideIds.map((id) => a4.rotations[id].quarter + a4.rotations[id].fine),
+    labels: a4.labels
+  });
   const active = sides[activeSide];
 
   const pointerToNormalized = (e: React.PointerEvent): { x: number; y: number } | null => {
@@ -882,6 +906,64 @@ export default function NidScannerModule() {
               onChange={(v) => setA4((s) => ({ ...s, marginMm: v }))} suffix="mm" />
             <SliderRow label="দুই কার্ডের ফাঁক (mm)" value={a4.gapMm} min={0} max={60}
               onChange={(v) => setA4((s) => ({ ...s, gapMm: v }))} suffix="mm" />
+            <label className="block text-xs text-[#cbd5e1]">
+              এক পেজে সেট সংখ্যা
+              <select
+                className={`${inputCls} mt-1`}
+                value={a4.copies}
+                onChange={(e) => setA4((st) => ({ ...st, copies: Number(e.target.value) as 1 | 2 }))}
+                aria-label="এক পেজে সেট সংখ্যা"
+              >
+                <option value={1}>১ সেট (Front + Back)</option>
+                <option value={2}>২ সেট (Front + Back × ২)</option>
+              </select>
+            </label>
+            {(["front", "back"] as SideId[]).map((id) => (
+              <div key={id} className="rounded-lg border border-[#263445] bg-[#0b1117] px-2.5 py-2">
+                <div className="mb-2 flex items-center justify-between text-xs text-[#cbd5e1]">
+                  <span>{id === "front" ? "সামনের পাশ (Front)" : "পেছনের পাশ (Back)"} — A4-এ ঘোরান</span>
+                  <span className="font-semibold text-[#f8fafc]">
+                    {a4.rotations[id].quarter + a4.rotations[id].fine}°
+                  </span>
+                </div>
+                <div className="mb-2 grid grid-cols-4 gap-1.5">
+                  {[0, 90, 180, 270].map((deg) => (
+                    <button
+                      key={deg}
+                      type="button"
+                      className={a4.rotations[id].quarter === deg ? btnPrimary : btn}
+                      onClick={() =>
+                        setA4((st) => ({
+                          ...st,
+                          rotations: { ...st.rotations, [id]: { ...st.rotations[id], quarter: deg } }
+                        }))
+                      }
+                    >
+                      {deg}°
+                    </button>
+                  ))}
+                </div>
+                <SliderRow
+                  label="মনমতো সূক্ষ্ম ঘূর্ণন"
+                  value={a4.rotations[id].fine}
+                  min={-15}
+                  max={15}
+                  suffix="°"
+                  onChange={(v) =>
+                    setA4((st) => ({
+                      ...st,
+                      rotations: { ...st.rotations, [id]: { ...st.rotations[id], fine: v } }
+                    }))
+                  }
+                />
+              </div>
+            ))}
+            {a4LayoutPreview.scaled && (
+              <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200">
+                এই সেটিংসে কার্ড আসল মাপে পেজে ধরছে না, তাই একটু ছোট করে সাজানো হয়েছে।
+                আসল মাপ চাইলে মার্জিন/ফাঁক কমান বা ১ সেট নিন।
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2 text-xs text-[#e2e8f0]">
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#263445] bg-[#0b1117] px-2.5 py-2">
                 <input type="checkbox" className="h-4 w-4 accent-[#10b981]" checked={a4.guides}

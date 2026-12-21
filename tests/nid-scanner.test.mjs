@@ -185,6 +185,47 @@ const single = core.computeA4Layout({
 });
 ok(single.positions.length === 1, "front-only layout has one position");
 
+// --- A4 rotation, 2 sets, labels ---
+const bbox90 = core.rotatedBBoxMm(85.6, 54, 90);
+near(bbox90.widthMm, 54, 0.01, "90deg bbox width swaps");
+near(bbox90.heightMm, 85.6, 0.01, "90deg bbox height swaps");
+const bbox15 = core.rotatedBBoxMm(85.6, 54, 15);
+ok(bbox15.widthMm > 85.6 && bbox15.heightMm > 54, "fine angle grows bbox");
+const twoSets = core.computeA4Layout({
+  orientation: "portrait", cardWidthMm: 85.6, marginMm: 12, gapMm: 8, count: 2,
+  copies: 2, rotationsDeg: [0, 90], labels: true
+});
+ok(twoSets.placements.length === 4, "2 sets = 4 placements");
+ok(twoSets.placements.filter((p) => p.copyIndex === 1).length === 2, "second set present");
+for (const p of twoSets.placements) {
+  ok(p.xMm >= 12 - 0.01 && p.xMm + p.bboxMm.widthMm <= 210 - 12 + 0.01, "placement inside horizontal margins");
+  ok(p.yMm >= 12 - 0.01 && p.yMm + p.bboxMm.heightMm <= 297 - 12 + 0.01, "placement inside vertical margins");
+  ok(p.labelYMm !== null && p.labelYMm < p.yMm, "label baseline above card bbox");
+  ok(p.labelYMm - 4 >= 12 - 0.01 || p.yMm - 7 >= 12 - 0.01, "label reserve inside margin");
+}
+for (let i = 0; i < twoSets.placements.length; i += 1) {
+  for (let j = i + 1; j < twoSets.placements.length; j += 1) {
+    const a = twoSets.placements[i]; const b = twoSets.placements[j];
+    const overlap =
+      a.xMm < b.xMm + b.bboxMm.widthMm - 0.01 && b.xMm < a.xMm + a.bboxMm.widthMm - 0.01 &&
+      a.yMm - 7 < b.yMm + b.bboxMm.heightMm - 0.01 && b.yMm - 7 < a.yMm + a.bboxMm.heightMm - 0.01;
+    ok(!overlap, `placements ${i}/${j} (incl label) do not overlap`);
+  }
+}
+const twoLand = core.computeA4Layout({
+  orientation: "landscape", cardWidthMm: 85.6, marginMm: 10, gapMm: 6, count: 2,
+  copies: 2, rotationsDeg: [0, 0], labels: true
+});
+ok(twoLand.placements.length === 4 && !twoLand.scaled, "landscape 2 sets fit actual size");
+const cramped = core.computeA4Layout({
+  orientation: "portrait", cardWidthMm: 170, marginMm: 30, gapMm: 40, count: 2,
+  copies: 2, rotationsDeg: [15, -15], labels: true
+});
+ok(cramped.scaled && cramped.scale < 1, "cramped layout reports scaled");
+for (const p of cramped.placements) {
+  ok(p.xMm >= 30 - 0.01 && p.xMm + p.bboxMm.widthMm <= 210 - 30 + 0.01, "scaled placement not clipped");
+}
+
 // --- Wiring: tool listed, module routed + served, privacy copy present ---
 const toolsSrc = read("src/data/tools.ts");
 const storeSrc = read("src/store/workspaceStore.ts");
@@ -204,6 +245,9 @@ ok(moduleSrc.includes("ছবি ব্রাউজারেই থাকে, �
 ok(moduleSrc.includes("অফিশিয়াল NID তৈরি নয়"), "not-official disclaimer in UI");
 ok(moduleSrc.includes("warpPerspectivePixels"), "module uses perspective warp");
 ok(moduleSrc.includes("exportSheetAsPDF"), "module exports A4 PDF");
+ok(moduleSrc.includes("এক পেজে সেট সংখ্যা"), "copies-per-page control in UI");
+ok(moduleSrc.includes("মনমতো সূক্ষ্ম ঘূর্ণন"), "fine rotation slider in UI");
+ok(moduleSrc.includes("A4-এ ঘোরান"), "per-side A4 rotation controls in UI");
 ok(!moduleSrc.includes("fetch("), "module makes no network calls (client-side only)");
 
 console.log(`nid-scanner: ${n} checks passed`);

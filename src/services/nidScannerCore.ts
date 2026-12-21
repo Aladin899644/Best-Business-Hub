@@ -392,18 +392,60 @@ export interface A4LayoutOptions {
   gapMm: number;
   /** Number of card sides to place (1 = front only, 2 = front+back). */
   count: number;
+  /** Sets per page: 1 or 2 (front+back twice). */
+  copies?: number;
+  /** Per-side total rotation in degrees (quarter turn + fine angle). */
+  rotationsDeg?: number[];
+  /** Reserve space above each card for its Front/Back label. */
+  labels?: boolean;
+}
+
+export interface A4Placement {
+  sideIndex: number;
+  copyIndex: number;
+  /** Top-left of the rotated card bounding box (mm). */
+  xMm: number;
+  yMm: number;
+  centerXMm: number;
+  centerYMm: number;
+  rotationDeg: number;
+  bboxMm: { widthMm: number; heightMm: number };
+  /** Label baseline Y (mm), above the card bbox; null when labels off. */
+  labelYMm: number | null;
 }
 
 export interface A4Layout {
   pageMm: { widthMm: number; heightMm: number };
   cardMm: { widthMm: number; heightMm: number };
-  /** Top-left position (mm) of each card, centered as a column. */
+  /** Top-left position (mm) of each placement bbox. */
   positions: { xMm: number; yMm: number }[];
+  placements: A4Placement[];
+  cols: number;
+  rows: number;
+  /** 1 = requested size kept; <1 = shrunk to fit (show a note). */
+  scale: number;
+  scaled: boolean;
+  labelHeightMm: number;
+}
+
+export const A4_LABEL_HEIGHT_MM = 7;
+
+/** Bounding box of a w×h card rotated by deg (any angle). */
+export function rotatedBBoxMm(widthMm: number, heightMm: number, deg: number): { widthMm: number; heightMm: number } {
+  const rad = ((Number.isFinite(deg) ? deg : 0) * Math.PI) / 180;
+  const c = Math.abs(Math.cos(rad));
+  const s = Math.abs(Math.sin(rad));
+  return {
+    widthMm: widthMm * c + heightMm * s,
+    heightMm: widthMm * s + heightMm * c
+  };
 }
 
 /**
- * Front+back A4 layout: cards stacked in one centered column.
- * Card size is clamped so the stack always fits inside the margins.
+ * Front+back A4 layout with per-card rotation and 1–2 sets per page.
+ * Cards are arranged in the grid (cols×rows) that keeps them largest;
+ * rotated bounding boxes + label reserve guarantee no clipping/overlap.
+ * Card size is clamped so everything fits inside the margins.
  */
 export function computeA4Layout(opts: A4LayoutOptions): A4Layout {
   const pageMm = opts.orientation === "landscape"
@@ -412,28 +454,87 @@ export function computeA4Layout(opts: A4LayoutOptions): A4Layout {
   const margin = Math.max(0, Math.min(40, Number.isFinite(opts.marginMm) ? opts.marginMm : 12));
   const gap = Math.max(0, Math.min(60, Number.isFinite(opts.gapMm) ? opts.gapMm : 10));
   const count = Math.max(1, Math.min(2, Math.floor(opts.count) || 1));
+  const copies = Math.max(1, Math.min(2, Math.floor(opts.copies ?? 1) || 1));
+  const total = count * copies;
+  const labelH = opts.labels ? A4_LABEL_HEIGHT_MM : 0;
+  const rotations = Array.from({ length: count }, (_, i) => {
+    const v = opts.rotationsDeg?.[i];
+    return Number.isFinite(v) ? (v as number) : 0;
+  });
   const aspect = CR80_MM.heightMm / CR80_MM.widthMm;
-  let cardW = Math.max(30, Number.isFinite(opts.cardWidthMm) ? opts.cardWidthMm : CR80_MM.widthMm);
-  let cardH = opts.cardHeightMm && Number.isFinite(opts.cardHeightMm)
+  const reqW = Math.max(30, Number.isFinite(opts.cardWidthMm) ? opts.cardWidthMm : CR80_MM.widthMm);
+  const reqH = opts.cardHeightMm && Number.isFinite(opts.cardHeightMm)
     ? Math.max(20, opts.cardHeightMm)
-    : cardW * aspect;
-  const availW = pageMm.widthMm - margin * 2;
-  const availH = pageMm.heightMm - margin * 2;
-  const scale = Math.min(1, availW / cardW, (availH - gap * (count - 1)) / (cardH * count));
-  if (scale < 1) {
-    cardW *= scale;
-    cardH *= scale;
+    : reqW * aspect;
+  const availW = Math.max(10, pageMm.widthMm - margin * 2);
+  const availH = Math.max(10, pageMm.heightMm - margin * 2);
+
+  // Cell size at requested card size (max rotated bbox across sides).
+  const bboxes = rotations.map((deg) => rotatedBBoxMm(reqW, reqH, deg));
+  const cellW0 = Math.max(...bboxes.map((b) => b.widthMm));
+  const cellH0 = Math.max(...bboxes.map((b) => b.heightMm)) + labelH;
+
+  let best: { cols: number; rows: number; scale: number } | null = null;
+  for (let cols = 1; cols <= total; cols += 1) {
+    const rows = Math.ceil(total / cols);
+    const scale = Math.min(
+      1,
+      (availW - gap * (cols - 1)) / (cellW0 * cols),
+      (availH - gap * (rows - 1)) / (cellH0 * rows)
+    );
+    if (
+      !best ||
+      scale > best.scale + 1e-9 ||
+      (Math.abs(scale - best.scale) <= 1e-9 &&
+        (opts.orientation === "portrait" ? cols < best.cols : cols > best.cols))
+    ) {
+      best = { cols, rows, scale };
+    }
   }
-  const totalH = cardH * count + gap * (count - 1);
-  const startX = (pageMm.widthMm - cardW) / 2;
-  const startY = (pageMm.heightMm - totalH) / 2;
-  const positions = Array.from({ length: count }, (_, i) => ({
-    xMm: startX,
-    yMm: startY + i * (cardH + gap)
-  }));
+  const { cols, rows } = best as { cols: number; rows: number; scale: number };
+  const scale = Math.max(0.05, (best as { scale: number }).scale);
+  const cardW = reqW * scale;
+  const cardH = reqH * scale;
+  const cellW = cellW0 * scale;
+  const cellH = cellH0 * scale;
+  const gridW = cellW * cols + gap * (cols - 1);
+  const gridH = cellH * rows + gap * (rows - 1);
+  const startX = (pageMm.widthMm - gridW) / 2;
+  const startY = (pageMm.heightMm - gridH) / 2;
+
+  const placements: A4Placement[] = [];
+  for (let copy = 0; copy < copies; copy += 1) {
+    for (let side = 0; side < count; side += 1) {
+      const idx = copy * count + side;
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cellX = startX + col * (cellW + gap);
+      const cellY = startY + row * (cellH + gap);
+      const bbox = rotatedBBoxMm(cardW, cardH, rotations[side]);
+      const xMm = cellX + (cellW - bbox.widthMm) / 2;
+      const yMm = cellY + labelH + (cellH - labelH - bbox.heightMm) / 2;
+      placements.push({
+        sideIndex: side,
+        copyIndex: copy,
+        xMm,
+        yMm,
+        centerXMm: xMm + bbox.widthMm / 2,
+        centerYMm: yMm + bbox.heightMm / 2,
+        rotationDeg: rotations[side],
+        bboxMm: bbox,
+        labelYMm: opts.labels ? yMm - 2 : null
+      });
+    }
+  }
   return {
     pageMm,
     cardMm: { widthMm: cardW, heightMm: cardH },
-    positions
+    positions: placements.map((p) => ({ xMm: p.xMm, yMm: p.yMm })),
+    placements,
+    cols,
+    rows,
+    scale,
+    scaled: scale < 0.999,
+    labelHeightMm: labelH
   };
 }
