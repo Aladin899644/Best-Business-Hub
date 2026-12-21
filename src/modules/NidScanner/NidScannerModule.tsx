@@ -682,7 +682,7 @@ export default function NidScannerModule() {
             <div>
               <div
                 ref={editorRef}
-                className="relative touch-none select-none overflow-hidden rounded-xl border border-[#263445] bg-[#0b1117]"
+                className="relative touch-none select-none rounded-xl border border-[#263445] bg-[#0b1117]"
                 onPointerMove={onEditorPointerMove}
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
@@ -691,7 +691,7 @@ export default function NidScannerModule() {
                   <img
                     src={rotatedUrls[activeSide]}
                     alt={`${SIDE_LABEL[activeSide]} মূল ছবি`}
-                    className="block h-auto w-full"
+                    className="block h-auto w-full rounded-xl"
                     draggable={false}
                   />
                 )}

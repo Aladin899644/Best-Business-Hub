@@ -50,11 +50,14 @@ export function rotatedDimensions(width: number, height: number, deg: number): S
 }
 
 /**
- * Default card corners for a fresh upload: inset from the photo edges so
- * the user immediately sees draggable handles inside the frame.
+ * Default card corners for a fresh upload: the full frame, so a card that
+ * already fills the photo is never cropped before the user touches a
+ * handle (an inset default silently clipped card edges — e.g. the left
+ * edge of the card text — in the processed/A4 preview). The user drags
+ * the handles inward when the photo has background around the card.
  * Coordinates are normalized 0..1 relative to the (rotated) image.
  */
-export function defaultCorners(insetRatio = 0.06): Quad {
+export function defaultCorners(insetRatio = 0): Quad {
   const i = Math.max(0, Math.min(0.45, insetRatio));
   return [
     { x: i, y: i },
@@ -204,7 +207,8 @@ export interface CropRect {
 }
 
 export function defaultCrop(): CropRect {
-  return { x: 0.04, y: 0.04, width: 0.92, height: 0.92 };
+  // Full frame: an inset default would crop card edges (see defaultCorners).
+  return { x: 0, y: 0, width: 1, height: 1 };
 }
 
 /** Clamp a normalized crop rect inside the image with a minimum size. */
@@ -470,17 +474,22 @@ export function computeA4Layout(opts: A4LayoutOptions): A4Layout {
   const availH = Math.max(10, pageMm.heightMm - margin * 2);
 
   // Cell size at requested card size (max rotated bbox across sides).
+  // The label reserve is a fixed mm height and must NOT shrink with the
+  // card scale: scaling it in the fit math while reserving the full
+  // labelH in placements pushed scaled layouts past the top/bottom
+  // margins (label/card clipping when cards shrink to fit).
   const bboxes = rotations.map((deg) => rotatedBBoxMm(reqW, reqH, deg));
-  const cellW0 = Math.max(...bboxes.map((b) => b.widthMm));
-  const cellH0 = Math.max(...bboxes.map((b) => b.heightMm)) + labelH;
+  const bboxW0 = Math.max(...bboxes.map((b) => b.widthMm));
+  const bboxH0 = Math.max(...bboxes.map((b) => b.heightMm));
 
   let best: { cols: number; rows: number; scale: number } | null = null;
   for (let cols = 1; cols <= total; cols += 1) {
     const rows = Math.ceil(total / cols);
+    const rowAvailH = (availH - gap * (rows - 1)) / rows;
     const scale = Math.min(
       1,
-      (availW - gap * (cols - 1)) / (cellW0 * cols),
-      (availH - gap * (rows - 1)) / (cellH0 * rows)
+      (availW - gap * (cols - 1)) / (bboxW0 * cols),
+      Math.max(0, rowAvailH - labelH) / bboxH0
     );
     if (
       !best ||
@@ -495,8 +504,8 @@ export function computeA4Layout(opts: A4LayoutOptions): A4Layout {
   const scale = Math.max(0.05, (best as { scale: number }).scale);
   const cardW = reqW * scale;
   const cardH = reqH * scale;
-  const cellW = cellW0 * scale;
-  const cellH = cellH0 * scale;
+  const cellW = bboxW0 * scale;
+  const cellH = bboxH0 * scale + labelH;
   const gridW = cellW * cols + gap * (cols - 1);
   const gridH = cellH * rows + gap * (rows - 1);
   const startX = (pageMm.widthMm - gridW) / 2;

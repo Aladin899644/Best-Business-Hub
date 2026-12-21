@@ -36,8 +36,17 @@ assert.deepStrictEqual(core.clampOutputSize({ width: 99999, height: 1 }), { widt
 n += 1;
 
 // --- Default corners / crop ---
+// Regression (left-edge clipping): defaults must be the FULL frame. An
+// inset default (was 6% corners / 4% crop) silently cropped card edges
+// before the user touched a handle — "SAMPLE" rendered as "AMPLE" in
+// the A4 preview for a card filling the uploaded photo.
 const corners = core.defaultCorners();
-ok(corners.length === 4 && corners.every((p) => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1), "default corners inset");
+assert.deepStrictEqual(corners, [
+  { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }
+]);
+n += 1;
+assert.deepStrictEqual(core.defaultCrop(), { x: 0, y: 0, width: 1, height: 1 });
+n += 1;
 ok(core.isUsableQuad(corners), "default quad usable");
 ok(!core.isUsableQuad([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]), "degenerate quad rejected");
 const cropPx = core.cropToPixels({ x: 0.1, y: 0.2, width: 0.5, height: 0.5 }, 1000, 800);
@@ -224,6 +233,82 @@ const cramped = core.computeA4Layout({
 ok(cramped.scaled && cramped.scale < 1, "cramped layout reports scaled");
 for (const p of cramped.placements) {
   ok(p.xMm >= 30 - 0.01 && p.xMm + p.bboxMm.widthMm <= 210 - 30 + 0.01, "scaled placement not clipped");
+}
+
+// --- Regression: full-frame card edges survive default straighten ---
+// Synthetic card filling the whole photo, with distinct edge columns
+// (left red, right blue, top green, bottom yellow). Warping with the
+// default corners must keep all four edges — no left/right/top/bottom clip.
+{
+  const fw = 120;
+  const fh = 76;
+  const full = new Uint8ClampedArray(fw * fh * 4);
+  for (let y = 0; y < fh; y += 1) {
+    for (let x = 0; x < fw; x += 1) {
+      const i = (y * fw + x) * 4;
+      full[i] = 240; full[i + 1] = 240; full[i + 2] = 240; full[i + 3] = 255;
+      if (x < 3) { full[i] = 230; full[i + 1] = 30; full[i + 2] = 30; }
+      if (x >= fw - 3) { full[i] = 30; full[i + 1] = 30; full[i + 2] = 230; }
+      if (y < 3) { full[i] = 30; full[i + 1] = 200; full[i + 2] = 30; }
+      if (y >= fh - 3) { full[i] = 230; full[i + 1] = 200; full[i + 2] = 30; }
+    }
+  }
+  const quad = core.defaultCorners().map((p) => ({ x: p.x * (fw - 1), y: p.y * (fh - 1) }));
+  const out = core.warpPerspectivePixels(full, fw, fh, quad, fw, fh);
+  ok(out !== null, "full-frame default warp succeeds");
+  const mid = (x, y) => pxAt(out, fw, x, y);
+  ok(mid(0, fh >> 1)[0] > 180 && mid(0, fh >> 1)[2] < 90, "left edge column preserved (no left clip)");
+  ok(mid(fw - 1, fh >> 1)[2] > 180 && mid(fw - 1, fh >> 1)[0] < 90, "right edge column preserved");
+  ok(mid(fw >> 1, 0)[1] > 150 && mid(fw >> 1, 0)[0] < 90, "top edge row preserved");
+  ok(mid(fw >> 1, fh - 1)[0] > 180 && mid(fw >> 1, fh - 1)[1] > 150, "bottom edge row preserved");
+}
+
+// --- Regression: A4 card+label bounds never clip, any settings ---
+// Sweep orientation × size mode × margin × gap × copies × rotations ×
+// labels. Every placement bbox (and its label reserve) must sit inside
+// the page margins, and placements incl. labels must not overlap. This
+// catches the scaled-label-reserve bug (label reserve shrank in the fit
+// math but not in placements, pushing scaled layouts past margins).
+for (const orientation of ["portrait", "landscape"]) {
+  for (const cardWidthMm of [85.6, 170]) {
+    for (const marginMm of [0, 5, 12, 21, 30, 40]) {
+      for (const gapMm of [0, 3, 12, 40, 60]) {
+        for (const copies of [1, 2]) {
+          for (const rotationsDeg of [[0, 0], [0, 90], [90, 270], [15, -15], [105, 285]]) {
+            for (const labels of [true, false]) {
+              const L = core.computeA4Layout({
+                orientation, cardWidthMm, marginMm, gapMm, count: 2, copies, rotationsDeg, labels
+              });
+              const eps = 0.01;
+              for (const p of L.placements) {
+                const top = labels ? p.yMm - L.labelHeightMm : p.yMm;
+                assert(
+                  p.xMm >= marginMm - eps &&
+                  p.xMm + p.bboxMm.widthMm <= L.pageMm.widthMm - marginMm + eps &&
+                  top >= marginMm - eps &&
+                  p.yMm + p.bboxMm.heightMm <= L.pageMm.heightMm - marginMm + eps,
+                  `A4 clip: ${orientation} w=${cardWidthMm} m=${marginMm} g=${gapMm} copies=${copies} rot=${rotationsDeg} labels=${labels} placement=${JSON.stringify(p)}`
+                );
+              }
+              for (let i = 0; i < L.placements.length; i += 1) {
+                for (let j = i + 1; j < L.placements.length; j += 1) {
+                  const a = L.placements[i];
+                  const b = L.placements[j];
+                  const aTop = labels ? a.yMm - L.labelHeightMm : a.yMm;
+                  const bTop = labels ? b.yMm - L.labelHeightMm : b.yMm;
+                  const overlap =
+                    a.xMm < b.xMm + b.bboxMm.widthMm - eps && b.xMm < a.xMm + a.bboxMm.widthMm - eps &&
+                    aTop < b.yMm + b.bboxMm.heightMm - eps && bTop < a.yMm + a.bboxMm.heightMm - eps;
+                  assert(!overlap, `A4 overlap: ${orientation} copies=${copies} rot=${rotationsDeg} ${i}/${j}`);
+                }
+              }
+              n += 1;
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 // --- Wiring: tool listed, module routed + served, privacy copy present ---
