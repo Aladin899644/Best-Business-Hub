@@ -102,7 +102,7 @@ const DEFAULT_NOTIFICATIONS: WorkspaceNotification[] = [
  *   /tools                          -> tools list
  *   /tools?utility=utility-qr       -> tools list + that utility modal open
  *   /doc-generator?template=cv-builder -> document generator on that template
- *   /<module>                       -> ai-studio | photo-studio | joint-photo |
+ *   /<module>                       -> ai-studio | photo-studio | joint-photo | nid-scanner |
  *                                      links | community | account | admin
  *   ?tool=<tool-id> on any hub path -> that TOOL_ITEMS entry's destination
  * Unknown paths fall back to home (never a blank screen); unknown
@@ -114,6 +114,7 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   "ai-studio": "/ai-studio",
   "photo-studio": "/photo-studio",
   "joint-photo": "/joint-photo",
+  "nid-scanner": "/nid-scanner",
   links: "/links",
   community: "/community",
   account: "/account",

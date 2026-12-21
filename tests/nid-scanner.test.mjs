@@ -1,0 +1,209 @@
+// NID Card Straightener & Scanner tests: pure math from the real
+// nidScannerCore.ts (transpiled in-memory, no browser/network), plus
+// wiring checks that the tool is listed, routed and served.
+// Synthetic card-like pixels only — no real NID data.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import assert from "node:assert";
+
+const root = new URL("..", import.meta.url).pathname;
+const read = (rel) => readFileSync(root + rel, "utf8");
+
+// Import the real TS core via jiti (already in the dependency tree).
+const require = createRequire(import.meta.url);
+const { createJiti } = require("jiti");
+const jiti = createJiti(import.meta.url);
+const core = await jiti.import("../src/services/nidScannerCore.ts");
+
+let n = 0;
+const ok = (cond, msg) => {
+  n += 1;
+  assert(cond, msg);
+};
+const near = (a, b, eps, msg) => ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
+
+// --- CR80 / rotation / output size ---
+const cr80 = core.cr80Px(300);
+ok(cr80.width === 1011 && cr80.height === 638, `CR80 300dpi 1011x638, got ${cr80.width}x${cr80.height}`);
+ok(core.normalizeRotation(90) === 90 && core.normalizeRotation(180) === 180, "rotation 90/180");
+ok(core.normalizeRotation(270) === 270 && core.normalizeRotation(360) === 0, "rotation 270/360→0");
+ok(core.normalizeRotation(-90) === 270, "rotation -90→270");
+assert.deepStrictEqual(core.rotatedDimensions(800, 500, 90), { width: 500, height: 800 });
+n += 1;
+assert.deepStrictEqual(core.rotatedDimensions(800, 500, 180), { width: 800, height: 500 });
+n += 1;
+assert.deepStrictEqual(core.clampOutputSize({ width: 99999, height: 1 }), { width: 4000, height: 100 });
+n += 1;
+
+// --- Default corners / crop ---
+const corners = core.defaultCorners();
+ok(corners.length === 4 && corners.every((p) => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1), "default corners inset");
+ok(core.isUsableQuad(corners), "default quad usable");
+ok(!core.isUsableQuad([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]), "degenerate quad rejected");
+const cropPx = core.cropToPixels({ x: 0.1, y: 0.2, width: 0.5, height: 0.5 }, 1000, 800);
+assert.deepStrictEqual(cropPx, { x: 100, y: 160, width: 500, height: 400 });
+n += 1;
+const clamped = core.clampCrop({ x: 0.9, y: 0.9, width: 0.5, height: 0.5 });
+ok(clamped.x + clamped.width <= 1.0001 && clamped.y + clamped.height <= 1.0001, "crop clamped inside image");
+
+// --- Homography: skewed quad maps exactly onto the rectangle ---
+const srcQuad = [
+  { x: 120, y: 80 },
+  { x: 880, y: 40 },
+  { x: 920, y: 560 },
+  { x: 60, y: 620 }
+];
+const dstRect = [
+  { x: 0, y: 0 },
+  { x: 1010, y: 0 },
+  { x: 1010, y: 637 },
+  { x: 0, y: 637 }
+];
+const h = core.solveHomography(srcQuad, dstRect);
+ok(Array.isArray(h) && h.length === 9, "homography solved");
+srcQuad.forEach((p, i) => {
+  const q = core.applyHomography(h, p);
+  near(q.x, dstRect[i].x, 0.01, `corner ${i} x maps to rect`);
+  near(q.y, dstRect[i].y, 0.01, `corner ${i} y maps to rect`);
+});
+ok(core.solveHomography(
+  [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+  dstRect
+) === null, "degenerate homography returns null");
+
+// --- Perspective warp on a synthetic card photo ---
+// 200x140 "photo": dark table background, bright card quad with a red
+// marker at its center-left and blue at center-right.
+const W = 200;
+const H = 140;
+const photo = new Uint8ClampedArray(W * H * 4);
+for (let i = 0; i < W * H; i += 1) {
+  photo[i * 4] = 40; photo[i * 4 + 1] = 40; photo[i * 4 + 2] = 40; photo[i * 4 + 3] = 255;
+}
+const quadPx = [
+  { x: 30, y: 25 },
+  { x: 175, y: 15 },
+  { x: 185, y: 120 },
+  { x: 20, y: 130 }
+];
+// Paint the card interior white via inverse check: sample grid inside bbox
+// and keep pixels whose barycentric-ish test passes (point-in-quad).
+function pointInQuad(px, py, quad) {
+  let inside = false;
+  for (let i = 0, j = 3; i < 4; j = i, i += 1) {
+    const xi = quad[i].x, yi = quad[i].y, xj = quad[j].x, yj = quad[j].y;
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+for (let y = 0; y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    if (!pointInQuad(x, y, quadPx)) continue;
+    const idx = (y * W + x) * 4;
+    photo[idx] = 245; photo[idx + 1] = 245; photo[idx + 2] = 245;
+    if (Math.abs(x - 70) < 8 && Math.abs(y - 70) < 8) { photo[idx] = 230; photo[idx + 1] = 30; photo[idx + 2] = 30; }
+    if (Math.abs(x - 140) < 8 && Math.abs(y - 65) < 8) { photo[idx] = 30; photo[idx + 1] = 30; photo[idx + 2] = 230; }
+  }
+}
+const warped = core.warpPerspectivePixels(photo, W, H, quadPx, 160, 100);
+ok(warped && warped.length === 160 * 100 * 4, "warp output size");
+const pxAt = (buf, w, x, y) => {
+  const i = (y * w + x) * 4;
+  return [buf[i], buf[i + 1], buf[i + 2]];
+};
+// Corners of the warped card should be card-white, not table-dark.
+for (const [cx, cy] of [[4, 4], [155, 4], [155, 95], [4, 95]]) {
+  const [r, g, b] = pxAt(warped, 160, cx, cy);
+  ok(r > 200 && g > 200 && b > 200, `warped corner ${cx},${cy} is card white, got ${r},${g},${b}`);
+}
+// Red marker stays left of blue marker after straightening.
+let redX = -1;
+let blueX = -1;
+for (let y = 0; y < 100; y += 1) {
+  for (let x = 0; x < 160; x += 1) {
+    const [r, , b] = pxAt(warped, 160, x, y);
+    if (r > 180 && b < 90 && redX < 0) redX = x;
+    if (b > 180 && r < 90 && blueX < 0) blueX = x;
+  }
+}
+ok(redX >= 0 && blueX > redX, `markers ordered after warp (red ${redX}, blue ${blueX})`);
+ok(core.warpPerspectivePixels(photo, W, H, quadPx, 1, 100) === null, "tiny output rejected");
+
+// --- Enhance: grayscale, background clean, sharpen, auto levels ---
+const base = { ...core.DEFAULT_ENHANCE };
+const img = new Uint8ClampedArray([
+  200, 210, 205, 255, // light paper background
+  120, 40, 40, 255, // saturated red artwork
+  90, 90, 90, 255, // gray text
+  250, 250, 250, 255
+]);
+const gray = core.enhancePixels(img, 4, 1, { ...base, grayscale: true });
+ok(gray[4] === gray[5] && gray[5] === gray[6], "grayscale equalizes channels");
+const cleaned = core.enhancePixels(img, 4, 1, { ...base, cleanBackground: true, cleanStrength: 100 });
+ok(cleaned[0] > 235 && cleaned[1] > 235, `background whitened (${cleaned[0]},${cleaned[1]})`);
+ok(Math.abs(cleaned[4] - 120) < 25 && cleaned[5] < 70, "saturated artwork preserved by clean");
+const bright = core.enhancePixels(img, 4, 1, { ...base, brightness: 150 });
+ok(bright[8] > 90, "brightness raises mid gray");
+ok(img[0] === 200, "enhance does not mutate input");
+
+// Unsharp mask increases edge contrast on a step edge.
+const stepW = 16;
+const stepH = 16;
+const step = new Uint8ClampedArray(stepW * stepH * 4);
+for (let y = 0; y < stepH; y += 1) {
+  for (let x = 0; x < stepW; x += 1) {
+    const v = x < stepW / 2 ? 90 : 170;
+    const i = (y * stepW + x) * 4;
+    step[i] = v; step[i + 1] = v; step[i + 2] = v; step[i + 3] = 255;
+  }
+}
+const sharpened = core.enhancePixels(step, stepW, stepH, { ...base, sharpness: 100 });
+const leftEdge = sharpened[(8 * stepW + 7) * 4];
+const rightEdge = sharpened[(8 * stepW + 8) * 4];
+ok(leftEdge < 90 && rightEdge > 170, `unsharp overshoot at edge (${leftEdge} < 90, ${rightEdge} > 170)`);
+
+// --- A4 layout ---
+const layout = core.computeA4Layout({
+  orientation: "portrait", cardWidthMm: 85.6, marginMm: 12, gapMm: 12, count: 2
+});
+near(layout.pageMm.widthMm, 210, 0.001, "A4 portrait width");
+near(layout.pageMm.heightMm, 297, 0.001, "A4 portrait height");
+near(layout.cardMm.widthMm, 85.6, 0.001, "actual CR80 width kept");
+near(layout.cardMm.heightMm, 54, 0.01, "actual CR80 height kept");
+ok(layout.positions.length === 2, "two card positions");
+near(layout.positions[0].xMm, (210 - 85.6) / 2, 0.01, "cards centered horizontally");
+near(layout.positions[1].yMm - layout.positions[0].yMm, 54 + 12, 0.01, "gap between front/back");
+ok(layout.positions[0].yMm >= 12 && layout.positions[1].yMm + 54 <= 297 - 12 + 0.01, "stack inside margins");
+const land = core.computeA4Layout({
+  orientation: "landscape", cardWidthMm: 170, marginMm: 12, gapMm: 10, count: 2
+});
+near(land.pageMm.widthMm, 297, 0.001, "A4 landscape width");
+ok(land.cardMm.widthMm <= 297 - 24 + 0.01, "fit-width card clamped to page");
+ok(land.positions[1].yMm + land.cardMm.heightMm <= 210 - 12 + 0.5, "landscape stack fits height");
+const single = core.computeA4Layout({
+  orientation: "portrait", cardWidthMm: 85.6, marginMm: 12, gapMm: 12, count: 1
+});
+ok(single.positions.length === 1, "front-only layout has one position");
+
+// --- Wiring: tool listed, module routed + served, privacy copy present ---
+const toolsSrc = read("src/data/tools.ts");
+const storeSrc = read("src/store/workspaceStore.ts");
+const shellSrc = read("src/app/WorkspaceShell.tsx");
+const typesSrc = read("src/types/index.ts");
+const serverSrc = read("server.js");
+const moduleSrc = read("src/modules/NidScanner/NidScannerModule.tsx");
+ok(toolsSrc.includes('id: "nid-card-scanner"'), "tool entry exists");
+ok(toolsSrc.includes("NID Card Straightener & Scanner"), "tool title present");
+ok(toolsSrc.includes('targetModule: "nid-scanner"'), "tool targets nid-scanner module");
+ok(/keywords: \[[^\]]*"scanner"[^\]]*"straightener"/.test(toolsSrc), "search keywords scanner/straightener");
+ok(typesSrc.includes('"nid-scanner"'), "ModuleId includes nid-scanner");
+ok(storeSrc.includes('"nid-scanner": "/nid-scanner"'), "store path /nid-scanner");
+ok(shellSrc.includes('case "nid-scanner":'), "shell renders nid-scanner");
+ok(serverSrc.includes('"/nid-scanner"'), "server serves /nid-scanner deep link");
+ok(moduleSrc.includes("ছবি ব্রাউজারেই থাকে, সার্ভারে যায় না"), "privacy note in UI");
+ok(moduleSrc.includes("অফিশিয়াল NID তৈরি নয়"), "not-official disclaimer in UI");
+ok(moduleSrc.includes("warpPerspectivePixels"), "module uses perspective warp");
+ok(moduleSrc.includes("exportSheetAsPDF"), "module exports A4 PDF");
+ok(!moduleSrc.includes("fetch("), "module makes no network calls (client-side only)");
+
+console.log(`nid-scanner: ${n} checks passed`);

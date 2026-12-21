@@ -38,6 +38,19 @@ export const TOOL_ITEMS: ToolItem[] = [
     keywords: ["id", "card", "print", "আইডি", "কার্ড"]
   },
   {
+    id: "nid-card-scanner",
+    title: "NID Card Straightener & Scanner",
+    shortDesc: "কার্ডের Front/Back ছবি সোজা করে, পরিষ্কার করে A4-এ সাজিয়ে PDF/JPG/PNG এক্সপোর্ট করুন।",
+    category: "ফটো ও প্রিন্ট",
+    commandCategory: "tools",
+    iconName: "ScanLine",
+    actionType: "module",
+    targetModule: "nid-scanner",
+    isUnofficialHelper: true,
+    keywords: ["nid", "card", "scanner", "straightener", "scan", "id card", "এনআইডি", "কার্ড", "স্ক্যান", "সোজা"],
+    badge: "নতুন"
+  },
+  {
     id: "joint-photo-maker",
     title: "যৌথ ছবি তৈরি",
     shortDesc: "দুই জনের ছবি একসাথে পরিষ্কার ব্যাকগ্রাউন্ডে বসিয়ে ডাউনলোড করুন।",

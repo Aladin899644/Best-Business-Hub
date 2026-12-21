@@ -14,6 +14,7 @@ const DocumentGeneratorModule = lazy(() => import("@/modules/OnlineTools/Documen
 const AIPhotoStudioModule = lazy(() => import("@/modules/AIPhotoStudio/AIPhotoStudioModule"));
 const PhotoStudioBDModule = lazy(() => import("@/modules/PhotoStudioBD/PhotoStudioBDModule"));
 const JointPhotoModule = lazy(() => import("@/modules/JointPhoto/JointPhotoModule"));
+const NidScannerModule = lazy(() => import("@/modules/NidScanner/NidScannerModule"));
 const LinkDirectoryModule = lazy(() => import("@/modules/LinkDirectory/LinkDirectoryModule"));
 const CommunityModule = lazy(() => import("@/modules/Community/CommunityModule"));
 const AccountModule = lazy(() => import("@/modules/Account/AccountModule"));
@@ -73,6 +74,8 @@ export function WorkspaceShell() {
         return <PhotoStudioBDModule />;
       case "joint-photo":
         return <JointPhotoModule />;
+      case "nid-scanner":
+        return <NidScannerModule />;
       case "links":
         return <LinkDirectoryModule />;
       case "community":

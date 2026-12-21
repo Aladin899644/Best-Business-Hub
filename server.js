@@ -7694,6 +7694,7 @@ app.get([
   "/ai-studio",
   "/photo-studio",
   "/joint-photo",
+  "/nid-scanner",
   "/links",
   "/community",
   "/account",

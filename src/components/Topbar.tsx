@@ -44,6 +44,7 @@ export function Topbar() {
     "ai-studio": "AI ফটো স্টুডিও",
     "photo-studio": "Photo Studio BD",
     "joint-photo": "যৌথ ছবি",
+    "nid-scanner": "NID Card Scanner",
     links: "গুরুত্বপূর্ণ লিংক",
     community: "কমিউনিটি",
     account: "অ্যাকাউন্ট",
