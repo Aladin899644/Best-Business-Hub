@@ -194,7 +194,7 @@ const refine = await import(refineTmp);
   probs[2 * W + 2] = 0.99; probs[2 * W + 3] = 0.99; probs[3 * W + 2] = 0.99; // remnant speck
   const cleaned = refine.cleanupMaskProbs(probs, W, H);
   ok(cleaned[2 * W + 2] < 0.1, "remnant speck suppressed by component cleanup");
-  ok(cleaned[18 * W + 20] > 0.9, "enclosed hole filled");
+  ok(cleaned[18 * W + 20] < 0.1, "enclosed pocket suppressed (bg showing through, not fg)");
   ok(cleaned[10 * W + 20] > 0.9, "person region kept");
   ok(cleaned[0] < 0.1, "border background stays background");
 }
@@ -267,5 +267,84 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
   ok(studioSrc.includes("onRefined:") && jointSrc.includes("onRefined:"),
     "PhotoStudioBD + JointPhoto accept refined cutout");
 }
+
+
+// --- Quality round 2: local decontamination, erosion, islands, pockets ---
+{
+  // Teal fringe on the right, pink fringe on the left: local bg
+  // estimation must unmix each side with its own colour.
+  const W = 64, H = 32;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, px = i * 4;
+    const left = x < W / 2;
+    const bg = left ? [230, 90, 140] : [20, 170, 180]; // pink | teal
+    if (x >= 24 && x < 40) { // person block, skin colour
+      rgba.set([180, 130, 100, 255], px); alpha[i] = 1;
+    } else if (x === 23 || x === 40) { // semi edge = 0.5 skin + 0.5 bg
+      rgba.set([0.5 * 180 + 0.5 * bg[0], 0.5 * 130 + 0.5 * bg[1], 0.5 * 100 + 0.5 * bg[2], 255], px);
+      alpha[i] = 0.5;
+    } else {
+      rgba.set([...bg, 255], px); alpha[i] = 0;
+    }
+  }
+  const out = refine.decontaminateEdges(rgba, alpha, [128, 128, 128], 0.98, W, H);
+  const li = (16 * W + 23) * 4, ri = (16 * W + 40) * 4;
+  ok(Math.abs(out[li] - 180) < 45 && Math.abs(out[li + 2] - 100) < 45,
+    `pink fringe unmixed toward skin (${out[li]},${out[li + 1]},${out[li + 2]})`);
+  ok(out[ri + 1] < 170 && Math.abs(out[ri] - 180) < 55,
+    `teal fringe unmixed toward skin (${out[ri]},${out[ri + 1]},${out[ri + 2]})`);
+  const interior = (16 * W + 32) * 4;
+  ok(out[interior] === 180 && out[interior + 1] === 130, "interior skin untouched by local decontamination");
+}
+{
+  // Erosion shrinks matte edge but keeps interior.
+  const W = 20, H = 20;
+  const alpha = new Float32Array(W * H);
+  for (let y = 4; y < 16; y++) for (let x = 4; x < 16; x++) alpha[y * W + x] = 1;
+  const eroded = refine.erodeAlpha(alpha, W, H, 1.8);
+  ok(eroded[10 * W + 10] === 1, "erosion keeps interior opaque");
+  ok(eroded[4 * W + 10] < 0.5, "erosion sheds edge ring");
+  ok(eroded[0] === 0, "erosion keeps background transparent");
+}
+{
+  // Ear remnant island + enclosed pocket at output resolution.
+  const W = 60, H = 60;
+  const alpha = new Float32Array(W * H).fill(0.02);
+  for (let y = 10; y < 50; y++) for (let x = 20; x < 40; x++) alpha[y * W + x] = 0.98;
+  for (let y = 25; y < 35; y++) for (let x = 27; x < 33; x++) alpha[y * W + x] = 0.4; // pocket
+  alpha[15 * W + 45] = 0.95; alpha[15 * W + 46] = 0.95; alpha[16 * W + 45] = 0.9; // ear remnant
+  alpha[15 * W + 47] = 0.4; // its halo
+  const noIslands = refine.removeAlphaIslands(alpha, W, H);
+  ok(noIslands[15 * W + 45] < 0.1, "ear remnant island removed");
+  ok(noIslands[15 * W + 47] < 0.1, "remnant halo suppressed");
+  ok(noIslands[12 * W + 30] > 0.9, "person kept after island removal");
+  const noPockets = refine.clearEnclosedPockets(alpha, W, H);
+  ok(noPockets[30 * W + 30] < 0.1, "enclosed pocket cleared to transparent");
+  ok(noPockets[12 * W + 30] > 0.9, "foreground kept after pocket clearing");
+  ok(noPockets[0] <= 0.02, "border background untouched by pocket clearing");
+}
+{
+  // Saturated teal speckle in edge band suppressed; skin protected.
+  const W = 30, H = 30;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (x >= 10 && x < 20) { rgba.set([180, 130, 100, 255], i * 4); alpha[i] = 1; }
+    else { rgba.set([20, 170, 180, 255], i * 4); alpha[i] = 0; }
+  }
+  const edgeIdx = 15 * W + 10; // skin at matte edge
+  const speckIdx = 15 * W + 9; // teal just outside, alpha kept by model
+  alpha[speckIdx] = 0.9;
+  const out = refine.suppressFringeSpeckles(rgba, alpha, W, H);
+  ok(out[speckIdx] < 0.3, "teal edge speckle alpha suppressed");
+  ok(out[edgeIdx] > 0.9, "skin edge pixel protected from speckle suppression");
+}
+ok(bgSrc.includes("704 / Math.min(w, h)"), "MODNet input raised to 704 shortest edge");
+ok(bgSrc.includes("suppressFringeSpeckles(srcData.data"), "fringe speckle suppression wired");
+ok(bgSrc.includes("erodeAlpha(alphaFull, w, h, 1.8)"), "matte erosion wired in composite");
+ok(bgSrc.includes("removeAlphaIslands(clearEnclosedPockets"), "island + pocket cleanup wired");
 
 console.log(`tools-photo: ${n} checks passed`);

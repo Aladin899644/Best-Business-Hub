@@ -26,7 +26,7 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /** Map model probabilities to alpha with an edge-softness curve. */
 export function alphaFromProbs(probs: Float32Array, edgeSoftness: number): Float32Array {
-  const spread = 0.08 + (edgeSoftness / 100) * 0.28;
+  const spread = 0.05 + (edgeSoftness / 100) * 0.18;
   const edge0 = Math.max(0.05, 0.5 - spread);
   const edge1 = Math.min(0.95, 0.5 + spread);
   const out = new Float32Array(probs.length);
@@ -90,7 +90,7 @@ export function cleanupMaskProbs(
 
   if (compSizes.length > 1) {
     const largest = Math.max(...compSizes);
-    const keepMin = Math.max(24, Math.min(largest * 0.1, n * 0.01));
+    const keepMin = Math.max(24, Math.min(largest * 0.04, n * 0.004));
     for (let i = 0; i < n; i += 1) {
       const id = label[i];
       if (id >= 0 && compSizes[id] < keepMin) {
@@ -100,8 +100,12 @@ export function cleanupMaskProbs(
     }
   }
 
-  // --- Hole filling: background reachable from the border stays
-  // background; enclosed background pockets become foreground. ---
+  // --- Enclosed-pocket suppression: background reachable from the
+  // border stays background; enclosed low-probability pockets (e.g.
+  // the teal triangle between arm and torso, gaps by the ears) are
+  // background showing through, NOT foreground. The previous hole
+  // filling forced them to 0.97 and preserved the original shop
+  // colour as a visible remnant (live zoom check 2026-12-21). ---
   const reachable = new Uint8Array(n);
   let sp = 0;
   const pushIfBg = (idx: number) => {
@@ -129,7 +133,7 @@ export function cleanupMaskProbs(
   }
   for (let i = 0; i < n; i += 1) {
     if (out[i] < threshold && !reachable[i]) {
-      out[i] = Math.max(out[i], 0.97);
+      out[i] = Math.min(out[i], 0.05);
     }
   }
   return out;
@@ -236,29 +240,271 @@ export function estimateBackgroundColor(
 }
 
 /**
- * Remove background colour spill from semi-transparent edge pixels.
- * Observed colour C = a*F + (1-a)*B, so foreground F is recovered by
- * unmixing the estimated background B. This kills the reddish/green
- * fringe shop backgrounds leave around hair and ears. Fully opaque
- * and fully transparent pixels are untouched.
+ * Erode alpha by a fractional pixel amount (separable min-filter).
+ * Shrinking the matte ~1-2px at output resolution removes the
+ * semi-transparent halo ring that carries shop-background colour,
+ * before a light feather restores a natural edge. Hair strands
+ * thicker than the erosion survive; the coloured fringe does not.
+ */
+export function erodeAlpha(
+  alpha: Float32Array,
+  width: number,
+  height: number,
+  amount = 1.3
+): Float32Array {
+  if (amount <= 0 || alpha.length !== width * height) return new Float32Array(alpha);
+  const whole = Math.floor(amount);
+  const frac = amount - whole;
+  let cur: Float32Array = new Float32Array(alpha);
+  const minPass = (src: Float32Array): Float32Array => {
+    const tmp = new Float32Array(src.length);
+    const out = new Float32Array(src.length);
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      for (let x = 0; x < width; x += 1) {
+        tmp[row + x] = Math.min(
+          src[row + Math.max(0, x - 1)],
+          src[row + x],
+          src[row + Math.min(width - 1, x + 1)]
+        );
+      }
+    }
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      const up = Math.max(0, y - 1) * width;
+      const down = Math.min(height - 1, y + 1) * width;
+      for (let x = 0; x < width; x += 1) {
+        out[row + x] = Math.min(tmp[up + x], tmp[row + x], tmp[down + x]);
+      }
+    }
+    return out;
+  };
+  for (let i = 0; i < whole; i += 1) cur = minPass(cur);
+  if (frac > 0) {
+    const next = minPass(cur);
+    for (let i = 0; i < cur.length; i += 1) {
+      cur[i] = cur[i] * (1 - frac) + next[i] * frac;
+    }
+  }
+  return cur;
+}
+
+/**
+ * Remove isolated alpha islands at output resolution (ear/shoulder
+ * remnants the model kept as separate blobs) plus their soft halo.
+ * Keeps the largest component and any component that is plausibly
+ * another person (>=1.5% of frame or >=15% of the largest).
+ */
+export function removeAlphaIslands(
+  alpha: Float32Array,
+  width: number,
+  height: number,
+  threshold = 0.35
+): Float32Array {
+  const out = new Float32Array(alpha);
+  const n = width * height;
+  if (n === 0 || alpha.length !== n) return out;
+  const label = new Int32Array(n).fill(-1);
+  const sizes: number[] = [];
+  const stack = new Int32Array(n);
+  for (let start = 0; start < n; start += 1) {
+    if (alpha[start] < threshold || label[start] !== -1) continue;
+    const id = sizes.length;
+    let size = 0;
+    let sp = 0;
+    stack[sp++] = start;
+    label[start] = id;
+    while (sp > 0) {
+      const idx = stack[--sp];
+      size += 1;
+      const x = idx % width;
+      const y = (idx / width) | 0;
+      if (x > 0 && label[idx - 1] === -1 && alpha[idx - 1] >= threshold) { label[idx - 1] = id; stack[sp++] = idx - 1; }
+      if (x < width - 1 && label[idx + 1] === -1 && alpha[idx + 1] >= threshold) { label[idx + 1] = id; stack[sp++] = idx + 1; }
+      if (y > 0 && label[idx - width] === -1 && alpha[idx - width] >= threshold) { label[idx - width] = id; stack[sp++] = idx - width; }
+      if (y < height - 1 && label[idx + width] === -1 && alpha[idx + width] >= threshold) { label[idx + width] = id; stack[sp++] = idx + width; }
+    }
+    sizes.push(size);
+  }
+  if (sizes.length <= 1) return out;
+  const largest = Math.max(...sizes);
+  const keep = sizes.map((sz) => sz === largest || sz >= n * 0.015 || sz >= largest * 0.15);
+  // Suppress removed islands and dilate the suppression 2px into the
+  // soft halo around them so no coloured ghost ring remains.
+  let removed = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) {
+    if (label[i] >= 0 && !keep[label[i]]) removed[i] = 1;
+  }
+  for (let pass = 0; pass < 2; pass += 1) {
+    const next = new Uint8Array(removed);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = y * width + x;
+        if (removed[i]) continue;
+        if (
+          (x > 0 && removed[i - 1]) || (x < width - 1 && removed[i + 1]) ||
+          (y > 0 && removed[i - width]) || (y < height - 1 && removed[i + width])
+        ) next[i] = 1;
+      }
+    }
+    removed = next;
+  }
+  for (let i = 0; i < n; i += 1) {
+    if (removed[i]) out[i] = Math.min(out[i], 0.03);
+  }
+  return out;
+}
+
+/**
+ * Clear enclosed background pockets: low-alpha regions not reachable
+ * from the frame border (triangle between arm and torso, gaps behind
+ * ears) are background showing through. Their residual alpha tinted
+ * the white composite teal/pink; drive it near zero. Border-reachable
+ * background and confident foreground are untouched.
+ */
+export function clearEnclosedPockets(
+  alpha: Float32Array,
+  width: number,
+  height: number,
+  threshold = 0.65
+): Float32Array {
+  const out = new Float32Array(alpha);
+  const n = width * height;
+  if (n === 0 || alpha.length !== n) return out;
+  const reachable = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  let sp = 0;
+  const push = (idx: number) => {
+    if (!reachable[idx] && alpha[idx] < threshold) {
+      reachable[idx] = 1;
+      stack[sp++] = idx;
+    }
+  };
+  for (let x = 0; x < width; x += 1) { push(x); push((height - 1) * width + x); }
+  for (let y = 0; y < height; y += 1) { push(y * width); push(y * width + width - 1); }
+  while (sp > 0) {
+    const idx = stack[--sp];
+    const x = idx % width;
+    const y = (idx / width) | 0;
+    if (x > 0) push(idx - 1);
+    if (x < width - 1) push(idx + 1);
+    if (y > 0) push(idx - width);
+    if (y < height - 1) push(idx + width);
+  }
+  for (let i = 0; i < n; i += 1) {
+    if (alpha[i] < threshold && !reachable[i]) out[i] = alpha[i] * 0.08;
+  }
+  return out;
+}
+
+/**
+ * Suppress saturated background speckles clinging to the matte edge
+ * (connected to the person by thin bridges, so island removal misses
+ * them): teal/cyan and pink shop colours in the 2px edge band get
+ * their alpha cut hard. Skin tones (r>g>b, moderate saturation) and
+ * interior pixels are protected.
+ */
+export function suppressFringeSpeckles(
+  rgba: Uint8ClampedArray,
+  alpha: Float32Array,
+  width: number,
+  height: number
+): Float32Array {
+  const out = new Float32Array(alpha);
+  if (alpha.length !== width * height) return out;
+  const eroded = erodeAlpha(alpha, width, height, 2);
+  for (let i = 0; i < alpha.length; i += 1) {
+    const a = alpha[i];
+    if (a <= 0.03 || a - eroded[i] <= 0.03) continue;
+    const px = i * 4;
+    const r = rgba[px];
+    const g = rgba[px + 1];
+    const b = rgba[px + 2];
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const skinLike = r > g && g > b && r - b >= 35 && r - b <= 115 && sat <= 95;
+    if (skinLike) continue;
+    const teal = g > r + 14 && b > r + 8;
+    const pink = r > g + 22 && b > g + 4;
+    if ((teal || pink) && sat > 60) out[i] = a * 0.12;
+    else if ((teal || pink) && sat > 38) out[i] = a * 0.35;
+    else if (sat > 105) out[i] = a * 0.35;
+  }
+  return out;
+}
+
+/**
+ * Remove background colour spill from edge pixels.
+ *
+ * Round 2 (2026-12-21 live zoom check): a single global average
+ * background colour was too weak for a colourful shop — teal fringe
+ * survived on one side, pink on the other. When width/height are
+ * given, the background colour is estimated LOCALLY from the
+ * confident-background ring around each pixel (blurred premultiplied
+ * background), and unmixing also applies to near-opaque pixels in
+ * the 2px edge band (where the visible fringe actually sits), using
+ * an effective alpha from the eroded matte. Interior skin/shirt
+ * pixels are untouched.
  */
 export function decontaminateEdges(
   rgba: Uint8ClampedArray,
   alpha: Float32Array,
   bg: [number, number, number],
-  strength = 0.95
+  strength = 0.98,
+  width = 0,
+  height = 0
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(rgba);
+  const local = width > 0 && height > 0 && alpha.length === width * height;
+  let localBg: Float32Array | null = null;
+  let eroded: Float32Array | null = null;
+  if (local) {
+    const radius = Math.max(6, Math.round(Math.min(width, height) / 56));
+    const weight = new Float32Array(alpha.length);
+    const channels: Float32Array[] = [
+      new Float32Array(alpha.length),
+      new Float32Array(alpha.length),
+      new Float32Array(alpha.length)
+    ];
+    for (let i = 0; i < alpha.length; i += 1) {
+      const wgt = alpha[i] < 0.5 ? (1 - alpha[i]) * (1 - alpha[i]) : 0;
+      weight[i] = wgt;
+      if (wgt > 0) {
+        channels[0][i] = rgba[i * 4] * wgt;
+        channels[1][i] = rgba[i * 4 + 1] * wgt;
+        channels[2][i] = rgba[i * 4 + 2] * wgt;
+      }
+    }
+    const blurW = boxBlur(weight, width, height, radius);
+    const blurC = channels.map((c) => boxBlur(c, width, height, radius));
+    localBg = new Float32Array(alpha.length * 3);
+    for (let i = 0; i < alpha.length; i += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        localBg[i * 3 + c] = blurW[i] > 0.02 ? blurC[c][i] / blurW[i] : bg[c];
+      }
+    }
+    eroded = erodeAlpha(alpha, width, height, 2);
+  }
   for (let i = 0; i < alpha.length; i += 1) {
     const a = alpha[i];
-    if (a <= 0.03 || a >= 0.97) continue;
+    if (a <= 0.03) continue;
+    const inBand = eroded ? a - eroded[i] > 0.03 : a < 0.97;
+    if (a >= 0.97 && !inBand) continue;
+    if (a < 0.97 && !local && a <= 0.03) continue;
     const px = i * 4;
-    // Unmix, but cap the division for very low alpha (noise) and
-    // blend by confidence so skin tones are not shifted.
-    const denom = Math.max(a, 0.3);
-    const blend = strength * Math.min(1, a * 2.2);
+    // Effective alpha for unmixing: semi-transparent pixels use their
+    // own alpha; near-opaque band pixels borrow the eroded value so
+    // baked-in fringe is treated as the mixture it really is.
+    const aEff =
+      a < 0.97
+        ? Math.max(0.16, a)
+        : Math.max(0.16, Math.min(0.97, eroded ? eroded[i] + 0.35 : a));
+    const blend =
+      a < 0.97
+        ? strength * Math.min(1, a * 3)
+        : strength * 0.65;
     for (let c = 0; c < 3; c += 1) {
-      const unmixed = (rgba[px + c] - (1 - a) * bg[c]) / denom;
+      const bgC = localBg ? localBg[i * 3 + c] : bg[c];
+      const unmixed = (rgba[px + c] - (1 - aEff) * bgC) / aEff;
       const clamped = Math.max(0, Math.min(255, unmixed));
       out[px + c] = Math.round(rgba[px + c] * (1 - blend) + clamped * blend);
     }

@@ -1,12 +1,18 @@
 import { loadImage } from "./canvasService";
 import {
   alphaFromProbs,
+  boxBlur,
   cleanupMaskProbs,
+  clearEnclosedPockets,
   decontaminateEdges,
+  erodeAlpha,
   estimateBackgroundColor,
   foregroundBox,
   guidedFilterAlpha,
-  mergeCropMask
+  mergeCropMask,
+  removeAlphaIslands,
+  suppressFringeSpeckles,
+  smoothstep
 } from "./bgMaskRefine";
 import BgRemovalWorker from "./bgRemovalWorker?worker";
 import BgModnetWorker from "./bgModnetWorker?worker";
@@ -247,9 +253,11 @@ function compositeAlpha(
   }
   maskCtx.putImageData(maskImgData, 0, 0);
 
-  // Guided-filter refinement at up to 640px: alpha edges snap to the
-  // photo's own hair/shoulder edges instead of the 256px mask grid.
-  const refineScale = Math.min(1, 640 / Math.max(w, h));
+  // Guided-filter refinement at full output resolution (<=1024px):
+  // alpha edges snap to the photo's own hair/shoulder edges instead
+  // of the 256px mask grid. The old 640px cap re-blurred the fringe
+  // ring when upscaled back to 1024 (live zoom check 2026-12-21).
+  const refineScale = Math.min(1, 1024 / Math.max(w, h));
   const rw = Math.max(1, Math.round(w * refineScale));
   const rh = Math.max(1, Math.round(h * refineScale));
   const guideCanvas = document.createElement("canvas");
@@ -313,12 +321,26 @@ function compositeAlpha(
   fullAlphaCtx.imageSmoothingQuality = "high";
   fullAlphaCtx.drawImage(alphaCanvas, 0, 0, w, h);
   const fullAlphaData = fullAlphaCtx.getImageData(0, 0, w, h).data;
-  const alphaFull = new Float32Array(w * h);
+  let alphaFull: Float32Array = new Float32Array(w * h);
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = fullAlphaData[i * 4 + 3] / 255;
   }
+  // Quality round 2: kill ear/shoulder remnant islands and enclosed
+  // background pockets (arm/torso triangle), erode the matte ~1.3px
+  // to shed the coloured halo ring, steepen the alpha curve, then a
+  // light feather so the edge still looks natural.
+  alphaFull = removeAlphaIslands(clearEnclosedPockets(alphaFull, w, h), w, h);
+  alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
+  alphaFull = erodeAlpha(alphaFull, w, h, 1.8);
+  for (let i = 0; i < alphaFull.length; i += 1) {
+    alphaFull[i] = smoothstep(0.35, 0.78, alphaFull[i]);
+  }
+  const feathered = boxBlur(alphaFull, w, h, 1);
+  for (let i = 0; i < alphaFull.length; i += 1) {
+    alphaFull[i] = alphaFull[i] * 0.75 + feathered[i] * 0.25;
+  }
   const bgColor = estimateBackgroundColor(srcData.data, alphaFull);
-  const cleanRgba = decontaminateEdges(srcData.data, alphaFull, bgColor);
+  const cleanRgba = decontaminateEdges(srcData.data, alphaFull, bgColor, 0.98, w, h);
   for (let i = 0; i < alphaFull.length; i += 1) {
     cleanRgba[i * 4 + 3] = Math.round(alphaFull[i] * 255);
   }
@@ -402,8 +424,10 @@ async function refineWithModnet(
 ): Promise<string> {
   const w = srcCanvas.width;
   const h = srcCanvas.height;
-  // MODNet operating point: shortest edge ~512, dims multiple of 32.
-  const scale = 512 / Math.min(w, h);
+  // MODNet operating point: shortest edge ~704 (raised from 512 in
+  // quality round 2 for finer hair/ear matte), dims multiple of 32,
+  // longest edge capped so timing stays bounded.
+  const scale = Math.min(704 / Math.min(w, h), 1152 / Math.max(w, h));
   const round32 = (v: number) => Math.max(32, Math.round(v / 32) * 32);
   const rw = round32(w * scale);
   const rh = round32(h * scale);
