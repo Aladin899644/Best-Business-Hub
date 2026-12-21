@@ -372,7 +372,13 @@ export default function PhotoStudioBDModule() {
       }
       const cutoutPng = await removeBackgroundFreeAI(targetInput, {
         edgeSoftness: aiEdgeSoftness,
-        onProgress: (label) => setAiBgStatus(label)
+        onProgress: (label) => setAiBgStatus(label),
+        onRefined: (refinedPng) => {
+          setAiCutoutPngUrl(refinedPng);
+          setPhotoSource(refinedPng, sourceName || "cutout.png");
+          setAiBgStatus("ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
+          pushToast("success", "উন্নত AI দিয়ে ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
+        }
       });
       setAiCutoutPngUrl(cutoutPng);
       setPhotoSource(cutoutPng, sourceName || "cutout.png");

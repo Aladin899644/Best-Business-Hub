@@ -208,7 +208,7 @@ const APP_PAGE_CSP = [
   "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob:",
-  "connect-src 'self' data: blob: ws: wss: https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.gstatic.com https://storage.googleapis.com https://cdn.jsdelivr.net",
+  "connect-src 'self' data: blob: ws: wss: https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.gstatic.com https://storage.googleapis.com https://cdn.jsdelivr.net https://huggingface.co https://*.cdn.hf.co https://cdn-lfs.huggingface.co",
   "frame-src 'self' blob: https://*.firebaseapp.com https://accounts.google.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

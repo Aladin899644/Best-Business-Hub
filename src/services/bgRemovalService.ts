@@ -1,5 +1,15 @@
 import { loadImage } from "./canvasService";
+import {
+  alphaFromProbs,
+  cleanupMaskProbs,
+  decontaminateEdges,
+  estimateBackgroundColor,
+  foregroundBox,
+  guidedFilterAlpha,
+  mergeCropMask
+} from "./bgMaskRefine";
 import BgRemovalWorker from "./bgRemovalWorker?worker";
+import BgModnetWorker from "./bgModnetWorker?worker";
 
 /**
  * Background removal runs MediaPipe inside a Web Worker
@@ -172,11 +182,6 @@ export function preloadFreeAiBgRemover(): void {
   });
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
 function shouldInvertMask(maskData: Float32Array, width: number, height: number): boolean {
   if (width < 8 || height < 8) return false;
   const samplePatchAvg = (x0: number, y0: number, w: number, h: number): number => {
@@ -215,6 +220,15 @@ function compositeCutout(
   probs: Float32Array,
   edgeSoftness: number
 ): string {
+  return compositeAlpha(srcCanvas, maskW, maskH, alphaFromProbs(probs, edgeSoftness));
+}
+
+function compositeAlpha(
+  srcCanvas: HTMLCanvasElement,
+  maskW: number,
+  maskH: number,
+  maskAlpha: Float32Array
+): string {
   const w = srcCanvas.width;
   const h = srcCanvas.height;
 
@@ -223,49 +237,207 @@ function compositeCutout(
   maskCanvas.height = maskH;
   const maskCtx = maskCanvas.getContext("2d");
   if (!maskCtx) throw new Error("মাস্ক ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
-
   const maskImgData = maskCtx.createImageData(maskW, maskH);
-  const md = maskImgData.data;
-
-  const spread = 0.08 + (edgeSoftness / 100) * 0.28;
-  const edge0 = Math.max(0.05, 0.5 - spread);
-  const edge1 = Math.min(0.95, 0.5 + spread);
-
-  for (let i = 0; i < probs.length; i += 1) {
-    const alpha = Math.round(smoothstep(edge0, edge1, probs[i]) * 255);
+  for (let i = 0; i < maskAlpha.length; i += 1) {
     const px = i * 4;
-    md[px] = 255;
-    md[px + 1] = 255;
-    md[px + 2] = 255;
-    md[px + 3] = alpha;
+    maskImgData.data[px] = 255;
+    maskImgData.data[px + 1] = 255;
+    maskImgData.data[px + 2] = 255;
+    maskImgData.data[px + 3] = Math.round(maskAlpha[i] * 255);
   }
   maskCtx.putImageData(maskImgData, 0, 0);
 
-  // Soft-blur on the tiny 256px mask canvas (<2 ms) instead of the huge full-res canvas (1-4 s!)
-  const blurRadius = Math.max(0.4, (edgeSoftness / 100) * 1.3);
-  const blurredMask = document.createElement("canvas");
-  blurredMask.width = maskW;
-  blurredMask.height = maskH;
-  const bmCtx = blurredMask.getContext("2d");
-  if (!bmCtx) throw new Error("মাস্ক ব্লার তৈরি ব্যর্থ হয়েছে।");
-  bmCtx.filter = `blur(${blurRadius.toFixed(2)}px)`;
-  bmCtx.drawImage(maskCanvas, 0, 0);
-  bmCtx.filter = "none";
+  // Guided-filter refinement at up to 640px: alpha edges snap to the
+  // photo's own hair/shoulder edges instead of the 256px mask grid.
+  const refineScale = Math.min(1, 640 / Math.max(w, h));
+  const rw = Math.max(1, Math.round(w * refineScale));
+  const rh = Math.max(1, Math.round(h * refineScale));
+  const guideCanvas = document.createElement("canvas");
+  guideCanvas.width = rw;
+  guideCanvas.height = rh;
+  const guideCtx = guideCanvas.getContext("2d", { willReadFrequently: true });
+  if (!guideCtx) throw new Error("রিফাইন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  guideCtx.imageSmoothingEnabled = true;
+  guideCtx.imageSmoothingQuality = "high";
+  guideCtx.drawImage(srcCanvas, 0, 0, rw, rh);
+  const guideData = guideCtx.getImageData(0, 0, rw, rh).data;
+  const guideLum = new Float32Array(rw * rh);
+  for (let i = 0; i < guideLum.length; i += 1) {
+    const px = i * 4;
+    guideLum[i] =
+      (0.299 * guideData[px] + 0.587 * guideData[px + 1] + 0.114 * guideData[px + 2]) / 255;
+  }
+  const alphaCanvas = document.createElement("canvas");
+  alphaCanvas.width = rw;
+  alphaCanvas.height = rh;
+  const alphaCtx = alphaCanvas.getContext("2d", { willReadFrequently: true });
+  if (!alphaCtx) throw new Error("আলফা ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  alphaCtx.imageSmoothingEnabled = true;
+  alphaCtx.imageSmoothingQuality = "high";
+  alphaCtx.drawImage(maskCanvas, 0, 0, rw, rh);
+  const alphaData = alphaCtx.getImageData(0, 0, rw, rh).data;
+  const alphaSmall = new Float32Array(rw * rh);
+  for (let i = 0; i < alphaSmall.length; i += 1) {
+    alphaSmall[i] = alphaData[i * 4 + 3] / 255;
+  }
+  const refined = guidedFilterAlpha(guideLum, alphaSmall, rw, rh, 3, 0.0015);
+  const refinedData = alphaCtx.createImageData(rw, rh);
+  for (let i = 0; i < refined.length; i += 1) {
+    const px = i * 4;
+    refinedData.data[px] = 255;
+    refinedData.data[px + 1] = 255;
+    refinedData.data[px + 2] = 255;
+    refinedData.data[px + 3] = Math.round(refined[i] * 255);
+  }
+  alphaCtx.putImageData(refinedData, 0, 0);
 
+  // Full-resolution alpha + foreground decontamination: unmix the
+  // background colour out of semi-transparent edge pixels so no
+  // reddish/green fringe from the shop background remains.
   const outCanvas = document.createElement("canvas");
   outCanvas.width = w;
   outCanvas.height = h;
-  const outCtx = outCanvas.getContext("2d");
+  const outCtx = outCanvas.getContext("2d", { willReadFrequently: true });
   if (!outCtx) throw new Error("আউটপুট ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
-
-  outCtx.drawImage(srcCanvas, 0, 0, w, h);
   outCtx.imageSmoothingEnabled = true;
   outCtx.imageSmoothingQuality = "high";
-  outCtx.globalCompositeOperation = "destination-in";
-  outCtx.drawImage(blurredMask, 0, 0, w, h);
-  outCtx.globalCompositeOperation = "source-over";
+  outCtx.drawImage(srcCanvas, 0, 0, w, h);
+  const srcData = outCtx.getImageData(0, 0, w, h);
+
+  const fullAlphaCanvas = document.createElement("canvas");
+  fullAlphaCanvas.width = w;
+  fullAlphaCanvas.height = h;
+  const fullAlphaCtx = fullAlphaCanvas.getContext("2d", { willReadFrequently: true });
+  if (!fullAlphaCtx) throw new Error("আলফা ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  fullAlphaCtx.imageSmoothingEnabled = true;
+  fullAlphaCtx.imageSmoothingQuality = "high";
+  fullAlphaCtx.drawImage(alphaCanvas, 0, 0, w, h);
+  const fullAlphaData = fullAlphaCtx.getImageData(0, 0, w, h).data;
+  const alphaFull = new Float32Array(w * h);
+  for (let i = 0; i < alphaFull.length; i += 1) {
+    alphaFull[i] = fullAlphaData[i * 4 + 3] / 255;
+  }
+  const bgColor = estimateBackgroundColor(srcData.data, alphaFull);
+  const cleanRgba = decontaminateEdges(srcData.data, alphaFull, bgColor);
+  for (let i = 0; i < alphaFull.length; i += 1) {
+    cleanRgba[i * 4 + 3] = Math.round(alphaFull[i] * 255);
+  }
+  srcData.data.set(cleanRgba);
+  outCtx.putImageData(srcData, 0, 0);
 
   return outCanvas.toDataURL("image/png");
+}
+
+
+// --- MODNet quality refinement (progressive enhancement) ---
+// Instant MediaPipe cutout is returned first; MODNet soft-alpha
+// matte then swaps in via onRefined when ready. Any failure
+// (offline, CDN, timeout, bad alpha) silently keeps the instant
+// result — quality upgrade must never break or hang removal.
+let modnetWorker: Worker | null = null;
+let modnetReady = false;
+let modnetNextId = 1;
+const modnetPending = new Map<
+  number,
+  { resolve: (r: WorkerReply) => void; reject: (e: Error) => void; timer: number }
+>();
+
+function terminateModnet(reason: string): void {
+  if (modnetWorker) {
+    try { modnetWorker.terminate(); } catch { /* ignore */ }
+    modnetWorker = null;
+  }
+  modnetReady = false;
+  for (const [, entry] of modnetPending) {
+    window.clearTimeout(entry.timer);
+    entry.reject(new Error(reason));
+  }
+  modnetPending.clear();
+}
+
+function modnetRequest(
+  message: Record<string, unknown>,
+  transfer: Transferable[],
+  deadlineMs: number
+): Promise<WorkerReply> {
+  if (!modnetWorker) {
+    const w = new BgModnetWorker();
+    w.onmessage = (ev: MessageEvent<WorkerReply>) => {
+      const reply = ev.data;
+      const entry = modnetPending.get(reply.id);
+      if (!entry) return;
+      modnetPending.delete(reply.id);
+      window.clearTimeout(entry.timer);
+      if (reply.type === "error") {
+        entry.reject(new Error(reply.message || "MODNet refinement failed"));
+        terminateModnet(reply.message || "MODNet refinement failed");
+      } else {
+        modnetReady = true;
+        entry.resolve(reply);
+      }
+    };
+    w.onerror = () => terminateModnet("MODNet worker error");
+    modnetWorker = w;
+  }
+  const id = modnetNextId++;
+  return new Promise<WorkerReply>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      console.error(`[bg-removal] MODNet deadline ${deadlineMs}ms exceeded; terminating worker`);
+      terminateModnet("MODNet refinement timed out");
+    }, deadlineMs);
+    modnetPending.set(id, { resolve, reject, timer });
+    try {
+      modnetWorker!.postMessage({ ...message, id }, transfer);
+    } catch (err) {
+      modnetPending.delete(id);
+      window.clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
+
+async function refineWithModnet(
+  srcCanvas: HTMLCanvasElement,
+  onProgress?: (label: string) => void
+): Promise<string> {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  // MODNet operating point: shortest edge ~512, dims multiple of 32.
+  const scale = 512 / Math.min(w, h);
+  const round32 = (v: number) => Math.max(32, Math.round(v / 32) * 32);
+  const rw = round32(w * scale);
+  const rh = round32(h * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = rw;
+  canvas.height = rh;
+  const cctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!cctx) throw new Error("রিফাইন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = "high";
+  cctx.drawImage(srcCanvas, 0, 0, rw, rh);
+  const pixels = cctx.getImageData(0, 0, rw, rh);
+  onProgress?.("আরও পরিষ্কার করা হচ্ছে… (উন্নত AI)");
+  const reply = await modnetRequest(
+    { type: "refine", width: rw, height: rh, buffer: pixels.data.buffer },
+    [pixels.data.buffer],
+    modnetReady ? 20000 : 60000
+  );
+  if (!reply.buffer || !reply.width || !reply.height) {
+    throw new Error("MODNet alpha missing");
+  }
+  const alpha = new Float32Array(reply.buffer);
+  // Sanity gate: MODNet is portrait-domain; reject implausible mattes
+  // (empty/full coverage) and keep the MediaPipe result instead.
+  let covered = 0;
+  for (let i = 0; i < alpha.length; i += 1) {
+    if (alpha[i] > 0.5) covered += 1;
+  }
+  const coverage = covered / alpha.length;
+  if (coverage < 0.03 || coverage > 0.95) {
+    throw new Error(`MODNet alpha sanity failed (coverage ${coverage.toFixed(2)})`);
+  }
+  const cleaned = cleanupMaskProbs(alpha, reply.width, reply.height);
+  return compositeAlpha(srcCanvas, reply.width, reply.height, cleaned);
 }
 
 /**
@@ -280,6 +452,8 @@ export async function removeBackgroundFreeAI(
   options?: {
     edgeSoftness?: number; // 0..100 (default 45)
     onProgress?: (label: string) => void;
+    /** Called later with the MODNet-refined cutout when ready. */
+    onRefined?: (dataUrl: string) => void;
   }
 ): Promise<string> {
   const onProgress = options?.onProgress;
@@ -290,6 +464,12 @@ export async function removeBackgroundFreeAI(
 
   if (lastMaskCache && lastMaskCache.key === key) {
     onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
+    if (options?.onRefined) {
+      const cachedCanvas = lastMaskCache.srcCanvas;
+      void refineWithModnet(cachedCanvas, onProgress)
+        .then((refined) => options.onRefined?.(refined))
+        .catch(() => { /* keep instant result */ });
+    }
     return compositeCutout(
       lastMaskCache.srcCanvas,
       lastMaskCache.maskW,
@@ -317,36 +497,102 @@ export async function removeBackgroundFreeAI(
   if (!srcCtx) throw new Error("ক্যানভাস তৈরি করা যায়নি।");
   srcCtx.drawImage(img, 0, 0, w, h);
 
-  const dScale = Math.min(1, DETECT_MAX_SIDE / Math.max(w, h));
-  const dw = Math.max(1, Math.round(w * dScale));
-  const dh = Math.max(1, Math.round(h * dScale));
-  const detectCanvas = document.createElement("canvas");
-  detectCanvas.width = dw;
-  detectCanvas.height = dh;
-  const detectCtx = detectCanvas.getContext("2d");
-  if (!detectCtx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
-  detectCtx.drawImage(srcCanvas, 0, 0, dw, dh);
-  const pixels = detectCtx.getImageData(0, 0, dw, dh);
-
-  let maskW = 0;
-  let maskH = 0;
-  let probs: Float32Array;
-  try {
+  const segmentCanvas = async (
+    canvas: HTMLCanvasElement
+  ): Promise<{ probs: Float32Array; width: number; height: number }> => {
+    const cctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!cctx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+    const pixels = cctx.getImageData(0, 0, canvas.width, canvas.height);
     const reply = await workerRequest(
-      { type: "segment", width: dw, height: dh, buffer: pixels.data.buffer },
+      { type: "segment", width: canvas.width, height: canvas.height, buffer: pixels.data.buffer },
       [pixels.data.buffer],
       WARM_DEADLINE_MS
     );
     if (!reply.buffer || !reply.width || !reply.height) {
       throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
     }
-    maskW = reply.width;
-    maskH = reply.height;
     const rawMask = new Float32Array(reply.buffer);
-    const invert = shouldInvertMask(rawMask, maskW, maskH);
-    probs = new Float32Array(rawMask.length);
+    const invert = shouldInvertMask(rawMask, reply.width, reply.height);
+    const out = new Float32Array(rawMask.length);
     for (let i = 0; i < rawMask.length; i += 1) {
-      probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
+      out[i] = invert ? 1 - rawMask[i] : rawMask[i];
+    }
+    return { probs: out, width: reply.width, height: reply.height };
+  };
+
+  const makeDetectCanvas = (
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number
+  ): HTMLCanvasElement => {
+    const dScale = Math.min(1, DETECT_MAX_SIDE / Math.max(sw, sh));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(sw * dScale));
+    canvas.height = Math.max(1, Math.round(sh * dScale));
+    const cctx = canvas.getContext("2d");
+    if (!cctx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = "high";
+    cctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
+
+  let maskW = 0;
+  let maskH = 0;
+  let probs: Float32Array;
+  try {
+    const first = await segmentCanvas(makeDetectCanvas(0, 0, w, h));
+    maskW = first.width;
+    maskH = first.height;
+    probs = cleanupMaskProbs(first.probs, maskW, maskH);
+
+    // Second zoomed pass: re-run the 256px model on a tight crop
+    // around the person, roughly doubling effective mask resolution
+    // on hair/ears/shoulders, then merge at 512px. Best-effort: any
+    // failure keeps the first-pass mask.
+    const box = foregroundBox(probs, maskW, maskH);
+    if (box) {
+      const padX = (box.x1 - box.x0) * 0.12;
+      const padY = (box.y1 - box.y0) * 0.12;
+      const cropBox = {
+        x0: Math.max(0, box.x0 - padX),
+        y0: Math.max(0, box.y0 - padY),
+        x1: Math.min(1, box.x1 + padX),
+        y1: Math.min(1, box.y1 + padY)
+      };
+      const cropArea = (cropBox.x1 - cropBox.x0) * (cropBox.y1 - cropBox.y0);
+      if (cropArea < 0.92) {
+        try {
+          onProgress?.("আরও পরিষ্কার করা হচ্ছে…");
+          const crop = await segmentCanvas(
+            makeDetectCanvas(
+              cropBox.x0 * w,
+              cropBox.y0 * h,
+              (cropBox.x1 - cropBox.x0) * w,
+              (cropBox.y1 - cropBox.y0) * h
+            )
+          );
+          const outScale = Math.min(1, 512 / Math.max(w, h));
+          const outW = Math.max(1, Math.round(w * outScale));
+          const outH = Math.max(1, Math.round(h * outScale));
+          probs = mergeCropMask(
+            probs,
+            maskW,
+            maskH,
+            cleanupMaskProbs(crop.probs, crop.width, crop.height),
+            crop.width,
+            crop.height,
+            cropBox,
+            outW,
+            outH
+          );
+          maskW = outW;
+          maskH = outH;
+        } catch {
+          // Keep first-pass mask; quality refinement is best-effort.
+        }
+      }
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
@@ -357,6 +603,22 @@ export async function removeBackgroundFreeAI(
     );
   }
 
+  // Drop background-remnant blobs and fill holes before caching, so
+  // every re-apply (edge softness slider) uses the cleaned mask.
+  probs = cleanupMaskProbs(probs, maskW, maskH);
   lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
-  return compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
+  const instant = compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
+  if (options?.onRefined) {
+    // Progressive quality: instant result now, MODNet matte swaps in
+    // when ready (download is cached after first use).
+    void refineWithModnet(srcCanvas, onProgress)
+      .then((refined) => {
+        onProgress?.("ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
+        options.onRefined?.(refined);
+      })
+      .catch((err) => {
+        console.info("[bg-removal] MODNet refinement skipped:", err?.message || err);
+      });
+  }
+  return instant;
 }

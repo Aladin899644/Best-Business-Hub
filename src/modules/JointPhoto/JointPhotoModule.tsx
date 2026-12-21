@@ -87,7 +87,11 @@ export default function JointPhotoModule() {
     try {
       const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
       const cutout = await removeBackgroundFreeAI(originals[slot] || current, {
-        onProgress: (label) => setBgStatus(label)
+        onProgress: (label) => setBgStatus(label),
+        onRefined: (refined) => {
+          updatePerson(slot, { dataUrl: refined });
+          pushToast("success", "উন্নত AI দিয়ে ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
+        }
       });
       if (!originals[slot]) setOriginals((o) => ({ ...o, [slot]: current }));
       updatePerson(slot, { dataUrl: cutout });

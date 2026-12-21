@@ -179,4 +179,93 @@ ok(homeSrc.includes("preloadFreeAiBgRemover()"), "home card hover preloads segme
 ok(swSrc.includes("MEDIAPIPE_CACHE_NAME") && swSrc.includes('url.pathname.startsWith("/mediapipe/")'),
   "service worker caches MediaPipe WASM/model cache-first");
 
+// --- Background removal quality: mask cleanup + guided refine + decontamination ---
+const { writeFileSync, mkdtempSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
+const refineTmp = mkdtempSync(tmpdir() + "/bgrefine-") + "/bgMaskRefine.mts";
+writeFileSync(refineTmp, readFileSync(root + "src/services/bgMaskRefine.ts", "utf8"));
+const refine = await import(refineTmp);
+{
+  // Person blob + stray remnant blob + enclosed hole.
+  const W = 40, H = 40;
+  const probs = new Float32Array(W * H).fill(0.05);
+  for (let y = 8; y < 32; y++) for (let x = 12; x < 28; x++) probs[y * W + x] = 0.95;
+  for (let y = 16; y < 20; y++) for (let x = 18; x < 22; x++) probs[y * W + x] = 0.05; // hole
+  probs[2 * W + 2] = 0.99; probs[2 * W + 3] = 0.99; probs[3 * W + 2] = 0.99; // remnant speck
+  const cleaned = refine.cleanupMaskProbs(probs, W, H);
+  ok(cleaned[2 * W + 2] < 0.1, "remnant speck suppressed by component cleanup");
+  ok(cleaned[18 * W + 20] > 0.9, "enclosed hole filled");
+  ok(cleaned[10 * W + 20] > 0.9, "person region kept");
+  ok(cleaned[0] < 0.1, "border background stays background");
+}
+{
+  // Decontamination: edge pixel = 0.5*skin + 0.5*red shop background.
+  const skin = [180, 130, 100], bg = [220, 40, 40];
+  const rgba = new Uint8ClampedArray(4 * 4);
+  const alpha = new Float32Array([0.5, 1, 0, 0.5]);
+  for (let i = 0; i < 4; i++) {
+    rgba[i * 4] = 0.5 * skin[0] + 0.5 * bg[0];
+    rgba[i * 4 + 1] = 0.5 * skin[1] + 0.5 * bg[1];
+    rgba[i * 4 + 2] = 0.5 * skin[2] + 0.5 * bg[2];
+    rgba[i * 4 + 3] = 255;
+  }
+  const out = refine.decontaminateEdges(rgba, alpha, bg);
+  const fringeBefore = rgba[0] - rgba[2];
+  const fringeAfter = out[0] - out[2];
+  ok(fringeAfter < fringeBefore * 0.7, `red fringe reduced (${fringeBefore} -> ${fringeAfter})`);
+  ok(out[4] === rgba[4] && out[8] === rgba[8], "opaque/transparent pixels untouched");
+}
+{
+  // Guided filter: blurry alpha step + sharp guide edge -> alpha
+  // transition sharpens and aligns with the guide edge.
+  const W = 32, H = 8;
+  const guide = new Float32Array(W * H);
+  const alpha = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    guide[y * W + x] = x < 16 ? 0.1 : 0.9;
+    alpha[y * W + x] = Math.max(0, Math.min(1, (x - 8) / 16));
+  }
+  const refined = refine.guidedFilterAlpha(guide, alpha, W, H, 3, 0.0015);
+  const mid = 4 * W;
+  ok(refined[mid + 13] < alpha[mid + 13], "guided alpha lower before guide edge");
+  ok(refined[mid + 19] > alpha[mid + 19], "guided alpha higher after guide edge");
+}
+ok(bgSrc.includes("cleanupMaskProbs(probs, maskW, maskH)"), "mask cleanup wired before cache");
+ok(bgSrc.includes("guidedFilterAlpha(guideLum"), "guided-filter refinement wired in composite");
+ok(bgSrc.includes("decontaminateEdges(srcData.data"), "edge decontamination wired in composite");
+
+
+{
+  // Zoomed second pass merge: crop detail replaces base inside box.
+  const base = new Float32Array(16 * 16).fill(0.2);
+  const crop = new Float32Array(16 * 16).fill(0.9);
+  const merged = refine.mergeCropMask(base, 16, 16, crop, 16, 16,
+    { x0: 0.25, y0: 0.25, x1: 0.75, y1: 0.75 }, 32, 32);
+  ok(merged[16 * 32 + 16] > 0.85, "crop mask wins inside person box");
+  ok(merged[0] < 0.25, "base mask kept outside crop box");
+  const box = refine.foregroundBox(new Float32Array([0, 0, 0, 0, 0, 0.9, 0.9, 0, 0, 0.9, 0.9, 0, 0, 0, 0, 0]), 4, 4);
+  ok(box && box.x0 === 0.25 && box.x1 === 0.75, "foreground box detected");
+}
+ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্কার করা হচ্ছে"),
+  "zoomed second pass wired with Bengali stage text");
+
+
+{
+  const modnetSrc = readFileSync(root + "src/services/bgModnetWorker.ts", "utf8");
+  const serverSrc = readFileSync(root + "server.js", "utf8");
+  ok(modnetSrc.includes("Xenova/modnet/resolve/fa2fa546"), "MODNet pinned revision");
+  ok(modnetSrc.includes("onnxruntime-web@1.22.0") && modnetSrc.includes("numThreads = 1"),
+    "ORT WASM single-thread (no WebGPU hang risk)");
+  ok(modnetSrc.includes("MODEL_CACHE_NAME") && modnetSrc.includes("caches.open"),
+    "model bytes cached in Cache Storage (HF signed URL is no-store)");
+  ok(bgSrc.includes("onRefined") && bgSrc.includes("refineWithModnet"),
+    "progressive MODNet refinement swaps in after instant result");
+  ok(bgSrc.includes("coverage < 0.03 || coverage > 0.95"),
+    "alpha sanity gate keeps MediaPipe result on implausible matte");
+  ok(serverSrc.includes("https://huggingface.co") && serverSrc.includes("https://*.cdn.hf.co"),
+    "CSP allows HF model fetch + redirect hosts");
+  ok(studioSrc.includes("onRefined:") && jointSrc.includes("onRefined:"),
+    "PhotoStudioBD + JointPhoto accept refined cutout");
+}
+
 console.log(`tools-photo: ${n} checks passed`);
