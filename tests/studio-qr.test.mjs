@@ -126,5 +126,27 @@ assert.ok(!prompt.includes("unknown-chip"));
 const enhancePrompt = composeAiInstructions({ mode: "enhance", outfitPreset: "saree", instructions: [] });
 assert.match(enhancePrompt, /original clothing/i, "enhance keeps original outfit");
 
+
+// --- Regression: My QR live hang (2026-12-21) ---
+// 1) Unwritable storage (parent is a file): session creation still succeeds from memory.
+fs.writeFileSync(path.join(tmp, "not-a-dir"), "x");
+const roStore = new MyQrStore(path.join(tmp, "not-a-dir", "storage"), () => now);
+const ro = roStore.createSession("guest:readonly");
+assert.ok(ro.token.length >= 32, "session must be created even when disk is read-only");
+assert.equal(roStore.findOwned(ro.session.id, "guest:readonly")?.id, ro.session.id);
+
+// 2) Modal: error state renders before the busy spinner, and session
+// creation has a hard Promise.race deadline independent of abort.
+const modalSrc = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
+assert.ok(modalSrc.indexOf("error && !qrDataUrl") < modalSrc.indexOf("busy || !qrDataUrl"),
+  "error branch must precede spinner branch");
+assert.match(modalSrc, /Promise\.race\(\[work, deadline\]\)/);
+assert.match(modalSrc, /TimeoutError/);
+
+// 3) Server rebuilds a stale hub bundle (dist/ persists across syncs).
+const serverSrc = fs.readFileSync(new URL("../server.js", import.meta.url), "utf8");
+assert.match(serverSrc, /hubBundleStale/);
+assert.match(serverSrc, /hubSourceNewestMtime/);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("studio-qr.test.mjs: all assertions passed");

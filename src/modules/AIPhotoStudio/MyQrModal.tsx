@@ -56,34 +56,53 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const createSession = useCallback(async () => {
     setBusy(true);
     setError("");
+    // Hard deadline via Promise.race, independent of AbortController:
+    // some proxies/iframes ignore abort signals or stall the response
+    // body after headers, which previously left the spinner running
+    // forever with no error. The race covers fetch + body + QR render.
+    const TIMEOUT_MS = 10000;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        try { controller.abort(); } catch {}
+        const err = new Error("সার্ভার সাড়া দিচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।");
+        err.name = "TimeoutError";
+        reject(err);
+      }, TIMEOUT_MS);
+    });
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      let res: Response;
-      try {
-        res = await fetch("/api/hub/myqr/session", {
+      const work = (async () => {
+        const res = await fetch("/api/hub/myqr/session", {
           method: "POST",
           credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
           signal: controller.signal
         });
-      } finally {
-        clearTimeout(timer);
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "সেশন তৈরি করা যায়নি।");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "সেশন তৈরি করা যায়নি।");
+        if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
+        const url = `${window.location.origin}${data.uploadPath}`;
+        const qr = await QRCode.toDataURL(url, { width: 640, margin: 2 });
+        return { data, url, qr };
+      })();
+      const { data, url, qr } = await Promise.race([work, deadline]);
       sessionIdRef.current = data.id;
       setSession(data);
       setSelected(new Set());
-      const url = `${window.location.origin}${data.uploadPath}`;
       setUploadUrl(url);
-      setQrDataUrl(await QRCode.toDataURL(url, { width: 640, margin: 2 }));
+      setQrDataUrl(qr);
     } catch (err) {
-      const msg = (err as Error).name === "AbortError"
+      const name = (err as Error).name;
+      const msg = name === "AbortError" || name === "TimeoutError"
         ? "সার্ভার সাড়া দিচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
         : (err as Error).message || "সেশন তৈরি করা যায়নি।";
       setError(msg);
       pushToast("error", msg);
     } finally {
+      if (timer) clearTimeout(timer);
       setBusy(false);
     }
   }, [pushToast]);
@@ -230,17 +249,18 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
         <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-5">
           <div className="md:col-span-2">
             <div className="flex min-h-[280px] items-center justify-center rounded-2xl border border-[#263445] bg-[#0b1117] p-4">
-              {busy ? (
-                <Loader2 className="h-8 w-8 animate-spin text-[#10b981]" />
-              ) : error && !qrDataUrl ? (
+              {error && !qrDataUrl ? (
                 <div className="px-4 text-center">
                   <p className="text-sm font-semibold text-[#fca5a5]">{error}</p>
                   <button type="button" onClick={() => void createSession()} className="mt-3 rounded-lg bg-[#10b981] px-4 py-2 text-sm font-semibold text-[#06281c]">
                     আবার চেষ্টা করুন
                   </button>
                 </div>
-              ) : !qrDataUrl ? (
-                <Loader2 className="h-8 w-8 animate-spin text-[#10b981]" />
+              ) : busy || !qrDataUrl ? (
+                <div className="px-4 text-center">
+                  <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#10b981]" />
+                  <p className="mt-3 text-xs text-[#94a3b8]">QR কোড তৈরি হচ্ছে…</p>
+                </div>
               ) : (
                 <img src={qrDataUrl} alt="আপলোড QR কোড" className="w-full max-w-[280px] rounded-xl bg-white p-2" />
               )}

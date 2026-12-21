@@ -7392,13 +7392,50 @@ const HUB_VITE_BIN = path.join(__dirname, "node_modules", "vite", "bin", "vite.j
 const HUB_VITE_CONFIG = path.join(__dirname, "vite.config.mts");
 let hubBuildPromise = null;
 
+function hubSourceNewestMtime() {
+  // dist/ is gitignored and persists across GitHub/AI Studio syncs, so a
+  // previously built bundle would otherwise be served forever and client
+  // fixes would never deploy. Compare source mtimes against the bundle.
+  let newest = 0;
+  const consider = (file) => {
+    try {
+      const m = fs.statSync(file).mtimeMs;
+      if (m > newest) newest = m;
+    } catch {}
+  };
+  const walk = (dir) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else consider(full);
+    }
+  };
+  walk(path.join(__dirname, "src"));
+  consider(path.join(__dirname, "hub.html"));
+  consider(path.join(__dirname, "vite.config.mts"));
+  consider(path.join(__dirname, "package.json"));
+  return newest;
+}
+
+function hubBundleStale() {
+  try {
+    const builtAt = fs.statSync(HUB_INDEX_FILE).mtimeMs;
+    return hubSourceNewestMtime() > builtAt;
+  } catch {
+    return true; // missing bundle
+  }
+}
+
 function ensureHubBuilt() {
-  if (fs.existsSync(HUB_INDEX_FILE)) return Promise.resolve(true);
+  if (fs.existsSync(HUB_INDEX_FILE) && !hubBundleStale()) return Promise.resolve(true);
   if (hubBuildPromise) return hubBuildPromise;
   if (!fs.existsSync(HUB_VITE_BIN) || !fs.existsSync(HUB_VITE_CONFIG)) {
-    return Promise.resolve(false);
+    // Cannot build here; serve the existing (possibly stale) bundle.
+    return Promise.resolve(fs.existsSync(HUB_INDEX_FILE));
   }
-  console.log("[studio-hub] dist/hub.html missing — building workspace bundle...");
+  console.log("[studio-hub] dist/hub.html missing or stale — building workspace bundle...");
   hubBuildPromise = new Promise((resolve) => {
     execFile(
       process.execPath,
@@ -7408,7 +7445,7 @@ function ensureHubBuilt() {
         hubBuildPromise = null;
         if (err) {
           console.error("[studio-hub] Auto-build failed:", err.message, stderr ? String(stderr).slice(0, 400) : "");
-          return resolve(false);
+          return resolve(fs.existsSync(HUB_INDEX_FILE));
         }
         const ok = fs.existsSync(HUB_INDEX_FILE);
         console.log(ok ? "[studio-hub] Build completed." : "[studio-hub] Build finished without dist/hub.html.");
@@ -7608,9 +7645,9 @@ if (fs.existsSync(MEDIAPIPE_WASM_DIR)) {
   }));
 }
 
-if (!fs.existsSync(HUB_INDEX_FILE)) {
-  ensureHubBuilt().catch(() => {});
-}
+// Build/rebuild at startup so a synced source update deploys even if an
+// old dist/ bundle is still on disk.
+ensureHubBuilt().catch(() => {});
 
 app.get("/", (_req, res) => {
   res.setHeader("cache-control", "no-store");
@@ -7629,10 +7666,6 @@ app.get([
   "/admin",
   "/doc-generator"
 ], async (_req, res) => {
-  if (fs.existsSync(HUB_INDEX_FILE)) {
-    res.setHeader("cache-control", "no-cache");
-    return res.sendFile(HUB_INDEX_FILE);
-  }
   const ok = await ensureHubBuilt();
   if (ok && fs.existsSync(HUB_INDEX_FILE)) {
     res.setHeader("cache-control", "no-cache");
