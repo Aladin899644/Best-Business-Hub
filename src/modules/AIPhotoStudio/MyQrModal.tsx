@@ -50,16 +50,26 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const sessionIdRef = useRef<string | null>(null);
 
   const createSession = useCallback(async () => {
     setBusy(true);
+    setError("");
     try {
-      const res = await fetch("/api/hub/myqr/session", {
-        method: "POST",
-        credentials: "same-origin"
-      });
-      const data = await res.json();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      let res: Response;
+      try {
+        res = await fetch("/api/hub/myqr/session", {
+          method: "POST",
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "সেশন তৈরি করা যায়নি।");
       sessionIdRef.current = data.id;
       setSession(data);
@@ -68,7 +78,11 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       setUploadUrl(url);
       setQrDataUrl(await QRCode.toDataURL(url, { width: 640, margin: 2 }));
     } catch (err) {
-      pushToast("error", (err as Error).message || "সেশন তৈরি করা যায়নি।");
+      const msg = (err as Error).name === "AbortError"
+        ? "সার্ভার সাড়া দিচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
+        : (err as Error).message || "সেশন তৈরি করা যায়নি।";
+      setError(msg);
+      pushToast("error", msg);
     } finally {
       setBusy(false);
     }
@@ -216,7 +230,16 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
         <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-5">
           <div className="md:col-span-2">
             <div className="flex min-h-[280px] items-center justify-center rounded-2xl border border-[#263445] bg-[#0b1117] p-4">
-              {busy || !qrDataUrl ? (
+              {busy ? (
+                <Loader2 className="h-8 w-8 animate-spin text-[#10b981]" />
+              ) : error && !qrDataUrl ? (
+                <div className="px-4 text-center">
+                  <p className="text-sm font-semibold text-[#fca5a5]">{error}</p>
+                  <button type="button" onClick={() => void createSession()} className="mt-3 rounded-lg bg-[#10b981] px-4 py-2 text-sm font-semibold text-[#06281c]">
+                    আবার চেষ্টা করুন
+                  </button>
+                </div>
+              ) : !qrDataUrl ? (
                 <Loader2 className="h-8 w-8 animate-spin text-[#10b981]" />
               ) : (
                 <img src={qrDataUrl} alt="আপলোড QR কোড" className="w-full max-w-[280px] rounded-xl bg-white p-2" />

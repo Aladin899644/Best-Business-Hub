@@ -7662,7 +7662,7 @@ app.use(express.static(__dirname, {
   }
 }));
 
-app.get(/^\/(?:login|shop-select|studio(?:\/.*)?|grocery(?:\/.*)?)\/?$/i, (_req, res) => {
+app.get(/^\/(?:login|shop-select|customer|studio(?:\/.*)?|grocery(?:\/.*)?)\/?$/i, (_req, res) => {
   res.setHeader("cache-control", "no-store");
   res.sendFile(path.join(__dirname, "index.html"));
 });
