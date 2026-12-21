@@ -71,7 +71,7 @@ check("every template has fields, an unofficialNote and render functions", () =>
 });
 
 check("draft-helper templates carry an unofficial warning note", () => {
-  for (const id of ["nid-info-draft", "birth-reg-draft", "citizen-cert-draft", "registration-draft", "id-card-sheet"]) {
+  for (const id of ["nid-info-draft", "birth-reg-draft", "citizen-cert-draft", "registration-draft"]) {
     const start = templatesBlock.indexOf(`  "${id}": {`);
     const chunk = templatesBlock.slice(start, start + 1200);
     assert.match(chunk, /অফিশিয়াল|অফিসিয়াল|সরকারি/, `${id}: note must warn it is unofficial`);
@@ -156,11 +156,11 @@ check("doc generator: draft disclaimer in print sheet + Bengali required validat
   assert.ok(!docGenSrc.includes("সিল") || docGenSrc.includes("নয়"), "no fake seal wording");
 });
 
-check("doc generator: schedule table, CV sections, ID-card copies, date formatting", () => {
+check("doc generator: schedule table, CV sections, date formatting (ID-card merged into NID scanner)", () => {
   assert.match(docGenSrc, /ScheduleSheet/);
   assert.match(docGenSrc, /শনিবার/);
   assert.match(docGenSrc, /CvSheet/);
-  assert.match(docGenSrc, /IdCardSheet/);
+  assert.ok(!docGenSrc.includes("IdCardSheet"), "old ID-card sheet removed");
   assert.match(docGenSrc, /formatIsoDates/);
   assert.match(docGenSrc, /bn-BD/);
 });

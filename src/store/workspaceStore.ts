@@ -180,6 +180,11 @@ export function toolToRoute(tool: ToolItem): HubRoute | null {
 export function parseHubLocation(pathname: string, search: string): HubRoute {
   const params = new URLSearchParams(search || "");
   const toolId = params.get("tool");
+  // Legacy redirect: আইডি কার্ড প্রিন্ট merged into NID scanner
+  // (2026-12-21) — old ?tool=/ ?template= links land on the scanner.
+  if (toolId === "id-card-print" || params.get("template") === "id-card-sheet") {
+    return { module: "nid-scanner", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
   if (toolId) {
     const tool = TOOL_ITEMS.find((t) => t.id === toolId);
     const route = tool ? toolToRoute(tool) : null;
@@ -405,6 +410,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   },
 
   openDocTemplate: (templateId) => {
+    if (templateId === "id-card-sheet") {
+      get().setActiveModule("nid-scanner");
+      return;
+    }
     const safeId = isKnownDocTemplateId(templateId) ? templateId : DEFAULT_DOC_TEMPLATE_ID;
     const moduleChanged = get().activeModule !== "doc-generator";
     set({

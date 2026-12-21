@@ -16,7 +16,6 @@ const DRAFT_TEMPLATE_IDS = new Set([
   "admission-draft",
   "citizen-cert-draft",
   "general-application",
-  "id-card-sheet",
   "certificate-card"
 ]);
 
@@ -182,58 +181,6 @@ function ScheduleSheet({
   );
 }
 
-function IdCardSheet({
-  template,
-  data
-}: {
-  template: DocumentTemplate;
-  data: Record<string, string>;
-}) {
-  const v = (k: string) => fieldValue(template, data, k);
-  const rows: [string, string][] = [
-    ["পদবি / শ্রেণি", v("role")],
-    ["আইডি নম্বর", v("idNo")],
-    ["রক্তের গ্রুপ", v("blood")],
-    ["জরুরি যোগাযোগ", v("phone")],
-    ["ঠিকানা", v("address")]
-  ];
-  return (
-    <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {[0, 1, 2, 3].map((copy) => (
-          <div
-            key={copy}
-            className="break-inside-avoid rounded-lg border-2 border-[#0f172a] p-4"
-          >
-            <p className="break-words border-b border-[#cbd5e1] pb-2 text-center text-[15px] font-bold">
-              {v("orgName") || "প্রতিষ্ঠানের নাম"}
-            </p>
-            <p className="mt-2 break-words text-center text-lg font-bold">
-              {v("personName") || "ব্যক্তির নাম"}
-            </p>
-            <dl className="mt-2 space-y-1 text-[13px]">
-              {rows
-                .filter(([, value]) => value)
-                .map(([label, value]) => (
-                  <div key={label} className="flex justify-between gap-3">
-                    <dt className="shrink-0 text-[#475569]">{label}</dt>
-                    <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
-                  </div>
-                ))}
-            </dl>
-            <p className="mt-3 border-t border-[#e2e8f0] pt-1.5 text-center text-[11px] text-[#64748b]">
-              নিজস্ব প্রতিষ্ঠানের কার্ড — সরকারি আইডি কার্ড নয়
-            </p>
-          </div>
-        ))}
-      </div>
-      <p className="mt-4 text-center text-xs text-[#64748b]">
-        A4 পেজে ৪টি কপি — কেটে লেমিনেশন করে ব্যবহার করুন।
-      </p>
-    </div>
-  );
-}
-
 function CertificateSheet({
   template,
   data
@@ -352,8 +299,6 @@ export default function DocumentGeneratorModule() {
         return <ApplicationSheet template={template} data={formData} />;
       case "schedule-maker":
         return <ScheduleSheet template={template} data={formData} />;
-      case "id-card-sheet":
-        return <IdCardSheet template={template} data={formData} />;
       case "certificate-card":
         return <CertificateSheet template={template} data={formData} />;
       default:
@@ -361,7 +306,7 @@ export default function DocumentGeneratorModule() {
     }
   };
 
-  const showSignatureFooter = !["cv-builder", "id-card-sheet", "certificate-card", "schedule-maker"].includes(
+  const showSignatureFooter = !["cv-builder", "certificate-card", "schedule-maker"].includes(
     template.id
   );
 

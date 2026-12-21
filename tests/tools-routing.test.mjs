@@ -110,7 +110,10 @@ ok(
 
 // --- NID scanner discoverability in Home grid (live bug 2026-12-21:
 // grid showed 29 tools, "Scanner" search empty — stale bundle) ---
-ok(tools.length === 30, `grid tool count is 30, parsed ${tools.length}`);
+ok(tools.length === 29, `grid tool count is 29, parsed ${tools.length}`);
+ok(!toolIds.includes("id-card-print"), "আইডি কার্ড প্রিন্ট removed (merged into NID scanner)");
+ok(storeSrc.includes('toolId === "id-card-print"') && storeSrc.includes('params.get("template") === "id-card-sheet"'),
+  "legacy id-card links redirect to NID scanner");
 ok(toolIds.includes("nid-card-scanner"), "NID scanner present in TOOL_ITEMS (grid source)");
 {
   const nidChunk = toolChunks.find((c) => c.includes('id: "nid-card-scanner"')) || "";

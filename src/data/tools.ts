@@ -26,18 +26,6 @@ export const TOOL_ITEMS: ToolItem[] = [
     badge: "জনপ্রিয়"
   },
   {
-    id: "id-card-print",
-    title: "আইডি কার্ড প্রিন্ট",
-    shortDesc: "A4 পেজে আইডি কার্ড ফরম্যাট করে পরিষ্কার প্রিন্ট কপি তৈরি করুন।",
-    category: "ফটো ও প্রিন্ট",
-    commandCategory: "tools",
-    iconName: "IdCard",
-    actionType: "doc-generator",
-    docTemplateId: "id-card-sheet",
-    isUnofficialHelper: true,
-    keywords: ["id", "card", "print", "আইডি", "কার্ড"]
-  },
-  {
     id: "nid-card-scanner",
     title: "NID Card Straightener & Scanner",
     shortDesc: "কার্ডের Front/Back ছবি সোজা করে, পরিষ্কার করে A4-এ সাজিয়ে PDF/JPG/PNG এক্সপোর্ট করুন।",
@@ -47,7 +35,7 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "module",
     targetModule: "nid-scanner",
     isUnofficialHelper: true,
-    keywords: ["nid", "card", "scanner", "straightener", "scan", "id card", "এনআইডি", "কার্ড", "স্ক্যান", "সোজা"],
+    keywords: ["nid", "card", "scanner", "straightener", "scan", "id card", "id card print", "print", "এনআইডি", "আইডি", "কার্ড", "প্রিন্ট", "স্ক্যান", "সোজা"],
     badge: "নতুন"
   },
   {
@@ -473,23 +461,6 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     ],
     renderHeading: (d) => d.certTitle || "সার্টিফিকেট / প্রশংসাপত্র",
     renderSubheading: (d) => d.orgName || "প্রতিষ্ঠানের নাম"
-  },
-  "id-card-sheet": {
-    id: "id-card-sheet",
-    title: "আইডি কার্ড প্রিন্ট শীট",
-    subtitle: "নিজস্ব প্রতিষ্ঠান বা দোকানের আইডি কার্ডের তথ্য সাজিয়ে প্রিন্ট করুন",
-    unofficialNote: "সতর্কতা: এটি কোনো সরকারি আইডি কার্ড নয় — নিজস্ব প্রাতিষ্ঠানিক ব্যবহারের জন্য।",
-    fields: [
-      { key: "orgName", label: "প্রতিষ্ঠানের নাম", type: "text", required: true },
-      { key: "personName", label: "ব্যক্তির নাম", type: "text", required: true },
-      { key: "role", label: "পদবি / শ্রেণি", type: "text" },
-      { key: "idNo", label: "আইডি নম্বর", type: "text" },
-      { key: "blood", label: "রক্তের গ্রুপ", type: "text", placeholder: "যেমন: O+" },
-      { key: "phone", label: "জরুরি যোগাযোগ", type: "text" },
-      { key: "address", label: "ঠিকানা", type: "text" }
-    ],
-    renderHeading: (d) => d.orgName || "আইডি কার্ড প্রিন্ট শীট",
-    renderSubheading: (d) => d.personName || "পরিচয়পত্রের তথ্য"
   },
   "a4-print-note": {
     id: "a4-print-note",
