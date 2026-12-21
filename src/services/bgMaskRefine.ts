@@ -400,22 +400,26 @@ export function clearEnclosedPockets(
 /**
  * Clear background-colour pockets the model kept with HIGH alpha.
  *
- * Live zoom check 2026-12-21 (round 2): hair/ear fringe was clean but
- * teal/red triangles between arm and torso survived in the FINAL
- * MODNet-refined result. clearEnclosedPockets only drives down
- * alpha < 0.65; MODNet is confident (>0.65) inside those pockets, so
- * they passed through untouched, and cleanupMaskProbs has the same
- * low-probability blind spot. This pass is colour-aware and runs on
- * the final alpha of every mask source (see compositeAlpha):
- *  - a pixel is "background-coloured" when it is saturated teal/cyan
- *    or saturated red/pink matching shop-wall/chair colours, and is
- *    neither skin-like nor the dark-green shirt (g,b < 100 there);
- *  - flood-fill from the border through low-alpha OR
- *    background-coloured pixels (alpha < 0.92): pockets connected to
- *    the background by colour get cleared even at high alpha, while
- *    confident non-background-coloured foreground is a barrier;
- *  - fully enclosed background-coloured components (not touching the
- *    border, < 3% of frame) are cleared too.
+ * Live zoom checks 2026-12-21: teal/red triangles between arm and
+ * torso survived the final MODNet-refined result, and a first
+ * colour-aware pass (saturated teal/red, alpha < 0.92) only shrank
+ * them. Sampling the actual photo showed why: pocket pixels are
+ * MUTED teal (e.g. rgb 60,102,99 / 49,77,75 — saturation ~30-45,
+ * green 65-130), below the old saturation/green thresholds, and
+ * MODNet alpha inside the pocket can exceed 0.92. This pass:
+ *  - widened teal/cyan + red/pink ranges covering muted pocket
+ *    colours, still excluding skin (r>g>b, moderate r-b) and the
+ *    dark shirt (green < 62);
+ *  - no alpha cap: border flood and enclosed components clear
+ *    background-coloured pixels at ANY alpha, while confident
+ *    non-background-coloured foreground is a barrier;
+ *  - enclosed components must be small (< 4% of frame) and near
+ *    low-alpha background (within ~4% of the smaller dimension),
+ *    so a teal garment interior far from the matte edge survives;
+ *  - morphological dilation: clearing grows a few px into adjacent
+ *    weakly background-coloured pixels (muted fringe ring), never
+ *    into skin-like pixels.
+ * Runs on the final alpha of every mask source (compositeAlpha).
  */
 export function clearColorPockets(
   rgba: Uint8ClampedArray,
@@ -426,25 +430,33 @@ export function clearColorPockets(
   const out = new Float32Array(alpha);
   const n = width * height;
   if (n === 0 || alpha.length !== n || rgba.length < n * 4) return out;
-  const bgLike = new Uint8Array(n);
+  const strong = new Uint8Array(n);
+  const weak = new Uint8Array(n);
   for (let i = 0; i < n; i += 1) {
     const px = i * 4;
     const r = rgba[px];
     const g = rgba[px + 1];
     const b = rgba[px + 2];
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
-    const skinLike = r > g && g > b && r - b >= 35 && r - b <= 125 && sat <= 105;
+    const skinLike = r > g && g > b && r - b >= 30 && r - b <= 140 && sat <= 115;
     if (skinLike) continue;
-    const teal = g > r + 35 && b > r + 25 && g > 95 && sat > 55;
-    const red = r > g + 55 && r - b > 85 && r > 120 && sat > 70;
-    if (teal || red) bgLike[i] = 1;
+    const teal = g > r + 18 && b > r + 12 && g >= 62 && sat >= 24 && b >= g - 12;
+    const red = r > g + 38 && r - b > 45 && sat > 45;
+    const pink = r > g + 25 && b > g + 8 && sat > 35;
+    if (teal || red || pink) strong[i] = 1;
+    const weakTeal = g > r + 10 && b > r + 6 && g >= 55 && sat >= 16 && b >= g - 18;
+    const weakPink = r > g + 16 && b > g + 2 && sat > 24;
+    const weakRed = r > g + 30 && r - b > 38 && sat > 36;
+    if (weakTeal || weakPink || weakRed) weak[i] = 1;
   }
-  // Border flood through low-alpha or background-coloured pixels.
+  const cleared = new Uint8Array(n);
+  // Border flood through low-alpha or strong background-coloured
+  // pixels at any alpha.
   const reachable = new Uint8Array(n);
   const stack = new Int32Array(n);
   let sp = 0;
   const push = (idx: number) => {
-    if (!reachable[idx] && alpha[idx] < 0.92 && (alpha[idx] < 0.65 || bgLike[idx])) {
+    if (!reachable[idx] && (alpha[idx] < 0.65 || strong[idx])) {
       reachable[idx] = 1;
       stack[sp++] = idx;
     }
@@ -461,37 +473,78 @@ export function clearColorPockets(
     if (y < height - 1) push(idx + width);
   }
   for (let i = 0; i < n; i += 1) {
-    if (reachable[i] && bgLike[i] && alpha[i] >= 0.35) out[i] = alpha[i] * 0.05;
+    if (reachable[i] && strong[i] && alpha[i] >= 0.35) cleared[i] = 1;
   }
-  // Fully enclosed background-coloured components.
+  // Distance (capped BFS) to low-alpha background, to protect
+  // garment interiors far from the matte edge.
+  const maxDist = Math.max(12, Math.round(Math.min(width, height) * 0.04));
+  const dist = new Int32Array(n).fill(-1);
+  sp = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (alpha[i] < 0.35) { dist[i] = 0; stack[sp++] = i; }
+  }
+  let head = 0;
+  while (head < sp) {
+    const idx = stack[head++];
+    if (dist[idx] >= maxDist) continue;
+    const x = idx % width;
+    const y = (idx / width) | 0;
+    const nb = [x > 0 ? idx - 1 : -1, x < width - 1 ? idx + 1 : -1,
+      y > 0 ? idx - width : -1, y < height - 1 ? idx + width : -1];
+    for (const j of nb) {
+      if (j >= 0 && dist[j] === -1) { dist[j] = dist[idx] + 1; stack[sp++] = j; }
+    }
+  }
+  // Fully enclosed strong components near the matte edge.
   const label = new Int32Array(n).fill(-1);
   for (let start = 0; start < n; start += 1) {
-    if (!bgLike[start] || alpha[start] >= 0.92 || label[start] !== -1) continue;
+    if (!strong[start] || label[start] !== -1) continue;
     const members: number[] = [];
     let touchesBorder = false;
+    let nearEdge = false;
     sp = 0;
     stack[sp++] = start;
     label[start] = start;
     while (sp > 0) {
       const idx = stack[--sp];
       members.push(idx);
+      if (dist[idx] >= 0) nearEdge = true;
       const x = idx % width;
       const y = (idx / width) | 0;
       if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesBorder = true;
       const nb = [x > 0 ? idx - 1 : -1, x < width - 1 ? idx + 1 : -1,
         y > 0 ? idx - width : -1, y < height - 1 ? idx + width : -1];
       for (const j of nb) {
-        if (j >= 0 && label[j] === -1 && bgLike[j] && alpha[j] < 0.92) {
+        if (j >= 0 && label[j] === -1 && strong[j]) {
           label[j] = start;
           stack[sp++] = j;
         }
       }
     }
-    if (!touchesBorder && members.length < n * 0.03) {
+    if (!touchesBorder && nearEdge && members.length < n * 0.04) {
       for (const idx of members) {
-        if (alpha[idx] >= 0.35) out[idx] = alpha[idx] * 0.05;
+        if (alpha[idx] >= 0.35) cleared[idx] = 1;
       }
     }
+  }
+  // Dilation into the muted fringe ring around cleared pockets.
+  const dilatePasses = Math.max(2, Math.round(Math.min(width, height) * 0.004));
+  for (let pass = 0; pass < dilatePasses; pass += 1) {
+    const next = new Uint8Array(cleared);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = y * width + x;
+        if (cleared[i] || !weak[i] || alpha[i] < 0.35) continue;
+        if (
+          (x > 0 && cleared[i - 1]) || (x < width - 1 && cleared[i + 1]) ||
+          (y > 0 && cleared[i - width]) || (y < height - 1 && cleared[i + width])
+        ) next[i] = 1;
+      }
+    }
+    cleared.set(next);
+  }
+  for (let i = 0; i < n; i += 1) {
+    if (cleared[i]) out[i] = alpha[i] * 0.04;
   }
   return out;
 }

@@ -365,4 +365,26 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(out[25 * W + 40] > 0.9, "skin preserved by colour pocket clearing");
 }
 
+{
+  // Round 3: MUTED teal pocket (sampled rgb 60,102,99) at alpha 0.97
+  // cleared incl. weak fringe ring; teal garment interior far from
+  // matte edge and skin preserved.
+  const W = 200, H = 200;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H).fill(0.02);
+  const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [60, 102, 99], 0.02);
+  for (let y = 20; y < 190; y++) for (let x = 40; x < 160; x++) set(x, y, [24, 48, 44], 0.98); // dark shirt
+  for (let y = 25; y < 60; y++) for (let x = 80; x < 120; x++) set(x, y, [190, 135, 100], 0.98); // skin
+  for (let y = 90; y < 120; y++) for (let x = 45; x < 80; x++) set(x, y, [60, 102, 99], 0.97); // muted pocket
+  for (let y = 90; y < 120; y++) for (let x = 80; x < 82; x++) set(x, y, [52, 72, 68], 0.97); // weak ring
+  for (let y = 140; y < 175; y++) for (let x = 85; x < 125; x++) set(x, y, [40, 130, 125], 0.98); // teal garment interior
+  const out = refine.clearColorPockets(rgba, alpha, W, H);
+  ok(out[105 * W + 65] < 0.1, "muted teal pocket at alpha 0.97 cleared");
+  ok(out[105 * W + 80] < 0.1, "weak fringe ring dilated into clearing");
+  ok(out[155 * W + 105] > 0.9, "teal garment interior far from edge preserved");
+  ok(out[40 * W + 100] > 0.9, "skin preserved round 3");
+  ok(out[180 * W + 50] > 0.9, "dark shirt preserved round 3");
+}
+
 console.log(`tools-photo: ${n} checks passed`);
