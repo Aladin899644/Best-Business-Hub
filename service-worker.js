@@ -1,5 +1,6 @@
-const CACHE_NAME = "sera-business-hub-v110";
+const CACHE_NAME = "sera-business-hub-v111";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
+const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -46,7 +47,7 @@ self.addEventListener("activate", event => {
       caches.keys().then(names =>
         Promise.all(
           names
-            .filter(name => name.startsWith("sera-business-hub-") && name !== CACHE_NAME && name !== CDN_CACHE_NAME)
+            .filter(name => name.startsWith("sera-business-hub-") && name !== CACHE_NAME && name !== CDN_CACHE_NAME && name !== MEDIAPIPE_CACHE_NAME)
             .map(name => caches.delete(name))
         )
       ),
@@ -116,6 +117,13 @@ self.addEventListener("fetch", event => {
     if (CACHEABLE_CDN_HOSTS.has(url.hostname)) {
       event.respondWith(staleWhileRevalidate(CDN_CACHE_NAME, request));
     }
+    return;
+  }
+
+  // MediaPipe WASM runtime (~3.8MB gzip) + selfie model: cache-first so
+  // background removal is instant on every visit after the first.
+  if (url.pathname.startsWith("/mediapipe/")) {
+    event.respondWith(staleWhileRevalidate(MEDIAPIPE_CACHE_NAME, request));
     return;
   }
 

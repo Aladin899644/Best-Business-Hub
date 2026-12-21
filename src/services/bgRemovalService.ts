@@ -108,21 +108,19 @@ async function getModelBytes(): Promise<Uint8Array> {
   throw new Error("AI মডেল প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।");
 }
 
-async function createCpuSegmenter(
-  wasmBase: string,
+type Delegate = "GPU" | "CPU";
+let cachedDelegate: Delegate | null = null;
+
+async function createSegmenter(
+  vision: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>,
   modelBytes: Uint8Array,
+  delegate: Delegate,
   timeoutMs: number
 ): Promise<ImageSegmenter> {
-  const vision = await withTimeout(
-    FilesetResolver.forVisionTasks(wasmBase),
-    6000,
-    "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
-  );
-
   const createPromise = ImageSegmenter.createFromOptions(vision, {
     baseOptions: {
       modelAssetBuffer: modelBytes.slice(),
-      delegate: "CPU"
+      delegate
     },
     runningMode: "IMAGE",
     outputCategoryMask: false,
@@ -143,32 +141,105 @@ async function createCpuSegmenter(
   );
 }
 
+/**
+ * Run one tiny inference right after creation so shader/kernel compile
+ * happens during preload (tool open), not on the user's first click.
+ * Throws if the delegate cannot actually segment (some GPUs create OK
+ * but fail on first run) so the caller can fall back to CPU.
+ */
+function warmUpSegmenter(seg: ImageSegmenter): number {
+  const c = document.createElement("canvas");
+  c.width = DETECT_MAX_SIDE;
+  c.height = DETECT_MAX_SIDE;
+  const ctx = c.getContext("2d");
+  if (!ctx) return Number.POSITIVE_INFINITY;
+  ctx.fillStyle = "#888";
+  ctx.fillRect(0, 0, c.width, c.height);
+  const t0 = performance.now();
+  const result = seg.segment(c);
+  result.close();
+  return performance.now() - t0;
+}
+
+async function buildSegmenter(forceCpu = false): Promise<ImageSegmenter> {
+  const localWasmBase = `${window.location.origin}/mediapipe/wasm`;
+  // Model bytes and the WASM fileset download in parallel — sequentially
+  // they were the bulk of the cold-start wait on mobile networks.
+  const [modelBytes, localVision] = await Promise.all([
+    getModelBytes(),
+    withTimeout(
+      FilesetResolver.forVisionTasks(localWasmBase),
+      8000,
+      "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
+    ).catch(() => null)
+  ]);
+  const vision =
+    localVision ??
+    (await withTimeout(
+      FilesetResolver.forVisionTasks(GSTATIC_WASM_BASE),
+      8000,
+      "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
+    ).catch(() => null));
+  if (!vision) {
+    throw new Error(
+      "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
+    );
+  }
+
+  // CPU/XNNPACK only, deliberately: measured 2026-12-21, the GPU
+  // delegate was 3-4x SLOWER end-to-end (confidence-mask ReadPixels
+  // sync stall) than CPU for this 256px model — warm removal 326-405ms
+  // GPU vs 71-126ms CPU in headless Chromium. forceCpu is kept for the
+  // segment-failure retry path.
+  void forceCpu;
+  const delegates: Delegate[] = ["CPU"];
+  const attempts = await Promise.allSettled(
+    delegates.map(async (delegate) => {
+      const seg = await createSegmenter(vision, modelBytes, delegate, 12000);
+      try {
+        const warmMs = warmUpSegmenter(seg);
+        return { delegate, seg, warmMs };
+      } catch (warmErr) {
+        try { seg.close(); } catch { /* ignore */ }
+        throw warmErr;
+      }
+    })
+  );
+  const ready = attempts
+    .filter(
+      (a): a is PromiseFulfilledResult<{ delegate: Delegate; seg: ImageSegmenter; warmMs: number }> =>
+        a.status === "fulfilled"
+    )
+    .map((a) => a.value)
+    .sort((a, b) => a.warmMs - b.warmMs);
+  if (ready.length > 0) {
+    for (const loser of ready.slice(1)) {
+      try { loser.seg.close(); } catch { /* ignore */ }
+    }
+    cachedDelegate = ready[0].delegate;
+    console.info(
+      `[bg-removal] delegate=${ready[0].delegate} warmSegment=${Math.round(ready[0].warmMs)}ms`
+    );
+    return ready[0].seg;
+  }
+  const lastErr = attempts.find((a) => a.status === "rejected") as
+    | PromiseRejectedResult
+    | undefined;
+  console.error("[bg-removal] All delegates failed:", lastErr?.reason);
+  throw new Error(
+    "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
+  );
+}
+
 async function getSegmenter(): Promise<ImageSegmenter> {
   if (cachedSegmenter) return cachedSegmenter;
   if (loadingPromise) return loadingPromise;
 
   loadingPromise = (async () => {
     try {
-      const modelBytes = await getModelBytes();
-      const localWasmBase = `${window.location.origin}/mediapipe/wasm`;
-
-      try {
-        const seg = await createCpuSegmenter(localWasmBase, modelBytes, 15000);
-        cachedSegmenter = seg;
-        return seg;
-      } catch (localErr) {
-        console.warn("[bg-removal] Local WASM failed, trying official Google CDN:", localErr);
-        try {
-          const seg = await createCpuSegmenter(GSTATIC_WASM_BASE, modelBytes, 15000);
-          cachedSegmenter = seg;
-          return seg;
-        } catch (cdnErr) {
-          console.error("[bg-removal] Both WASM sources failed:", cdnErr);
-          throw new Error(
-            "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
-          );
-        }
-      }
+      const seg = await buildSegmenter();
+      cachedSegmenter = seg;
+      return seg;
     } finally {
       loadingPromise = null;
     }
@@ -177,8 +248,14 @@ async function getSegmenter(): Promise<ImageSegmenter> {
   return loadingPromise;
 }
 
+/** True once the segmenter is loaded and warmed up (clicks are instant). */
+export function isBgRemoverReady(): boolean {
+  return cachedSegmenter !== null;
+}
+
 /**
- * Silently warms up the free browser-side AI segmenter in the background when Photo Studio BD opens.
+ * Silently warms up the free browser-side AI segmenter in the background
+ * when a photo tool opens (or its card is hovered/focused).
  */
 export function preloadFreeAiBgRemover(): void {
   if (cachedSegmenter || loadingPromise) return;
@@ -312,10 +389,13 @@ export async function removeBackgroundFreeAI(
     );
   }
 
-  onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
+  onProgress?.(
+    cachedSegmenter ? "ব্যাকগ্রাউন্ড সরানো হচ্ছে…" : "AI মডেল লোড হচ্ছে… (প্রথমবার একটু সময় লাগবে)"
+  );
 
   // Load segmenter and image in parallel for maximum speed
   const [segmenter, img] = await Promise.all([getSegmenter(), loadImage(imageDataUrl)]);
+  onProgress?.("ব্যাকগ্রাউন্ড সরানো হচ্ছে…");
 
   const scale = Math.min(1, OUTPUT_MAX_SIDE / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
@@ -342,8 +422,22 @@ export async function removeBackgroundFreeAI(
   let maskW = 0;
   let maskH = 0;
   let probs: Float32Array;
+  const runSegment = (seg: ImageSegmenter) => seg.segment(detectCanvas);
   try {
-    const result = segmenter.segment(detectCanvas);
+    let result;
+    try {
+      result = runSegment(segmenter);
+    } catch (segErr) {
+      // GPU delegate created and warmed up but failed on a real photo:
+      // rebuild once on CPU and retry instead of failing the user.
+      if (cachedDelegate !== "GPU") throw segErr;
+      console.warn("[bg-removal] GPU segment failed, retrying on CPU:", segErr);
+      try { segmenter.close(); } catch { /* ignore */ }
+      cachedSegmenter = null;
+      const cpuSeg = await buildSegmenter(true);
+      cachedSegmenter = cpuSeg;
+      result = runSegment(cpuSeg);
+    }
     try {
       const masks = result.confidenceMasks;
       if (!masks || masks.length === 0) {

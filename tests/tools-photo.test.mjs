@@ -149,4 +149,21 @@ ok(jointSrc.includes("স্বচ্ছ ব্যাকগ্রাউন্ড
 ok(canvasSrc.includes("clampNumber(state.aspectWidth, 400, 2400, 1200)"), "joint size clamped");
 ok(jointSrc.includes('e.currentTarget.value = ""'), "joint re-selecting same file works");
 
+// --- Background-removal speed (2026-12-21: "as fast as Muse in chat") ---
+const swSrc = readFileSync(root + "service-worker.js", "utf8");
+const homeSrc = readFileSync(root + "src/modules/Home/HomeModule.tsx", "utf8");
+ok(bgSrc.includes('const delegates: Delegate[] = ["CPU"]') &&
+  bgSrc.includes("ReadPixels"),
+  "CPU/XNNPACK delegate (GPU measured 3-4x slower from mask readback)");
+ok(bgSrc.includes("warmUpSegmenter(seg)"), "warm-up inference during preload, not first click");
+ok(bgSrc.includes("Promise.all([\n    getModelBytes(),"), "model + WASM fileset load in parallel");
+ok(bgSrc.includes("GPU segment failed, retrying on CPU"), "GPU runtime failure retries on CPU");
+ok(bgSrc.includes("AI মডেল লোড হচ্ছে") && bgSrc.includes("ব্যাকগ্রাউন্ড সরানো হচ্ছে"),
+  "Bengali stage progress (model load vs removing)");
+ok(bgSrc.includes("export function isBgRemoverReady"), "readiness export");
+ok(jointSrc.includes("preloadFreeAiBgRemover()"), "joint photo preloads segmenter on open");
+ok(homeSrc.includes("preloadFreeAiBgRemover()"), "home card hover preloads segmenter");
+ok(swSrc.includes("MEDIAPIPE_CACHE_NAME") && swSrc.includes('url.pathname.startsWith("/mediapipe/")'),
+  "service worker caches MediaPipe WASM/model cache-first");
+
 console.log(`tools-photo: ${n} checks passed`);

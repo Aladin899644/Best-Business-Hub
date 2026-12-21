@@ -395,6 +395,15 @@ export default function HomeModule() {
               return (
                 <article
                   key={tool.id}
+                  onMouseEnter={() => {
+                    // Warm the AI background remover before the click so
+                    // removal feels instant inside the photo tools.
+                    if (["photo-studio-bd", "joint-photo-maker", "photo-bg-editor"].includes(tool.id)) {
+                      void import("@/services/bgRemovalService")
+                        .then((mod) => mod.preloadFreeAiBgRemover())
+                        .catch(() => {});
+                    }
+                  }}
                   className="flex min-w-0 flex-col justify-between rounded-xl border border-[#263445] bg-[#17212d] p-4 transition hover:border-[#10b981]/50"
                 >
                   <div className="min-w-0">

@@ -31,6 +31,15 @@ export default function JointPhotoModule() {
     person2: null
   });
   const [bgBusySlot, setBgBusySlot] = useState<"person1" | "person2" | null>(null);
+  const [bgStatus, setBgStatus] = useState("");
+
+  // Warm up the AI segmenter as soon as the tool opens so the first
+  // background-removal click is near-instant.
+  useEffect(() => {
+    void import("@/services/bgRemovalService")
+      .then((mod) => mod.preloadFreeAiBgRemover())
+      .catch(() => {});
+  }, []);
 
   const hasP1 = Boolean(joint.person1.dataUrl);
   const hasP2 = Boolean(joint.person2.dataUrl);
@@ -77,7 +86,9 @@ export default function JointPhotoModule() {
     setBgBusySlot(slot);
     try {
       const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
-      const cutout = await removeBackgroundFreeAI(originals[slot] || current);
+      const cutout = await removeBackgroundFreeAI(originals[slot] || current, {
+        onProgress: (label) => setBgStatus(label)
+      });
       if (!originals[slot]) setOriginals((o) => ({ ...o, [slot]: current }));
       updatePerson(slot, { dataUrl: cutout });
       pushToast("success", "ব্যাকগ্রাউন্ড সরানো হয়েছে — এখন পরিষ্কার ব্যাকগ্রাউন্ডে দুজনকে বসান।");
@@ -265,7 +276,7 @@ export default function JointPhotoModule() {
                       ) : (
                         <Sparkles className="h-3 w-3" />
                       )}
-                      {bgBusySlot === slot ? "রিমুভ হচ্ছে..." : "AI ব্যাকগ্রাউন্ড সরান"}
+                      {bgBusySlot === slot ? bgStatus || "রিমুভ হচ্ছে..." : "AI ব্যাকগ্রাউন্ড সরান"}
                     </button>
                     {originals[slot] && (
                       <button
