@@ -1,0 +1,41 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "Live HTTPS URL for Sera Business Hub"
+        required: false
+        default: "https://businesshisab.pages.dev/"
+  push:
+    paths:
+      - "windows-exe/**"
+      - ".github/workflows/build-windows-exe.yml"
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows-exe
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Windows NSIS installer (.exe)
+        run: npm run build:exe
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeraBusinessHub-Windows-EXE
+          path: windows-exe/dist/*.exe
+          if-no-files-found: error

@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - "android-apk/**"
+      - "sera-business-hub-apk/**"
       - ".github/workflows/build-android-apk.yml"
 
 jobs:
@@ -25,6 +26,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK Platform 35
+        run: |
+          if [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMGR="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMGR="$(command -v sdkmanager || true)"
+          fi
+          if [ -n "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses > /dev/null || true
+            "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" || true
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -32,21 +47,42 @@ jobs:
 
       - name: Configure live App URL if provided
         if: ${{ github.event.inputs.app_home_url != '' }}
+        env:
+          APP_HOME_URL: ${{ github.event.inputs.app_home_url }}
         run: |
-          sed -i 's|"https://businesshisab.pages.dev/"|"${{ github.event.inputs.app_home_url }}"|g' android-apk/app/build.gradle
+          node -e '
+            const fs = require("fs");
+            const raw = (process.env.APP_HOME_URL || "").trim();
+            const u = new URL(raw);
+            if (u.protocol !== "https:") throw new Error("app_home_url must use https://");
+            const homeUrl = u.origin + (u.pathname === "/" ? "/" : u.pathname);
+            const host = u.hostname;
+            for (const dir of ["android-apk", "sera-business-hub-apk"]) {
+              const gPath = `${dir}/app/build.gradle`;
+              const mPath = `${dir}/app/src/main/AndroidManifest.xml`;
+              if (fs.existsSync(gPath)) {
+                const g = fs.readFileSync(gPath, "utf8").replace(/https:\/\/businesshisab\.pages\.dev\//g, homeUrl);
+                fs.writeFileSync(gPath, g, "utf8");
+              }
+              if (fs.existsSync(mPath)) {
+                const m = fs.readFileSync(mPath, "utf8").replace(/businesshisab\.pages\.dev/g, host);
+                fs.writeFileSync(mPath, m, "utf8");
+              }
+            }
+          '
 
-      - name: Build Debug & Release APKs
-        working-directory: android-apk
-        run: gradle assembleDebug assembleRelease
+      - name: Build Debug & Release Unsigned APKs
+        working-directory: sera-business-hub-apk
+        run: gradle --no-daemon assembleDebug assembleRelease
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SeraBusinessHub-debug-apk
-          path: android-apk/app/build/outputs/apk/debug/*.apk
+          path: sera-business-hub-apk/app/build/outputs/apk/debug/*.apk
 
       - name: Upload Release Unsigned APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SeraBusinessHub-release-unsigned-apk
-          path: android-apk/app/build/outputs/apk/release/*.apk
+          path: sera-business-hub-apk/app/build/outputs/apk/release/*.apk
