@@ -52,24 +52,46 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Round 5: stage text so any hang names where it stuck; QR image
+  // loads independently from the session (server-rendered PNG).
+  const [stage, setStage] = useState("");
+  const [qrSrc, setQrSrc] = useState<string | null>(null);
+  const [qrState, setQrState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [qrError, setQrError] = useState("");
   const sessionIdRef = useRef<string | null>(null);
+  const busyRef = useRef(false);
+  const generationRef = useRef(0);
+  const qrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const qrFallbackRef = useRef<((url: string) => Promise<void>) | null>(null);
+  const qrArmRef = useRef<((url: string) => void) | null>(null);
 
   const createSession = useCallback(async () => {
+    if (busyRef.current) return; // effect re-entry guard
+    const gen = ++generationRef.current;
+    const stale = () => gen !== generationRef.current;
+    busyRef.current = true;
     setBusy(true);
     setError("");
-    // Each attempt has a hard deadline via Promise.race, independent of
-    // AbortController (some proxies ignore abort signals or stall the
-    // response). Only SIMPLE requests are sent — no custom headers, no
-    // JSON content type: on the AI Studio deployment, in-app requests
-    // carrying a custom requested-with header / application/json timed
-    // out through the applet proxy while plain GET navigation to the
-    // same API answered in ~1s (live evidence 2026-12-21). So a plain
-    // GET session-create is tried first (closest to the known-working
-    // navigation request), then a simple POST with a text/plain body
-    // as fallback. CSRF is guarded server-side via Sec-Fetch-Site /
-    // Origin / Referer. Errors name the failure kind + HTTP status,
-    // and on final failure the modal pings /api/hub/myqr/ping so the
-    // error text shows the live server version marker when reachable.
+    setQrError("");
+    setQrState("idle");
+    setQrSrc(null);
+    setQrDataUrl(null);
+    setStage("সার্ভারে সেশন তৈরি হচ্ছে…");
+    if (qrTimerRef.current) clearTimeout(qrTimerRef.current);
+    // Round 5 root-cause fix: previously the attempt deadlines covered
+    // only fetch+res.json; afterwards `await QRCode.toDataURL(...)`
+    // ran with NO deadline and setSession only happened after it, so
+    // a stalled client-side QR render (or blocked main thread) left
+    // an infinite "QR কোড তৈরি হচ্ছে…" spinner with no error (live
+    // 2026-12-21). Now: (1) an overall deadline covers the whole
+    // session flow, (2) setSession runs the moment session data
+    // returns so countdown/copy-link work immediately, (3) the QR is
+    // a server-rendered PNG loaded via <img> with its own deadline,
+    // client QRCode.toDataURL only as a deadline-bounded fallback,
+    // (4) stage text always shows where it is, errors name the stage.
+    // Requests stay SIMPLE (plain GET, then text/plain POST): custom
+    // headers / JSON content type hung through the AI Studio applet
+    // proxy while plain GET answered (live evidence 2026-12-21).
     const attempt = async (kind: "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
       const TIMEOUT_MS = 6000;
       const controller = new AbortController();
@@ -130,25 +152,70 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
         return "";
       }
     };
-    try {
-      let data: SessionView & { uploadPath: string };
+    const fallbackClientQr = async (url: string) => {
+      // Deadline-bounded client-side QR, only if the server PNG fails.
       try {
-        data = await attempt("get");
-      } catch (firstErr) {
-        const e = firstErr as Error & { status?: number };
-        const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
-          e.name === "TypeError" || (e.name === "HttpError" && (e.status || 0) >= 500);
-        if (!retryable) throw firstErr;
-        data = await attempt("post");
+        const qr = await Promise.race([
+          QRCode.toDataURL(url, { width: 640, margin: 2 }),
+          new Promise<never>((_resolve, reject) =>
+            setTimeout(() => reject(new Error("qr-timeout")), 4000))
+        ]);
+        if (stale()) return;
+        setQrDataUrl(qr);
+        setQrState("ready");
+        setStage("");
+      } catch {
+        if (stale()) return;
+        setQrState("error");
+        setQrError("QR কোড তৈরি করা যায়নি (ধাপ: QR কোড তৈরি)। লিংক কপি করে পাঠাতে পারেন, অথবা আবার চেষ্টা করুন।");
       }
+    };
+    const armQrDeadline = (url: string) => {
+      if (qrTimerRef.current) clearTimeout(qrTimerRef.current);
+      qrTimerRef.current = setTimeout(() => { void fallbackClientQr(url); }, 8000);
+    };
+    qrFallbackRef.current = fallbackClientQr;
+    qrArmRef.current = armQrDeadline;
+    try {
+      const acquire = (async () => {
+        try {
+          return await attempt("get");
+        } catch (firstErr) {
+          const e = firstErr as Error & { status?: number };
+          const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
+            e.name === "TypeError" || (e.name === "HttpError" && (e.status || 0) >= 500);
+          if (!retryable) throw firstErr;
+          if (!stale()) setStage("সার্ভারে সেশন তৈরি হচ্ছে… (দ্বিতীয় চেষ্টা)");
+          return attempt("post");
+        }
+      })();
+      // Overall deadline for the whole session-acquire flow.
+      const data = await Promise.race([
+        acquire,
+        new Promise<never>((_resolve, reject) =>
+          setTimeout(() => {
+            const err = new Error("overall-timeout");
+            err.name = "TimeoutError";
+            reject(err);
+          }, 14000))
+      ]);
+      if (stale()) return;
       const url = `${window.location.origin}${data.uploadPath}`;
-      const qr = await QRCode.toDataURL(url, { width: 640, margin: 2 });
+      // Session is usable NOW — countdown and copy-link do not wait
+      // for the QR image.
       sessionIdRef.current = data.id;
       setSession(data);
       setSelected(new Set());
       setUploadUrl(url);
-      setQrDataUrl(qr);
+      setStage("QR কোড তৈরি হচ্ছে…");
+      setQrState("loading");
+      setQrSrc(data.token
+        ? `/api/hub/myqr/session/${data.id}/qr?t=${encodeURIComponent(data.token)}`
+        : null);
+      if (data.token) armQrDeadline(url);
+      else void fallbackClientQr(url);
     } catch (err) {
+      if (stale()) return;
       const e = err as Error & { status?: number; version?: string };
       let msg = e.name === "TimeoutError" || e.name === "AbortError"
         ? "সার্ভার সাড়া দিচ্ছে না (সময় শেষ)। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
@@ -157,14 +224,18 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
           : e.name === "TypeError"
             ? "নেটওয়ার্কে সমস্যা হচ্ছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
             : e.message || "সেশন তৈরি করা যায়নি।";
-      // Distinguish "server unreachable" from "create path broken":
-      // if ping answers, name the live deployment version marker.
+      msg = `${msg} (ধাপ: সার্ভারে সেশন তৈরি)`;
       const version = e.version || (await pingVersion());
+      if (stale()) return;
       if (version) msg = `${msg} (সার্ভার সংস্করণ: ${version})`;
       setError(msg);
+      setStage("");
       pushToast("error", msg);
     } finally {
-      setBusy(false);
+      if (!stale()) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }, [pushToast]);
 
@@ -206,6 +277,9 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const sessionOpen = Boolean(session?.open) && remainingSec > 0;
 
   const closeSession = async () => {
+    generationRef.current += 1;
+    busyRef.current = false;
+    if (qrTimerRef.current) clearTimeout(qrTimerRef.current);
     if (session) {
       try {
         await fetch(`/api/hub/myqr/session/${session.id}/close`, {
@@ -226,27 +300,59 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     }
   };
 
-  const downloadQrImage = () => {
-    if (!qrDataUrl) return;
+  const fetchQrPngBlob = async (): Promise<Blob | null> => {
+    if (qrDataUrl) {
+      const res = await fetch(qrDataUrl);
+      return res.blob();
+    }
+    if (!qrSrc) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 8000);
+    try {
+      const res = await fetch(qrSrc, { credentials: "same-origin", signal: controller.signal });
+      if (!res.ok) return null;
+      return await res.blob();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const downloadQrImage = async () => {
+    const blob = await fetchQrPngBlob();
+    if (!blob) {
+      pushToast("error", "QR Image ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = qrDataUrl;
+    a.href = url;
     a.download = "my-qr-upload.png";
     a.click();
+    URL.revokeObjectURL(url);
   };
 
   const downloadQrPdf = async () => {
-    if (!qrDataUrl) return;
     try {
+      const blob = await fetchQrPngBlob();
+      if (!blob) throw new Error("no-qr");
+      const pngDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("read-failed"));
+        reader.readAsDataURL(blob);
+      });
       const { PDFDocument } = await import("pdf-lib");
       const pdf = await PDFDocument.create();
       const page = pdf.addPage([420, 560]);
-      const png = await pdf.embedPng(qrDataUrl);
+      const png = await pdf.embedPng(pngDataUrl);
       page.drawImage(png, { x: 60, y: 200, width: 300, height: 300 });
       page.drawText("Scan to send photos / ছবি পাঠাতে স্ক্যান করুন", { x: 70, y: 150, size: 13 });
       page.drawText(uploadUrl, { x: 40, y: 125, size: 9 });
       const bytes = await pdf.save();
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
+      const pdfBlob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const url = URL.createObjectURL(pdfBlob);
       const a = document.createElement("a");
       a.href = url;
       a.download = "my-qr-upload.pdf";
@@ -255,6 +361,19 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     } catch {
       pushToast("error", "QR PDF তৈরি করা যায়নি। QR Image ডাউনলোড করুন।");
     }
+  };
+
+  const retryQr = () => {
+    if (!session?.token) {
+      void createSession();
+      return;
+    }
+    setQrError("");
+    setQrDataUrl(null);
+    setStage("QR কোড তৈরি হচ্ছে…");
+    setQrState("loading");
+    setQrSrc(`/api/hub/myqr/session/${session.id}/qr?t=${encodeURIComponent(session.token)}&r=${Date.now()}`);
+    qrArmRef.current?.(uploadUrl);
   };
 
   const toggleSelect = (id: string) => {
@@ -309,31 +428,54 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
 
         <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-5">
           <div className="md:col-span-2">
-            <div className="flex min-h-[280px] items-center justify-center rounded-2xl border border-[#263445] bg-[#0b1117] p-4">
-              {error && !qrDataUrl ? (
+            <div className="relative flex min-h-[280px] items-center justify-center rounded-2xl border border-[#263445] bg-[#0b1117] p-4">
+              {qrSrc && qrState !== "error" && (
+                <img
+                  src={qrDataUrl || qrSrc}
+                  alt="আপলোড QR কোড"
+                  className={qrState === "ready"
+                    ? "w-full max-w-[280px] rounded-xl bg-white p-2"
+                    : "pointer-events-none absolute h-px w-px opacity-0"}
+                  onLoad={() => {
+                    if (qrTimerRef.current) clearTimeout(qrTimerRef.current);
+                    setQrState("ready");
+                    setStage("");
+                  }}
+                  onError={() => { void qrFallbackRef.current?.(uploadUrl); }}
+                />
+              )}
+              {!qrSrc && qrDataUrl && qrState === "ready" && (
+                <img src={qrDataUrl} alt="আপলোড QR কোড" className="w-full max-w-[280px] rounded-xl bg-white p-2" />
+              )}
+              {error && !session ? (
                 <div className="px-4 text-center">
                   <p className="text-sm font-semibold text-[#fca5a5]">{error}</p>
                   <button type="button" onClick={() => void createSession()} className="mt-3 rounded-lg bg-[#10b981] px-4 py-2 text-sm font-semibold text-[#06281c]">
                     আবার চেষ্টা করুন
                   </button>
                 </div>
-              ) : busy || !qrDataUrl ? (
+              ) : qrState === "error" ? (
+                <div className="px-4 text-center">
+                  <p className="text-sm font-semibold text-[#fca5a5]">{qrError}</p>
+                  <button type="button" onClick={retryQr} className="mt-3 rounded-lg bg-[#10b981] px-4 py-2 text-sm font-semibold text-[#06281c]">
+                    আবার চেষ্টা করুন
+                  </button>
+                </div>
+              ) : qrState !== "ready" ? (
                 <div className="px-4 text-center">
                   <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#10b981]" />
-                  <p className="mt-3 text-xs text-[#94a3b8]">QR কোড তৈরি হচ্ছে…</p>
+                  <p className="mt-3 text-xs text-[#94a3b8]">{stage || "QR কোড তৈরি হচ্ছে…"}</p>
                 </div>
-              ) : (
-                <img src={qrDataUrl} alt="আপলোড QR কোড" className="w-full max-w-[280px] rounded-xl bg-white p-2" />
-              )}
+              ) : null}
             </div>
             <button type="button" disabled={!uploadUrl} onClick={() => void copyLink()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] py-2.5 text-sm font-semibold text-[#06281c] disabled:opacity-50">
               <Copy className="h-4 w-4" /> লিংক কপি করুন
             </button>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" disabled={!qrDataUrl} onClick={downloadQrImage} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50">
+              <button type="button" disabled={qrState !== "ready"} onClick={() => void downloadQrImage()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50">
                 <Download className="h-3.5 w-3.5" /> QR Image
               </button>
-              <button type="button" disabled={!qrDataUrl} onClick={() => void downloadQrPdf()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50">
+              <button type="button" disabled={qrState !== "ready"} onClick={() => void downloadQrPdf()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50">
                 <FileDown className="h-3.5 w-3.5" /> QR PDF
               </button>
             </div>

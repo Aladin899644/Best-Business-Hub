@@ -139,7 +139,7 @@ assert.equal(roStore.findOwned(ro.session.id, "guest:readonly")?.id, ro.session.
 // 2) Modal: error state renders before the busy spinner, and session
 // creation has a hard Promise.race deadline independent of abort.
 const modalSrc = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
-assert.ok(modalSrc.indexOf("error && !qrDataUrl") < modalSrc.indexOf("busy || !qrDataUrl"),
+assert.ok(modalSrc.indexOf("error && !session") < modalSrc.indexOf('qrState !== "ready"'),
   "error branch must precede spinner branch");
 assert.match(modalSrc, /Promise\.race\(\[work, deadline\]\)/);
 assert.match(modalSrc, /TimeoutError/);
@@ -193,7 +193,7 @@ assert.match(saveSeg, /fs\.promises\.writeFile/);
 // 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
 const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
-assert.equal(MYQR_VERSION, "myqr-round4-20261221");
+assert.equal(MYQR_VERSION, "myqr-round5-20261221");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -206,9 +206,9 @@ const server = app.listen(0);
 try {
   const base = `http://127.0.0.1:${server.address().port}`;
   // Ping: deployment identity by direct navigation.
-  const ping = await fetch(`${base}/api/hub/myqr/ping`);
-  assert.equal(ping.status, 200, "ping");
-  const pingData = await ping.json();
+  const ping5 = await fetch(`${base}/api/hub/myqr/ping`);
+  assert.equal(ping5.status, 200, "ping");
+  const pingData = await ping5.json();
   assert.equal(pingData.ok, true);
   assert.equal(pingData.version, MYQR_VERSION);
   assert.ok(pingData.time, "ping carries time");
@@ -263,10 +263,50 @@ try {
     body: "{}"
   });
   assert.equal(postJson.status, 201, "legacy JSON POST session create");
-  await postJson.json();
+  const latestData = await postJson.json();
 
   const poll = await fetch(`${base}/api/hub/myqr/session/${postData.id}`, { headers: { cookie } });
   assert.equal(poll.status, 200, "poll created session");
+
+  // Round 5: version marker + server-rendered QR PNG, owner-only.
+  assert.equal(MYQR_VERSION, "myqr-round5-20261221");
+  const pingRound5 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
+  assert.equal(pingRound5.version, "myqr-round5-20261221");
+  const qrRes = await fetch(
+    `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
+    { headers: { cookie } }
+  );
+  assert.equal(qrRes.status, 200, "owner QR fetch");
+  assert.match(qrRes.headers.get("content-type") || "", /image\/png/);
+  const qrBytes = Buffer.from(await qrRes.arrayBuffer());
+  assert.deepEqual([...qrBytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], "PNG magic bytes");
+  const wrongOwner = await fetch(
+    `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
+    { headers: { cookie: "sbh_guest_id=someoneelse999" } }
+  );
+  assert.equal(wrongOwner.status, 404, "QR blocked for other owner");
+  const wrongToken = await fetch(
+    `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${"A".repeat(43)}`,
+    { headers: { cookie } }
+  );
+  assert.equal(wrongToken.status, 404, "QR blocked for wrong token");
+  const noToken = await fetch(`${base}/api/hub/myqr/session/${latestData.id}/qr`, { headers: { cookie } });
+  assert.equal(noToken.status, 404, "QR blocked without token");
+
+  // Round 5 client contract: overall deadline, stage text, session set
+  // before QR load, server img with onLoad/onError + fallback deadline.
+  const modalSrc5 = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
+  assert.match(modalSrc5, /overall-timeout/, "overall deadline present");
+  assert.match(modalSrc5, /সার্ভারে সেশন তৈরি হচ্ছে/, "session stage text");
+  assert.match(modalSrc5, /QR কোড তৈরি হচ্ছে/, "QR stage text");
+  assert.match(modalSrc5, /ধাপ: সার্ভারে সেশন তৈরি/, "error names stage");
+  assert.ok(
+    modalSrc5.indexOf("setSession(data)") < modalSrc5.indexOf("setQrSrc(data.token"),
+    "setSession happens before QR image load"
+  );
+  assert.match(modalSrc5, /onLoad=/, "QR img onLoad");
+  assert.match(modalSrc5, /onError=/, "QR img onError fallback");
+  assert.match(modalSrc5, /qr-timeout/, "fallback QR deadline");
 } finally {
   server.close();
   fs.rmSync(routeTmp, { recursive: true, force: true });
