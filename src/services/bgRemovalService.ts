@@ -1,23 +1,32 @@
-import { FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
 import { loadImage } from "./canvasService";
+import BgRemovalWorker from "./bgRemovalWorker?worker";
 
-const LOCAL_BUNDLED_MODEL_URL = "/mediapipe/selfie_segmenter.tflite";
-const LOCAL_MODEL_PROXY_URL = "/api/hub/bg-model";
-const REMOTE_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+/**
+ * Background removal runs MediaPipe inside a Web Worker
+ * (bgRemovalWorker.ts). Live hang 2026-12-21: synchronous WASM
+ * warm-up/inference on the main thread deadlocked in the user's
+ * Chrome, so no timeout could fire and the UI hung forever at
+ * "AI মডেল লোড হচ্ছে…". Now the main thread only posts messages and
+ * enforces hard deadlines: on timeout the worker is terminated, a
+ * Bengali error with retry guidance is shown, and the next attempt
+ * respawns a fresh worker. UI can never hang silently.
+ */
 
-const GSTATIC_WASM_BASE = "https://www.gstatic.com/mediapipe/tasks-vision/1.5.0";
-
-// Native input size of selfie_segmenter.tflite is 256x256 -> avoids wasted CPU downscaling in WASM
+// Native input size of selfie_segmenter.tflite is 256x256.
 const DETECT_MAX_SIDE = 256;
-// 1024px output is still >2x full BD passport 300 DPI (413x531 px) while cutting PNG encode time by ~60%
+// 1024px output is still >2x full BD passport 300 DPI (413x531 px).
 const OUTPUT_MAX_SIDE = 1024;
 
-let cachedSegmenter: ImageSegmenter | null = null;
-let cachedModelBytes: Uint8Array | null = null;
-let loadingPromise: Promise<ImageSegmenter> | null = null;
+// Hard main-thread deadlines. Cold includes model+WASM download,
+// engine creation and warm-up inside the worker; warm is one
+// inference. Exceeding either terminates the worker.
+const COLD_DEADLINE_MS = 20000;
+const WARM_DEADLINE_MS = 10000;
 
-// Cache last segmentation mask so re-applying edge softness takes <15 ms without re-running AI
+const TIMEOUT_MESSAGE =
+  "AI ব্যাকগ্রাউন্ড রিমুভে সময় বেশি লেগেছে, তাই বন্ধ করা হয়েছে। আবার চেষ্টা করুন, অথবা নিচের ‘কালার ফিল’ অপশন ব্যবহার করুন।";
+
+// Cache last segmentation mask so re-applying edge softness is instant.
 let lastMaskCache: {
   key: string;
   maskW: number;
@@ -27,8 +36,6 @@ let lastMaskCache: {
 } | null = null;
 
 function makeImageKey(dataUrl: string): string {
-  // Sampled FNV-1a hash over the whole string: length+head+tail alone can
-  // collide for two different photos and reuse the wrong person's mask.
   const len = dataUrl.length;
   const step = Math.max(1, Math.floor(len / 4096));
   let hash = 0x811c9dc5;
@@ -39,228 +46,129 @@ function makeImageKey(dataUrl: string): string {
   return `${len}:${(hash >>> 0).toString(36)}`;
 }
 
-function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  message: string,
-  onLateResolve?: (val: T) => void
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      reject(new Error(message));
-    }, ms);
-
-    promise.then(
-      (val) => {
-        if (settled) {
-          onLateResolve?.(val);
-          return;
-        }
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(val);
-      },
-      (err) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
+interface WorkerReply {
+  id: number;
+  type: "ready" | "mask" | "error";
+  warmMs?: number;
+  width?: number;
+  height?: number;
+  buffer?: ArrayBuffer;
+  message?: string;
 }
 
-async function fetchBytesWithTimeout(url: string, timeoutMs: number): Promise<Uint8Array> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength < 10000) throw new Error("মডেল ফাইল অসম্পূর্ণ।");
-    const bytes = new Uint8Array(buf);
-    // A static host without the model file often answers 200 with index.html
-    // (SPA fallback). Reject anything that is not a real .tflite (flatbuffer
-    // identifier "TFL3" at offset 4) so the next source is actually tried.
-    const magic = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
-    if (magic !== "TFL3") throw new Error("মডেল ফাইল সঠিক নয়।");
-    return bytes;
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
+let worker: Worker | null = null;
+let workerReady = false;
+let initPromise: Promise<void> | null = null;
+let nextRequestId = 1;
+const pending = new Map<
+  number,
+  { resolve: (r: WorkerReply) => void; reject: (e: Error) => void; timer: number }
+>();
 
-async function getModelBytes(): Promise<Uint8Array> {
-  if (cachedModelBytes) return cachedModelBytes;
-
-  for (const url of [LOCAL_BUNDLED_MODEL_URL, LOCAL_MODEL_PROXY_URL, REMOTE_MODEL_URL]) {
+function terminateWorker(reason: string): void {
+  if (worker) {
     try {
-      const bytes = await fetchBytesWithTimeout(url, url.startsWith("/") ? 6000 : 10000);
-      cachedModelBytes = bytes;
-      return bytes;
+      worker.terminate();
     } catch {
-      // Try next source
+      // ignore
     }
+    worker = null;
   }
-  throw new Error("AI মডেল প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।");
+  workerReady = false;
+  initPromise = null;
+  for (const [, entry] of pending) {
+    window.clearTimeout(entry.timer);
+    entry.reject(new Error(reason));
+  }
+  pending.clear();
 }
 
-type Delegate = "GPU" | "CPU";
-let cachedDelegate: Delegate | null = null;
-
-async function createSegmenter(
-  vision: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>,
-  modelBytes: Uint8Array,
-  delegate: Delegate,
-  timeoutMs: number
-): Promise<ImageSegmenter> {
-  const createPromise = ImageSegmenter.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetBuffer: modelBytes.slice(),
-      delegate
-    },
-    runningMode: "IMAGE",
-    outputCategoryMask: false,
-    outputConfidenceMasks: true
-  });
-
-  return withTimeout(
-    createPromise,
-    timeoutMs,
-    "AI ইঞ্জিন চালু হতে সময় বেশি লেগেছে।",
-    (lateSeg) => {
-      try {
-        lateSeg.close();
-      } catch {
-        // Ignore cleanup errors for late instances
-      }
+function getWorker(): Worker {
+  if (worker) return worker;
+  const w = new BgRemovalWorker();
+  w.onmessage = (ev: MessageEvent<WorkerReply>) => {
+    const reply = ev.data;
+    const entry = pending.get(reply.id);
+    if (!entry) return;
+    pending.delete(reply.id);
+    window.clearTimeout(entry.timer);
+    if (reply.type === "error") {
+      const message = reply.message || "AI ব্যাকগ্রাউন্ড রিমুভ করা যায়নি।";
+      entry.reject(new Error(message));
+      // A failed init/inference can leave the WASM engine in a
+      // poisoned half-initialized state ("ModuleFactory not set" on
+      // retry). Terminate so the next attempt respawns cleanly.
+      terminateWorker(message);
+    } else {
+      entry.resolve(reply);
     }
-  );
-}
-
-/**
- * Run one tiny inference right after creation so shader/kernel compile
- * happens during preload (tool open), not on the user's first click.
- * Throws if the delegate cannot actually segment (some GPUs create OK
- * but fail on first run) so the caller can fall back to CPU.
- */
-function warmUpSegmenter(seg: ImageSegmenter): number {
-  const c = document.createElement("canvas");
-  c.width = DETECT_MAX_SIDE;
-  c.height = DETECT_MAX_SIDE;
-  const ctx = c.getContext("2d");
-  if (!ctx) return Number.POSITIVE_INFINITY;
-  ctx.fillStyle = "#888";
-  ctx.fillRect(0, 0, c.width, c.height);
-  const t0 = performance.now();
-  const result = seg.segment(c);
-  result.close();
-  return performance.now() - t0;
-}
-
-async function buildSegmenter(forceCpu = false): Promise<ImageSegmenter> {
-  const localWasmBase = `${window.location.origin}/mediapipe/wasm`;
-  // Model bytes and the WASM fileset download in parallel — sequentially
-  // they were the bulk of the cold-start wait on mobile networks.
-  const [modelBytes, localVision] = await Promise.all([
-    getModelBytes(),
-    withTimeout(
-      FilesetResolver.forVisionTasks(localWasmBase),
-      8000,
-      "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
-    ).catch(() => null)
-  ]);
-  const vision =
-    localVision ??
-    (await withTimeout(
-      FilesetResolver.forVisionTasks(GSTATIC_WASM_BASE),
-      8000,
-      "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
-    ).catch(() => null));
-  if (!vision) {
-    throw new Error(
-      "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
+  };
+  w.onerror = () => {
+    terminateWorker(
+      "AI ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিনে সমস্যা হয়েছে। আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
     );
-  }
-
-  // CPU/XNNPACK only, deliberately: measured 2026-12-21, the GPU
-  // delegate was 3-4x SLOWER end-to-end (confidence-mask ReadPixels
-  // sync stall) than CPU for this 256px model — warm removal 326-405ms
-  // GPU vs 71-126ms CPU in headless Chromium. forceCpu is kept for the
-  // segment-failure retry path.
-  void forceCpu;
-  const delegates: Delegate[] = ["CPU"];
-  const attempts = await Promise.allSettled(
-    delegates.map(async (delegate) => {
-      const seg = await createSegmenter(vision, modelBytes, delegate, 12000);
-      try {
-        const warmMs = warmUpSegmenter(seg);
-        return { delegate, seg, warmMs };
-      } catch (warmErr) {
-        try { seg.close(); } catch { /* ignore */ }
-        throw warmErr;
-      }
-    })
-  );
-  const ready = attempts
-    .filter(
-      (a): a is PromiseFulfilledResult<{ delegate: Delegate; seg: ImageSegmenter; warmMs: number }> =>
-        a.status === "fulfilled"
-    )
-    .map((a) => a.value)
-    .sort((a, b) => a.warmMs - b.warmMs);
-  if (ready.length > 0) {
-    for (const loser of ready.slice(1)) {
-      try { loser.seg.close(); } catch { /* ignore */ }
-    }
-    cachedDelegate = ready[0].delegate;
-    console.info(
-      `[bg-removal] delegate=${ready[0].delegate} warmSegment=${Math.round(ready[0].warmMs)}ms`
-    );
-    return ready[0].seg;
-  }
-  const lastErr = attempts.find((a) => a.status === "rejected") as
-    | PromiseRejectedResult
-    | undefined;
-  console.error("[bg-removal] All delegates failed:", lastErr?.reason);
-  throw new Error(
-    "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
-  );
+  };
+  worker = w;
+  return w;
 }
 
-async function getSegmenter(): Promise<ImageSegmenter> {
-  if (cachedSegmenter) return cachedSegmenter;
-  if (loadingPromise) return loadingPromise;
-
-  loadingPromise = (async () => {
+function workerRequest(
+  message: Record<string, unknown>,
+  transfer: Transferable[],
+  deadlineMs: number
+): Promise<WorkerReply> {
+  const w = getWorker();
+  const id = nextRequestId++;
+  return new Promise<WorkerReply>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      // Worker is stuck (e.g. WASM deadlock): kill it so the UI
+      // recovers with an honest error instead of hanging forever.
+      // terminateWorker rejects every pending request, including
+      // this one, with TIMEOUT_MESSAGE.
+      console.error(`[bg-removal] worker deadline ${deadlineMs}ms exceeded; terminating worker`);
+      terminateWorker(TIMEOUT_MESSAGE);
+    }, deadlineMs);
+    pending.set(id, { resolve, reject, timer });
     try {
-      const seg = await buildSegmenter();
-      cachedSegmenter = seg;
-      return seg;
-    } finally {
-      loadingPromise = null;
+      w.postMessage({ ...message, id, origin: window.location.origin }, transfer);
+    } catch (err) {
+      pending.delete(id);
+      window.clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error(String(err)));
     }
-  })();
-
-  return loadingPromise;
+  });
 }
 
-/** True once the segmenter is loaded and warmed up (clicks are instant). */
+async function ensureWorkerReady(): Promise<void> {
+  if (workerReady) return;
+  if (!initPromise) {
+    initPromise = (async () => {
+      const reply = await workerRequest({ type: "init" }, [], COLD_DEADLINE_MS);
+      workerReady = true;
+      console.info(
+        `[bg-removal] worker ready warmSegment=${Math.round(reply.warmMs ?? 0)}ms`
+      );
+    })().finally(() => {
+      initPromise = null;
+    });
+  }
+  return initPromise;
+}
+
+/** True once the worker segmenter is loaded and warmed up. */
 export function isBgRemoverReady(): boolean {
-  return cachedSegmenter !== null;
+  return workerReady;
 }
 
 /**
- * Silently warms up the free browser-side AI segmenter in the background
- * when a photo tool opens (or its card is hovered/focused).
+ * Silently warms up the worker segmenter in the background when a
+ * photo tool opens (or its card is hovered/focused).
  */
 export function preloadFreeAiBgRemover(): void {
-  if (cachedSegmenter || loadingPromise) return;
-  void getSegmenter().catch(() => {
-    // Silent background preload; errors surface honestly only on click
+  if (workerReady || initPromise) return;
+  void ensureWorkerReady().catch(() => {
+    // Silent background preload; errors surface honestly on click.
+    // A terminated/timed-out worker respawns on the next attempt.
   });
 }
 
@@ -361,8 +269,11 @@ function compositeCutout(
 }
 
 /**
- * Fast, 100% Free Client-Side AI Background Removal using Google MediaPipe Selfie Segmenter.
- * Zero API key, zero server cost, zero credits.
+ * Fast, free client-side AI background removal (MediaPipe selfie
+ * segmenter in a Web Worker). Zero API key, zero server cost.
+ * Hard deadlines guarantee the UI never hangs silently: worst case
+ * ~20s cold / ~10s warm, then a Bengali error and a fresh worker on
+ * retry.
  */
 export async function removeBackgroundFreeAI(
   imageDataUrl: string,
@@ -377,7 +288,6 @@ export async function removeBackgroundFreeAI(
   if (!imageDataUrl) throw new Error("কোনো ছবি নির্বাচন করা হয়নি। প্রথমে ছবি আপলোড করুন।");
   const key = makeImageKey(imageDataUrl);
 
-  // Instant re-composite when adjusting edge softness on the same photo (<15 ms!)
   if (lastMaskCache && lastMaskCache.key === key) {
     onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
     return compositeCutout(
@@ -390,11 +300,10 @@ export async function removeBackgroundFreeAI(
   }
 
   onProgress?.(
-    cachedSegmenter ? "ব্যাকগ্রাউন্ড সরানো হচ্ছে…" : "AI মডেল লোড হচ্ছে… (প্রথমবার একটু সময় লাগবে)"
+    workerReady ? "ব্যাকগ্রাউন্ড সরানো হচ্ছে…" : "AI মডেল লোড হচ্ছে… (প্রথমবার একটু সময় লাগবে)"
   );
 
-  // Load segmenter and image in parallel for maximum speed
-  const [segmenter, img] = await Promise.all([getSegmenter(), loadImage(imageDataUrl)]);
+  const [, img] = await Promise.all([ensureWorkerReady(), loadImage(imageDataUrl)]);
   onProgress?.("ব্যাকগ্রাউন্ড সরানো হচ্ছে…");
 
   const scale = Math.min(1, OUTPUT_MAX_SIDE / Math.max(img.width, img.height));
@@ -408,7 +317,6 @@ export async function removeBackgroundFreeAI(
   if (!srcCtx) throw new Error("ক্যানভাস তৈরি করা যায়নি।");
   srcCtx.drawImage(img, 0, 0, w, h);
 
-  // Feed compact 256px canvas matching selfie_segmenter's native input resolution
   const dScale = Math.min(1, DETECT_MAX_SIDE / Math.max(w, h));
   const dw = Math.max(1, Math.round(w * dScale));
   const dh = Math.max(1, Math.round(h * dScale));
@@ -418,56 +326,37 @@ export async function removeBackgroundFreeAI(
   const detectCtx = detectCanvas.getContext("2d");
   if (!detectCtx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
   detectCtx.drawImage(srcCanvas, 0, 0, dw, dh);
+  const pixels = detectCtx.getImageData(0, 0, dw, dh);
 
   let maskW = 0;
   let maskH = 0;
   let probs: Float32Array;
-  const runSegment = (seg: ImageSegmenter) => seg.segment(detectCanvas);
   try {
-    let result;
-    try {
-      result = runSegment(segmenter);
-    } catch (segErr) {
-      // GPU delegate created and warmed up but failed on a real photo:
-      // rebuild once on CPU and retry instead of failing the user.
-      if (cachedDelegate !== "GPU") throw segErr;
-      console.warn("[bg-removal] GPU segment failed, retrying on CPU:", segErr);
-      try { segmenter.close(); } catch { /* ignore */ }
-      cachedSegmenter = null;
-      const cpuSeg = await buildSegmenter(true);
-      cachedSegmenter = cpuSeg;
-      result = runSegment(cpuSeg);
+    const reply = await workerRequest(
+      { type: "segment", width: dw, height: dh, buffer: pixels.data.buffer },
+      [pixels.data.buffer],
+      WARM_DEADLINE_MS
+    );
+    if (!reply.buffer || !reply.width || !reply.height) {
+      throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
     }
-    try {
-      const masks = result.confidenceMasks;
-      if (!masks || masks.length === 0) {
-        throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
-      }
-      const personMask = masks.length >= 2 ? masks[1] : masks[0];
-      maskW = personMask.width;
-      maskH = personMask.height;
-      const rawMask = personMask.getAsFloat32Array();
-      const invert = shouldInvertMask(rawMask, maskW, maskH);
-      // Copy into own Float32Array before closing the WASM result
-      probs = new Float32Array(rawMask.length);
-      for (let i = 0; i < rawMask.length; i += 1) {
-        probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
-      }
-    } finally {
-      result.close();
+    maskW = reply.width;
+    maskH = reply.height;
+    const rawMask = new Float32Array(reply.buffer);
+    const invert = shouldInvertMask(rawMask, maskW, maskH);
+    probs = new Float32Array(rawMask.length);
+    for (let i = 0; i < rawMask.length; i += 1) {
+      probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
-    // Keep our own Bengali messages; translate raw WASM/engine errors honestly
-    // and point at the working fallback instead of pretending it succeeded.
     if (/[\u0980-\u09FF]/.test(msg)) throw err;
     console.error("[bg-removal] segmentation failed:", err);
     throw new Error(
-      "AI ব্যাকগ্রাউন্ড রিমুভ করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা নিচের ‘কালার ফিল’ অপশন ব্যবহার করুন।"
+      "AI ব্যাকগ্রাউন্ড রিমুভ করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন, অথবা নিচের ‘কালার ফিল’ অপশন ব্যবহার করুন।"
     );
   }
 
   lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
-
   return compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
 }

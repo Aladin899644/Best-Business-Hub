@@ -8,6 +8,7 @@ import assert from "node:assert";
 const root = new URL("..", import.meta.url).pathname;
 const canvasSrc = readFileSync(root + "src/services/canvasService.ts", "utf8");
 const bgSrc = readFileSync(root + "src/services/bgRemovalService.ts", "utf8");
+const bgWorkerSrc = readFileSync(root + "src/services/bgRemovalWorker.ts", "utf8");
 const studioSrc = readFileSync(
   root + "src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx",
   "utf8"
@@ -115,8 +116,8 @@ ok(canvasSrc.includes("clampNumber(dpi, 72, 600, 300)"), "dpi clamped");
 ok(!/parseInt\([^)]*\)\s*\|\|\s*255/.test(canvasSrc), "simulated fill does not turn 00 channels white");
 ok(canvasSrc.includes("normalizeHexColor(targetHex"), "simulated fill validates hex");
 ok(studioSrc.includes("কালার ফিল AI নয়"), "simulated fill honestly labelled in UI");
-ok(bgSrc.includes('"/mediapipe/selfie_segmenter.tflite"'), "local model path");
-ok(bgSrc.includes('magic !== "TFL3"'), "model bytes validated (SPA HTML fallback rejected)");
+ok(bgWorkerSrc.includes('"/mediapipe/selfie_segmenter.tflite"'), "local model path (worker)");
+ok(bgWorkerSrc.includes('magic !== "TFL3"'), "model bytes validated in worker (SPA HTML fallback rejected)");
 ok(bgSrc.includes("কালার ফিল"), "bg removal failure points at colour-fill fallback");
 const modelPath = root + "public/mediapipe/selfie_segmenter.tflite";
 ok(existsSync(modelPath), "public/mediapipe/selfie_segmenter.tflite exists in repo");
@@ -149,15 +150,27 @@ ok(jointSrc.includes("স্বচ্ছ ব্যাকগ্রাউন্ড
 ok(canvasSrc.includes("clampNumber(state.aspectWidth, 400, 2400, 1200)"), "joint size clamped");
 ok(jointSrc.includes('e.currentTarget.value = ""'), "joint re-selecting same file works");
 
-// --- Background-removal speed (2026-12-21: "as fast as Muse in chat") ---
+// --- Background removal: worker + hard deadlines (live hang 2026-12-21) ---
 const swSrc = readFileSync(root + "service-worker.js", "utf8");
 const homeSrc = readFileSync(root + "src/modules/Home/HomeModule.tsx", "utf8");
-ok(bgSrc.includes('const delegates: Delegate[] = ["CPU"]') &&
-  bgSrc.includes("ReadPixels"),
-  "CPU/XNNPACK delegate (GPU measured 3-4x slower from mask readback)");
-ok(bgSrc.includes("warmUpSegmenter(seg)"), "warm-up inference during preload, not first click");
-ok(bgSrc.includes("Promise.all([\n    getModelBytes(),"), "model + WASM fileset load in parallel");
-ok(bgSrc.includes("GPU segment failed, retrying on CPU"), "GPU runtime failure retries on CPU");
+const workerSrc = bgWorkerSrc;
+const viteSrc = readFileSync(root + "vite.config.mts", "utf8");
+ok(workerSrc.includes('delegate: "CPU"') && workerSrc.includes("ReadPixels"),
+  "CPU/XNNPACK delegate in worker (GPU measured 3-4x slower from mask readback)");
+ok(workerSrc.includes("warmUpSegmenter(seg)"), "warm-up inference in worker during preload");
+ok(workerSrc.includes("Promise.all([") && workerSrc.includes("getModelBytes(origin)"),
+  "model + WASM fileset load in parallel in worker");
+ok(workerSrc.includes("forVisionTasks(localWasmBase, true)"),
+  "module WASM loader (module workers have no importScripts/document)");
+ok(bgSrc.includes('from "./bgRemovalWorker?worker"'), "segmenter runs in a Web Worker, not main thread");
+ok(!bgSrc.includes("seg.segment(") && !bgSrc.includes("ImageSegmenter"),
+  "no synchronous WASM inference left on the main thread");
+ok(bgSrc.includes("COLD_DEADLINE_MS = 20000") && bgSrc.includes("WARM_DEADLINE_MS = 10000"),
+  "hard cold/warm deadlines enforced on main thread");
+ok(bgSrc.includes("terminateWorker(TIMEOUT_MESSAGE)"),
+  "stuck worker is terminated on deadline, UI recovers with Bengali error");
+ok(bgSrc.includes("কালার ফিল"), "timeout error points at color-fill alternative");
+ok(viteSrc.includes('format: "es"'), "Vite emits module worker (import.meta support)");
 ok(bgSrc.includes("AI মডেল লোড হচ্ছে") && bgSrc.includes("ব্যাকগ্রাউন্ড সরানো হচ্ছে"),
   "Bengali stage progress (model load vs removing)");
 ok(bgSrc.includes("export function isBgRemoverReady"), "readiness export");

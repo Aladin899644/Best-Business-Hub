@@ -8,6 +8,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Module workers: @mediapipe/tasks-vision uses import.meta and the
+  // ES-module WASM loader inside bgRemovalWorker; the default iife
+  // worker format breaks both ("Cannot use import.meta outside a
+  // module" via importScripts).
+  worker: {
+    format: "es"
+  },
   base: "/",
   publicDir: false,
   resolve: {
