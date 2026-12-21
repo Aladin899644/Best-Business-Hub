@@ -154,9 +154,46 @@
       }
     });
 
+    const kindRank = (k) => (k === "payment" ? 2 : k === "legacy_paid" ? 1 : 0);
+    const sameCalendarDay = (tsA, tsB) => {
+      if (!tsA || !tsB) return false;
+      const dA = new Date(tsA);
+      const dB = new Date(tsB);
+      return dA.getFullYear() === dB.getFullYear() && dA.getMonth() === dB.getMonth() && dA.getDate() === dB.getDate();
+    };
+    const isMidnightUtc = (ts) => {
+      if (!ts) return false;
+      const d = new Date(ts);
+      return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0;
+    };
+
+    const isZeroSeconds = (ts) => {
+      if (!ts) return false;
+      const d = new Date(ts);
+      return d.getSeconds() === 0 && d.getMilliseconds() === 0;
+    };
+
     const accounts = [];
     map.forEach(acc => {
-      const chrono = [...acc.entries].sort((a, b) => (a._ts - b._ts) || (a._order - b._order));
+      const chrono = [...acc.entries].sort((a, b) => {
+        if (a._ts !== b._ts) {
+          // If one entry was saved with a date-only midnight UTC timestamp on the same day,
+          // or with a datetime-local value truncated to :00.000 within the same minute,
+          // sort due before payment so remaining balance runs accurately.
+          const sameDayMidnight = sameCalendarDay(a._ts, b._ts) && (isMidnightUtc(a._ts) !== isMidnightUtc(b._ts));
+          const sameMinuteTruncated = Math.abs(a._ts - b._ts) < 60000
+            && Math.floor(a._ts / 60000) === Math.floor(b._ts / 60000)
+            && (isZeroSeconds(a._ts) !== isZeroSeconds(b._ts));
+          if (sameDayMidnight || sameMinuteTruncated) {
+            const kr = kindRank(a._kind) - kindRank(b._kind);
+            if (kr !== 0) return kr;
+          }
+          return a._ts - b._ts;
+        }
+        const kr = kindRank(a._kind) - kindRank(b._kind);
+        if (kr !== 0) return kr;
+        return a._order - b._order;
+      });
       let running = 0;
       chrono.forEach(item => {
         if (item._kind === "legacy_paid") {
@@ -166,6 +203,8 @@
         } else {
           running = roundMoney(running + item._creditAmount);
         }
+        item._rawRunningBalance = running;
+        item._advanceAmount = running < 0 ? Math.abs(running) : 0;
         item._runningBalance = Math.max(0, running);
       });
 

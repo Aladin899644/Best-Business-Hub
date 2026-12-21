@@ -55,6 +55,10 @@ service cloud.firestore {
       return val in ['cash', 'bkash', 'nagad', 'due'];
     }
 
+    function isValidServiceStatus(val) {
+      return val in ['pending', 'done', 'delivered'];
+    }
+
     // 1. Products
     function isValidProduct(data) {
       return data.keys().hasAll(['uid', 'name', 'category', 'stock', 'buyPrice', 'sellPrice', 'createdAt'])
@@ -117,7 +121,7 @@ service cloud.firestore {
     // 3. Computer Services
     function isValidComputerService(data) {
       return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'type', 'qty', 'details', 'price', 'paymentMethod', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
         && isReqString(data, 'uid', 1, 128)
         && data.uid == request.auth.uid
         && isReqString(data, 'name', 1, 200)
@@ -125,6 +129,9 @@ service cloud.firestore {
         && (!('qty' in data) || (data.qty is number && data.qty >= 0))
         && isOptString(data, 'details', 500)
         && isNonNegNumber(data, 'price')
+        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
+        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+        && (!('status' in data) || (isValidServiceStatus(data.status)))
         && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
         && isReqString(data, 'createdAt', 1, 64);
     }
@@ -133,13 +140,23 @@ service cloud.firestore {
       allow get: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
       allow list: if isOwnerData(existing()) || isAdmin();
       allow create: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming());
+      allow update: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming()) && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
+          ])
+        )
+      );
       allow delete: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
     }
 
     // 4. School Students
     function isValidSchoolStudent(data) {
       return data.keys().hasAll(['uid', 'schoolName', 'name', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'schoolName', 'name', 'phone', 'className', 'fee', 'paymentMethod', 'answers', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers', 'createdAt'])
         && isReqString(data, 'uid', 1, 128)
         && data.uid == request.auth.uid
         && isReqString(data, 'schoolName', 1, 200)
@@ -147,6 +164,9 @@ service cloud.firestore {
         && isOptString(data, 'phone', 32)
         && isOptString(data, 'className', 80)
         && (!('fee' in data) || (data.fee is number && data.fee >= 0))
+        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
+        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+        && (!('status' in data) || (isValidServiceStatus(data.status)))
         && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
         && (!('answers' in data) || (data.answers is map && data.answers.size() <= 40))
         && isReqString(data, 'createdAt', 1, 64);
@@ -156,6 +176,16 @@ service cloud.firestore {
       allow get: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
       allow list: if isOwnerData(existing()) || isAdmin();
       allow create: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming());
+      allow update: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming()) && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers'
+          ])
+        )
+      );
       allow delete: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
     }
 
@@ -204,7 +234,7 @@ service cloud.firestore {
     // 7. Print Orders
     function isValidPrintOrder(data) {
       return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'qty', 'price', 'paymentMethod', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
         && isReqString(data, 'uid', 1, 128)
         && data.uid == request.auth.uid
         && isReqString(data, 'name', 1, 200)
@@ -212,6 +242,9 @@ service cloud.firestore {
         && isOptString(data, 'type', 120)
         && (!('qty' in data) || (data.qty is number && data.qty >= 0))
         && isNonNegNumber(data, 'price')
+        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
+        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+        && (!('status' in data) || (isValidServiceStatus(data.status)))
         && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
         && isReqString(data, 'createdAt', 1, 64);
     }
@@ -220,6 +253,16 @@ service cloud.firestore {
       allow get: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
       allow list: if isOwnerData(existing()) || isAdmin();
       allow create: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming());
+      allow update: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming()) && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
+          ])
+        )
+      );
       allow delete: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
     }
 
@@ -243,6 +286,16 @@ service cloud.firestore {
       allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
       allow list: if isOwnerData(existing()) || isAdmin();
       allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
+      allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
+          ])
+        )
+      );
       allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
     }
 
@@ -250,6 +303,16 @@ service cloud.firestore {
       allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
       allow list: if isOwnerData(existing()) || isAdmin();
       allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
+      allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
+          ])
+        )
+      );
       allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
     }
 
@@ -379,7 +442,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'
         ]);
-      allow delete: if false;
+      allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
     }
   }
 }

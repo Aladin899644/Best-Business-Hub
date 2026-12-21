@@ -1,0 +1,156 @@
+import { lazy, Suspense, useEffect } from "react";
+import { ArrowLeft, Camera, Home, LayoutGrid, Link2, Wrench } from "lucide-react";
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import { CommandOpener } from "@/components/CommandOpener";
+import { Footer } from "@/components/Footer";
+import { ToastStack } from "@/components/Toast";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import type { ModuleId } from "@/types";
+
+const HomeModule = lazy(() => import("@/modules/Home/HomeModule"));
+const OnlineToolsModule = lazy(() => import("@/modules/OnlineTools/OnlineToolsModule"));
+const DocumentGeneratorModule = lazy(() => import("@/modules/OnlineTools/DocumentGeneratorModule"));
+const AIPhotoStudioModule = lazy(() => import("@/modules/AIPhotoStudio/AIPhotoStudioModule"));
+const PhotoStudioBDModule = lazy(() => import("@/modules/PhotoStudioBD/PhotoStudioBDModule"));
+const JointPhotoModule = lazy(() => import("@/modules/JointPhoto/JointPhotoModule"));
+const LinkDirectoryModule = lazy(() => import("@/modules/LinkDirectory/LinkDirectoryModule"));
+const CommunityModule = lazy(() => import("@/modules/Community/CommunityModule"));
+const AccountModule = lazy(() => import("@/modules/Account/AccountModule"));
+const AdminModule = lazy(() => import("@/modules/Admin/AdminModule"));
+
+function ModuleSkeleton() {
+  return (
+    <div className="space-y-4 py-6">
+      <div className="h-8 w-64 animate-pulse rounded-lg bg-[#17212d]" />
+      <div className="h-32 w-full animate-pulse rounded-xl bg-[#17212d]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="h-28 animate-pulse rounded-xl bg-[#17212d]" />
+        <div className="h-28 animate-pulse rounded-xl bg-[#17212d]" />
+        <div className="h-28 animate-pulse rounded-xl bg-[#17212d]" />
+      </div>
+    </div>
+  );
+}
+
+export function WorkspaceShell() {
+  const activeModule = useWorkspaceStore((s) => s.activeModule);
+  const setActiveModule = useWorkspaceStore((s) => s.setActiveModule);
+  const setCommandOpenerOpen = useWorkspaceStore((s) => s.setCommandOpenerOpen);
+  const hydrateWorkspace = useWorkspaceStore((s) => s.hydrateWorkspace);
+
+  useEffect(() => {
+    void hydrateWorkspace();
+
+    const onPopState = () => {
+      const path = window.location.pathname.replace(/\/+$/, "") || "/";
+      const map: Record<string, ModuleId> = {
+        "/": "home",
+        "/studio-hub": "home",
+        "/tools": "tools",
+        "/ai-studio": "ai-studio",
+        "/photo-studio": "photo-studio",
+        "/joint-photo": "joint-photo",
+        "/links": "links",
+        "/community": "community",
+        "/account": "account",
+        "/admin": "admin",
+        "/doc-generator": "doc-generator"
+      };
+      setActiveModule(map[path] || "home", false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [hydrateWorkspace, setActiveModule]);
+
+  const renderModule = () => {
+    switch (activeModule) {
+      case "tools":
+        return <OnlineToolsModule />;
+      case "doc-generator":
+        return <DocumentGeneratorModule />;
+      case "ai-studio":
+        return <AIPhotoStudioModule />;
+      case "photo-studio":
+        return <PhotoStudioBDModule />;
+      case "joint-photo":
+        return <JointPhotoModule />;
+      case "links":
+        return <LinkDirectoryModule />;
+      case "community":
+        return <CommunityModule />;
+      case "account":
+        return <AccountModule />;
+      case "admin":
+        return <AdminModule />;
+      case "home":
+      default:
+        return <HomeModule />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0b1117] text-[#f8fafc]">
+      {/* Main Content Canvas */}
+      <main className="mx-auto max-w-[1480px] px-4 py-5">
+        {activeModule !== "home" && (
+          <div className="no-print mb-4">
+            <button
+              type="button"
+              onClick={() => setActiveModule("home")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] transition hover:border-[#10b981]/50 hover:text-[#f8fafc]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#10b981]" />
+              <span>হোমে ফিরে যান</span>
+            </button>
+          </div>
+        )}
+
+        <ErrorBoundary>
+          <Suspense fallback={<ModuleSkeleton />}>{renderModule()}</Suspense>
+        </ErrorBoundary>
+      </main>
+
+      <Footer />
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        className="no-print fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#263445] bg-[#0b1117]/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        aria-label="মোবাইল নেভিগেশন"
+      >
+        {[
+          { id: "home" as ModuleId, label: "হোম", icon: Home },
+          { id: "tools" as ModuleId, label: "টুলস", icon: Wrench },
+          { id: "photo-studio" as ModuleId, label: "স্টুডিও", icon: Camera },
+          { id: "links" as ModuleId, label: "লিংক", icon: Link2 }
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeModule === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveModule(item.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${
+                active ? "text-[#10b981]" : "text-[#94a3b8]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setCommandOpenerOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-[#10b981]"
+        >
+          <LayoutGrid className="h-4 w-4" />
+          <span>সব টুলস</span>
+        </button>
+      </nav>
+
+      <CommandOpener />
+      <ToastStack />
+    </div>
+  );
+}

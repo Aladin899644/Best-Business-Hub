@@ -74,7 +74,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=106">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -123,6 +123,7 @@
     <button type="button" id="entry-google-login-btn" class="btn btn-primary entry-google-btn">
       <i class="fa-brands fa-google"></i> <span data-i18n="loginGoogleOption">Google (Gmail) দিয়ে লগইন</span>
     </button>
+    <div id="entry-google-error-banner" class="status-box" role="alert" aria-live="polite" hidden style="margin-top:8px;background:#fef2f2;border:1px solid #f87171;color:#b91c1c;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5"></div>
     <button type="button" id="entry-passkey-login-btn" class="btn btn-secondary entry-google-btn" style="margin-top:8px">
       <i class="fa-solid fa-fingerprint"></i> <span data-i18n="authPasskeyLoginBtn">Passkey / বায়োমেট্রিক দিয়ে লগইন</span>
     </button>
@@ -267,6 +268,7 @@
       <a href="#dashboard" class="nav-item active" data-page="dashboard"><span class="nav-ic nav-ic-sky" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M3 10.6L12 3l9 7.6v9.2a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.2h-6.4V21H4.2A1.2 1.2 0 0 1 3 19.8v-9.2z" fill="currentColor"/><path d="M9.8 21v-5.2a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1V21" fill="rgba(7,25,75,0.45)"/></svg></span> <span data-i18n="dashboard">ড্যাশবোর্ড</span></a>
       <a href="#products" class="nav-item" data-page="products"><span class="nav-ic nav-ic-blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="4.5" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="5" width="12" height="2.6" rx="1.3" fill="currentColor" fill-opacity=".92"/><rect x="3" y="10.2" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="10.7" width="12" height="2.6" rx="1.3" fill="currentColor" fill-opacity=".92"/><rect x="3" y="15.9" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="16.4" width="12" height="2.6" rx="1.3" fill="currentColor" fill-opacity=".92"/></svg></span> <span data-i18n="products">পণ্য তালিকা</span></a>
       <a href="#electronics" class="nav-item" data-page="electronics"><span class="nav-ic nav-ic-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="2.5" y="4" width="19" height="12.5" rx="2.4" fill="currentColor" fill-opacity=".92"/><rect x="4.5" y="6" width="15" height="8.5" rx="1.1" fill="#07194b" fill-opacity=".35"/><path d="M9.5 16.5h5l.8 3h-6.6l.8-3z" fill="currentColor"/><rect x="7" y="19.2" width="10" height="1.8" rx=".9" fill="currentColor"/></svg></span> <span data-i18n="electronics">ইলেকট্রনিক্স পণ্য</span></a>
+      <a href="#studio-hub" class="nav-item" data-page="studio-hub"><span class="nav-ic nav-ic-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="7.6" r="1.2" fill="#10b981"/></svg></span> <span data-i18n="studioHubMenu">স্টুডিও</span></a>
       <a href="#computer" class="nav-item" data-page="computer"><span class="nav-ic nav-ic-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="4.5" width="16" height="11" rx="2" fill="currentColor" fill-opacity=".94"/><rect x="6" y="6.5" width="12" height="7" rx="1" fill="#0b245e" fill-opacity=".4"/><path d="M2 17.5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-.5z" fill="currentColor"/></svg></span> <span data-i18n="computer">কম্পিউটার সার্ভিস</span></a>
       <a href="#school" class="nav-item" data-page="school"><span class="nav-ic nav-ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 3.5L2 8.7l10 5.2 10-5.2L12 3.5z" fill="currentColor"/><path d="M6 12v4.3c0 1.7 2.7 3.2 6 3.2s6-1.5 6-3.2V12l-6 3.1L6 12z" fill="currentColor" fill-opacity=".82"/><path d="M20.5 9.8V16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20.5" cy="17.2" r="1.3" fill="#fef08a"/></svg></span> <span data-i18n="school">স্কুল কলেজ</span></a>
       <a href="#print" class="nav-item" data-page="print"><span class="nav-ic nav-ic-amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="6.5" y="3" width="11" height="5.5" rx="1.2" fill="currentColor" fill-opacity=".82"/><rect x="3" y="8" width="18" height="8.5" rx="2.2" fill="currentColor"/><circle cx="17.5" cy="11.2" r="1.1" fill="#07194b" fill-opacity=".5"/><rect x="6.5" y="13.5" width="11" height="7.5" rx="1.2" fill="#fff" fill-opacity=".9"/><path d="M9 16h6M9 18.5h4.5" stroke="#0b245e" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round"/></svg></span> <span data-i18n="print">কার্ড/ফটো প্রিন্ট</span></a>
@@ -595,25 +597,25 @@
       </div>
     </section>
 
-    <section id="page-products" class="page"><div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-blue" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="6" y="10" width="24" height="19" rx="4" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2"/><path d="M11 10V8a7 7 0 0 1 14 0v2" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/><path d="M13 19l3 3 7-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="page-head-copy"><h1 data-i18n="products">পণ্য তালিকা</h1><p class="page-subtitle" data-i18n="manageProducts">সকল পণ্য, স্টক এবং দামের হিসাব এক জায়গায়</p></div></div><button class="btn btn-primary open-add"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="newProduct">নতুন পণ্য</span></button></div><div class="card"><div id="all-products" class="responsive-list"></div></div></section>
+    <section id="page-products" class="page"><div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-blue" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="6" y="10" width="24" height="19" rx="4" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2"/><path d="M11 10V8a7 7 0 0 1 14 0v2" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/><path d="M13 19l3 3 7-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="page-head-copy"><h1 data-i18n="products">পণ্য তালিকা</h1><p class="page-subtitle" data-i18n="manageProducts">সকল পণ্য, স্টক এবং দামের হিসাব এক জায়গায়</p></div></div><button class="btn btn-primary open-add"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="newProduct">নতুন পণ্য</span></button></div><div class="card"><div id="all-products" class="responsive-list"></div></div><div class="card" id="sales-history-card"><div class="page-head" style="margin-bottom:12px"><div><h3 style="margin:0"><i class="fa-solid fa-clock-rotate-left ui-sym is-blue"></i> <span data-i18n="salesHistoryTitle">বিক্রি ও লেনদেন ইতিহাস</span></h3><p class="hint" style="margin:4px 0 0" data-i18n="salesHistoryHint">ভুল বিক্রি মুছুন বা রিভার্স করলে স্টক স্বয়ংক্রিয়ভাবে ফেরত যোগ হবে।</p></div></div><div id="sales-history-list" class="responsive-list"></div></div></section>
     <section id="page-electronics" class="page"><div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-cyan" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="5" y="8" width="26" height="17" rx="3.5" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="2"/><path d="M13 29h10M18 25v4" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/><path d="M12 17l3.5-3.5L19 17l5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="page-head-copy"><h1 data-i18n="electronics">ইলেকট্রনিক্স পণ্য</h1><p class="page-subtitle" data-i18n="electronicsList">স্মার্ট ডিভাইস ও ইলেকট্রনিক্স স্টক তালিকা</p></div></div><button class="btn btn-primary open-add"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="addProduct">পণ্য যোগ করুন</span></button></div><div class="card"><div id="electronics-products" class="responsive-list"></div></div></section>
 
     <section id="page-computer" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-indigo" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="7" y="8" width="22" height="15" rx="3" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="2"/><path d="M4 26h28" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="15.5" r="3" stroke="#e0e7ff" stroke-width="2"/></svg></span><div class="page-head-copy"><h1 data-i18n="computer">কম্পিউটার সার্ভিস</h1><p class="page-subtitle" data-i18n="serviceDetails">উইন্ডোজ, প্রিন্টিং, অনলাইন আবেদন ও রিপেয়ার হিসাব</p></div></div></div>
-      <div class="card"><form id="computer-form" class="inline-form"><select id="cs-name" required><option value="" selected disabled></option><option value="Windows Installation" data-i18n="windowsInstall">উইন্ডোজ ইন্সটল</option><option value="Software Installation" data-i18n="softwareInstall">সফটওয়্যার ইন্সটল</option><option value="Computer Repair" data-i18n="computerRepair">কম্পিউটার মেরামত</option><option value="Hardware Upgrade" data-i18n="hardwareUpgrade">হার্ডওয়্যার / RAM / SSD আপগ্রেড</option><option value="Virus Removal" data-i18n="virusRemoval">ভাইরাস পরিষ্কার</option><option value="Printer Setup" data-i18n="printerSetup">প্রিন্টার সেটআপ</option><option value="Network Setup" data-i18n="networkSetup">নেটওয়ার্ক / ইন্টারনেট সেটআপ</option><option value="Data Recovery" data-i18n="dataRecovery">ডাটা রিকভারি</option><option value="Typing and Printing" data-i18n="typingPrinting">টাইপিং / প্রিন্টিং</option><option value="Online Application" data-i18n="onlineApplication">অনলাইন আবেদন</option><option value="Other" data-i18n="otherComputerService">অন্যান্য</option><option value="Document Printing" data-i18n="documentPrint">ডকুমেন্ট প্রিন্ট</option><option value="Document Photocopy" data-i18n="documentPhotocopy">ডকুমেন্ট ফটোকপি</option><option value="ID Card Photocopy" data-i18n="idCardPhotocopy">আইডি কার্ড ফটোকপি</option><option value="Photo Printing - All Sizes" data-i18n="photoAllSizes">ছবি প্রিন্ট — সব সাইজ</option><option value="Passport Size Photo" data-i18n="passportPhoto">পাসপোর্ট সাইজ ছবি</option><option value="3R Size Photo" data-i18n="photo3R">৩R সাইজ ছবি</option><option value="All Print" data-i18n="allPrint">সব ধরনের প্রিন্ট</option></select><select id="cs-color"><option value="color" data-i18n="colorPrint">কালার</option><option value="bw" data-i18n="blackWhitePrint">সাদা-কালো</option><option value="non" data-i18n="nonPrint">নন</option></select><input id="cs-qty" type="number" min="1" step="1" value="1" placeholder="পৃষ্ঠা সংখ্যা" data-i18n-placeholder="pageCount" required><input id="cs-details" placeholder="সার্ভিসের বিবরণ" data-i18n-placeholder="serviceDetails"><input id="cs-price" type="number" placeholder="মূল্য" data-i18n-placeholder="price" required><select id="cs-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><form id="computer-form" class="inline-form"><select id="cs-name" required><option value="" selected disabled></option><option value="Windows Installation" data-i18n="windowsInstall">উইন্ডোজ ইন্সটল</option><option value="Software Installation" data-i18n="softwareInstall">সফটওয়্যার ইন্সটল</option><option value="Computer Repair" data-i18n="computerRepair">কম্পিউটার মেরামত</option><option value="Hardware Upgrade" data-i18n="hardwareUpgrade">হার্ডওয়্যার / RAM / SSD আপগ্রেড</option><option value="Virus Removal" data-i18n="virusRemoval">ভাইরাস পরিষ্কার</option><option value="Printer Setup" data-i18n="printerSetup">প্রিন্টার সেটআপ</option><option value="Network Setup" data-i18n="networkSetup">নেটওয়ার্ক / ইন্টারনেট সেটআপ</option><option value="Data Recovery" data-i18n="dataRecovery">ডাটা রিকভারি</option><option value="Typing and Printing" data-i18n="typingPrinting">টাইপিং / প্রিন্টিং</option><option value="Online Application" data-i18n="onlineApplication">অনলাইন আবেদন</option><option value="Other" data-i18n="otherComputerService">অন্যান্য</option><option value="Document Printing" data-i18n="documentPrint">ডকুমেন্ট প্রিন্ট</option><option value="Document Photocopy" data-i18n="documentPhotocopy">ডকুমেন্ট ফটোকপি</option><option value="ID Card Photocopy" data-i18n="idCardPhotocopy">আইডি কার্ড ফটোকপি</option><option value="Photo Printing - All Sizes" data-i18n="photoAllSizes">ছবি প্রিন্ট — সব সাইজ</option><option value="Passport Size Photo" data-i18n="passportPhoto">পাসপোর্ট সাইজ ছবি</option><option value="3R Size Photo" data-i18n="photo3R">৩R সাইজ ছবি</option><option value="All Print" data-i18n="allPrint">সব ধরনের প্রিন্ট</option></select><select id="cs-color"><option value="color" data-i18n="colorPrint">কালার</option><option value="bw" data-i18n="blackWhitePrint">সাদা-কালো</option><option value="non" data-i18n="nonPrint">নন</option></select><input id="cs-qty" type="number" min="1" step="1" value="1" placeholder="পৃষ্ঠা সংখ্যা" data-i18n-placeholder="pageCount" required><input id="cs-details" placeholder="সার্ভিসের বিবরণ" data-i18n-placeholder="serviceDetails"><input id="cs-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><input id="cs-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><select id="cs-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><select id="cs-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><div id="computer-list" class="responsive-list"></div></div>
     </section>
 
     <section id="page-school" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-teal" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><path d="M18 7L4 14l14 7 14-7-14-7z" fill="#fff" fill-opacity=".24" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M10 18v7c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5v-7" stroke="#ccfbf1" stroke-width="2" stroke-linecap="round"/><path d="M31 15v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span><div class="page-head-copy"><h1 data-i18n="school">স্কুল কলেজ</h1><p class="page-subtitle" data-i18n="studentInfo">শিক্ষার্থীর তথ্য ও প্রশ্ন ব্যবস্থাপনা</p></div></div><button class="btn btn-primary" id="school-add-btn"><i class="fa-solid fa-user-plus ui-btn-sym"></i><span data-i18n="addInfo">+ তথ্য যোগ করুন</span></button></div>
-      <div class="card"><h3><i class="fa-solid fa-user-graduate ui-sym is-teal"></i><span data-i18n="studentInfo">শিক্ষার্থীর তথ্য</span></h3><form id="school-form" class="inline-form"><input id="school-name" placeholder="স্কুল / কলেজের নাম" data-i18n-placeholder="schoolName" required><input id="student-name" placeholder="শিক্ষার্থীর নাম" data-i18n-placeholder="studentName" required><input id="student-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><input id="student-class" placeholder="শ্রেণি/ক্লাস" data-i18n-placeholder="class"><input id="student-fee" type="number" placeholder="ফি" data-i18n-placeholder="fee"><select id="school-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><div id="school-custom-fields" class="inline-form"></div><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><h3><i class="fa-solid fa-user-graduate ui-sym is-teal"></i><span data-i18n="studentInfo">শিক্ষার্থীর তথ্য</span></h3><form id="school-form" class="inline-form"><input id="school-name" placeholder="স্কুল / কলেজের নাম" data-i18n-placeholder="schoolName" required><input id="student-name" placeholder="শিক্ষার্থীর নাম" data-i18n-placeholder="studentName" required><input id="student-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><input id="student-class" placeholder="শ্রেণি/ক্লাস" data-i18n-placeholder="class"><input id="student-fee" type="number" min="0" step="0.01" placeholder="ফি" data-i18n-placeholder="fee"><input id="student-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><select id="student-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><select id="school-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><div id="school-custom-fields" class="inline-form"></div><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><h3><i class="fa-solid fa-circle-question ui-sym is-indigo"></i><span data-i18n="customQuestions">নিজের প্রশ্ন যোগ করুন</span></h3><form id="school-question-form" class="inline-form"><input id="school-question-input" placeholder="প্রশ্নের নাম" data-i18n-placeholder="questionName" required><button class="btn btn-primary"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="addQuestion">প্রশ্ন যোগ করুন</span></button></form><div id="school-questions-list" class="responsive-list"></div></div>
       <div class="card"><div id="school-list" class="responsive-list"></div></div>
     </section>
 
     <section id="page-print" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-amber" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="9" y="6" width="18" height="8" rx="2" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2"/><rect x="5" y="13" width="26" height="12" rx="3.5" fill="#fff" fill-opacity=".18" stroke="#fff" stroke-width="2"/><rect x="10" y="21" width="16" height="9" rx="1.5" fill="#fff" stroke="#fff" stroke-width="1.5"/><circle cx="25" cy="17.5" r="1.5" fill="#fef3c7"/></svg></span><div class="page-head-copy"><h1 data-i18n="print">কার্ড/ফটো প্রিন্ট</h1><p class="page-subtitle" data-i18n="orderType">পাসপোর্ট ছবি, ভিজিটিং কার্ড ও অর্ডার ম্যানেজমেন্ট</p></div></div><button class="btn btn-primary" id="print-add-btn"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="addOrder">+ অর্ডার যোগ করুন</span></button></div>
-      <div class="card"><form id="print-form" class="inline-form"><input id="print-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName" required><input id="print-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><input id="print-type" placeholder="অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)" data-i18n-placeholder="orderType"><input id="print-qty" type="number" placeholder="পরিমাণ" data-i18n-placeholder="quantity" value="1"><input id="print-price" type="number" placeholder="মূল্য" data-i18n-placeholder="price" required><select id="print-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><form id="print-form" class="inline-form"><input id="print-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName" required><input id="print-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><input id="print-type" placeholder="অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)" data-i18n-placeholder="orderType"><input id="print-qty" type="number" min="1" step="1" placeholder="পরিমাণ" data-i18n-placeholder="quantity" value="1"><input id="print-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><input id="print-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><select id="print-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><select id="print-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><div id="print-list" class="responsive-list"></div></div>
     </section>
 
@@ -1054,7 +1056,7 @@
 
         <div class="m58-body">
           <aside class="m58-left-col">
-            <div class="m58-panel" data-panel="systems" data-side="left" data-index="01">
+            <div class="m58-panel" data-panel="systems" data-side="left" data-index="01" hidden>
               <div class="m58-panel-head">
                 <span class="m58-panel-tab">01</span>
                 <span class="m58-panel-title">SYSTEMS</span>
@@ -1068,11 +1070,11 @@
               </div>
             </div>
 
-            <div class="m58-panel" data-panel="network" data-side="left" data-index="03">
+            <div class="m58-panel" data-panel="network" data-side="left" data-index="03" hidden>
               <div class="m58-panel-head">
                 <span class="m58-panel-tab">03</span>
                 <span class="m58-panel-title">NETWORK</span>
-                <span id="m58-net-code" class="m58-panel-code">-- KB/S</span>
+                <span id="m58-net-code" class="m58-panel-code"></span>
               </div>
               <div class="m58-panel-body">
                 <canvas id="m58-net-spark" class="m58-sparkline" width="210" height="54"></canvas>
@@ -1086,10 +1088,10 @@
                 <span class="m58-panel-code">SYS</span>
               </div>
               <div class="m58-panel-body m58-data-rows">
-                <div class="m58-data-row"><span>UPTIME</span><strong id="m58-row-uptime" class="is-green">--:--</strong></div>
-                <div class="m58-data-row"><span>CPU LOAD</span><strong id="m58-row-temp">--</strong></div>
-                <div class="m58-data-row"><span>PROCESSES</span><strong id="m58-row-proc">--</strong></div>
-                <div class="m58-data-row"><span>NETWORK</span><strong id="m58-row-net">--</strong></div>
+                <div class="m58-data-row" hidden><span>UPTIME</span><strong id="m58-row-uptime" class="is-green"></strong></div>
+                <div class="m58-data-row" hidden><span>CPU LOAD</span><strong id="m58-row-temp"></strong></div>
+                <div class="m58-data-row" hidden><span>PROCESSES</span><strong id="m58-row-proc"></strong></div>
+                <div class="m58-data-row" hidden><span>NETWORK</span><strong id="m58-row-net"></strong></div>
                 <div class="m58-data-row"><span>PLATFORM</span><strong id="m58-row-os">LINUX</strong></div>
                 <div class="m58-data-row"><span>ENGINE</span><strong id="m58-row-engine" class="is-pri">GEMINI LIVE</strong></div>
                 <div class="m58-data-row"><span>VOICE</span><strong id="m58-row-voice">TANISHA</strong></div>
@@ -1180,9 +1182,9 @@
                 </form>
 
                 <div class="m58-cmd-controls">
-                  <button type="button" id="m58-mute-btn" class="m58-action-btn is-live" title="Toggle voice capture / mute [F4]">
+                  <button type="button" id="m58-mute-btn" class="m58-action-btn is-muted" aria-pressed="false" title="Toggle voice capture / mute [F4]">
                     <i class="fa-solid fa-microphone"></i>
-                    <span id="m58-mute-label">MIC ACTIVE</span>
+                    <span id="m58-mute-label">MIC OFF</span>
                   </button>
                   <button type="button" id="m58-interrupt-btn" class="m58-action-btn is-stop" title="Stop assistant mid-sentence [ESC]">
                     <i class="fa-solid fa-stop"></i>
@@ -1197,7 +1199,7 @@
         <footer class="m58-dock">
           <div class="m58-dock-left">
             <span id="m58-strip-engine" class="is-green">ENGINE &middot; GEMINI LIVE</span>
-            <span id="m58-strip-mic" class="is-green">MIC &middot; LIVE</span>
+            <span id="m58-strip-mic" class="is-red">MIC &middot; OFF</span>
             <span class="is-pri">PROTOCOL &middot; LVIII</span>
             <span id="m58-strip-remote" class="is-pri">LINK &middot; 0 DEVICES</span>
           </div>
@@ -1578,10 +1580,6 @@
             <div class="ad-kpi-info">
               <span class="ad-kpi-lbl" data-i18n="adminCosmicUsersLbl">মোট ব্যবহারকারী</span>
               <strong id="ad-kpi-users" class="ad-kpi-num">0</strong>
-              <span class="ad-kpi-trend"><i class="fa-solid fa-arrow-up"></i> 12.5%</span>
-            </div>
-            <div class="ad-kpi-bars" aria-hidden="true">
-              <span style="height:26%"></span><span style="height:40%"></span><span style="height:34%"></span><span style="height:64%"></span><span style="height:56%"></span><span style="height:92%"></span>
             </div>
           </div>
 
@@ -1590,10 +1588,6 @@
             <div class="ad-kpi-info">
               <span class="ad-kpi-lbl" data-i18n="adminCosmicTxLbl">মোট লেনদেন</span>
               <strong id="ad-kpi-txs" class="ad-kpi-num">0</strong>
-              <span class="ad-kpi-trend"><i class="fa-solid fa-arrow-up"></i> 18.7%</span>
-            </div>
-            <div class="ad-kpi-bars" aria-hidden="true">
-              <span style="height:30%"></span><span style="height:45%"></span><span style="height:42%"></span><span style="height:70%"></span><span style="height:64%"></span><span style="height:96%"></span>
             </div>
           </div>
 
@@ -1602,10 +1596,6 @@
             <div class="ad-kpi-info">
               <span class="ad-kpi-lbl" data-i18n="adminCosmicIncomeLbl">মোট আয়</span>
               <strong id="ad-kpi-income" class="ad-kpi-num">৳0</strong>
-              <span class="ad-kpi-trend"><i class="fa-solid fa-arrow-up"></i> 20.1%</span>
-            </div>
-            <div class="ad-kpi-bars" aria-hidden="true">
-              <span style="height:24%"></span><span style="height:38%"></span><span style="height:55%"></span><span style="height:48%"></span><span style="height:74%"></span><span style="height:95%"></span>
             </div>
           </div>
 
@@ -1614,10 +1604,6 @@
             <div class="ad-kpi-info">
               <span class="ad-kpi-lbl" data-i18n="adminCosmicExpenseLbl">মোট ব্যয়</span>
               <strong id="ad-kpi-expense" class="ad-kpi-num">৳0</strong>
-              <span class="ad-kpi-trend"><i class="fa-solid fa-arrow-up"></i> 16.3%</span>
-            </div>
-            <div class="ad-kpi-bars" aria-hidden="true">
-              <span style="height:22%"></span><span style="height:35%"></span><span style="height:48%"></span><span style="height:54%"></span><span style="height:68%"></span><span style="height:90%"></span>
             </div>
           </div>
         </div>
@@ -1698,13 +1684,13 @@
                 <div class="ad-sys-left"><span class="ad-sys-ic is-green"><i class="fa-solid fa-folder"></i></span><span data-i18n="adminStorageLabel">ফাইল স্টোরেজ</span></div>
                 <span class="ad-sys-health"><span class="ad-green-dot"></span> <span data-i18n="adminHealthyLabel">সুস্থ</span></span>
               </div>
-              <div class="ad-sys-row">
+              <div class="ad-sys-row" id="ad-sys-load-row">
                 <div class="ad-sys-left"><span class="ad-sys-ic is-blue"><i class="fa-solid fa-server"></i></span><span data-i18n="adminServerLoadLabel">সার্ভার লোড</span></div>
-                <div class="ad-sys-meter"><span class="ad-meter-track"><i id="ad-sys-load-bar" style="width:28%"></i></span><strong id="ad-sys-load-val">28%</strong></div>
+                <div class="ad-sys-meter"><span class="ad-meter-track"><i id="ad-sys-load-bar" style="width:0%"></i></span><strong id="ad-sys-load-val">—</strong></div>
               </div>
-              <div class="ad-sys-row">
+              <div class="ad-sys-row" id="ad-sys-mem-row">
                 <div class="ad-sys-left"><span class="ad-sys-ic is-sky"><i class="fa-solid fa-microchip"></i></span><span data-i18n="adminMemoryUseLabel">মেমরি ব্যবহার</span></div>
-                <div class="ad-sys-meter"><span class="ad-meter-track"><i id="ad-sys-mem-bar" style="width:42%"></i></span><strong id="ad-sys-mem-val">42%</strong></div>
+                <div class="ad-sys-meter"><span class="ad-meter-track"><i id="ad-sys-mem-bar" style="width:0%"></i></span><strong id="ad-sys-mem-val">—</strong></div>
               </div>
             </div>
           </div>
@@ -2084,6 +2070,7 @@
           <div class="apk-builder-actions">
             <button type="button" id="settings-install-apk-btn" class="btn btn-primary"><i class="fa-solid fa-mobile-screen-button"></i> <span>ফোনে অ্যাপ ইনস্টল (WebAPK)</span></button>
             <button type="button" id="settings-download-apk-zip-btn" class="btn btn-secondary"><i class="fa-brands fa-android"></i> <span>Android APK প্রজেক্ট (.zip)</span></button>
+            <button type="button" id="settings-download-exe-zip-btn" class="btn btn-secondary"><i class="fa-brands fa-windows"></i> <span>Windows .exe প্রজেক্ট (.zip)</span></button>
             <button type="button" id="settings-apk-copy-url-btn" class="btn btn-secondary"><i class="fa-solid fa-copy"></i> <span>লাইভ URL কপি (PWABuilder)</span></button>
           </div>
           <p id="settings-apk-status" class="hint" style="margin:8px 0 0" role="status" aria-live="polite"></p>
@@ -2212,6 +2199,18 @@
           </div>
           <div id="help-tickets-list" class="help-tickets-list"></div>
         </div>
+      </div>
+    </section>
+
+    <section id="page-studio-hub" class="page">
+      <div class="studio-hub-shell">
+        <iframe
+          id="studio-hub-frame"
+          class="studio-hub-frame"
+          data-src="/studio-hub?embed=1"
+          title="সেরা বিজনেস হাব — স্টুডিও (আইটি ইনফরমেশন)"
+          allow="clipboard-read; clipboard-write"
+        ></iframe>
       </div>
     </section>
     </div>
@@ -2454,6 +2453,7 @@
     <button type="button" id="modal-google-login-btn" class="btn btn-secondary auth-google-btn">
       <i class="fa-brands fa-google"></i> <span data-i18n="loginGoogleOption">Google (Gmail) দিয়ে লগইন</span>
     </button>
+    <div id="modal-google-error-banner" class="status-box" role="alert" aria-live="polite" hidden style="margin-top:8px;background:#fef2f2;border:1px solid #f87171;color:#b91c1c;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5"></div>
     <button type="button" id="ws-passkey-login-btn" class="btn btn-secondary auth-google-btn" style="margin-top:6px">
       <i class="fa-solid fa-fingerprint"></i> <span data-i18n="authPasskeyLoginBtn">Passkey / বায়োমেট্রিক দিয়ে লগইন</span>
     </button>
@@ -2688,6 +2688,7 @@
     <a href="#dashboard" class="mobile-drawer-item active" data-page="dashboard"><span class="nav-ic nav-ic-sky" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M3 10.6L12 3l9 7.6v9.2a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.2h-6.4V21H4.2A1.2 1.2 0 0 1 3 19.8v-9.2z" fill="currentColor"/></svg></span><span data-i18n="dashboard">ড্যাশবোর্ড</span></a>
     <a href="#products" class="mobile-drawer-item" data-page="products"><span class="nav-ic nav-ic-blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="4.5" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="5" width="12" height="2.6" rx="1.3" fill="currentColor"/><rect x="3" y="10.2" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="10.7" width="12" height="2.6" rx="1.3" fill="currentColor"/><rect x="3" y="15.9" width="4" height="3.6" rx="1.2" fill="currentColor"/><rect x="9" y="16.4" width="12" height="2.6" rx="1.3" fill="currentColor"/></svg></span><span data-i18n="products">পণ্য তালিকা</span></a>
     <a href="#electronics" class="mobile-drawer-item" data-page="electronics"><span class="nav-ic nav-ic-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="2.5" y="4" width="19" height="12.5" rx="2.4" fill="currentColor"/><rect x="7" y="19" width="10" height="2" rx="1" fill="currentColor"/></svg></span><span data-i18n="electronics">ইলেকট্রনিক্স পণ্য</span></a>
+    <a href="#studio-hub" class="mobile-drawer-item" data-page="studio-hub"><span class="nav-ic nav-ic-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="7.6" r="1.2" fill="#10b981"/></svg></span><span data-i18n="studioHubMenu">স্টুডিও</span></a>
     <a href="#computer" class="mobile-drawer-item" data-page="computer"><span class="nav-ic nav-ic-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="4.5" width="16" height="11" rx="2" fill="currentColor"/><path d="M2 17.5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-.5z" fill="currentColor"/></svg></span><span data-i18n="computer">কম্পিউটার সার্ভিস</span></a>
     <a href="#school" class="mobile-drawer-item" data-page="school"><span class="nav-ic nav-ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 3.5L2 8.7l10 5.2 10-5.2L12 3.5z" fill="currentColor"/><path d="M6 12v4.3c0 1.7 2.7 3.2 6 3.2s6-1.5 6-3.2V12l-6 3.1L6 12z" fill="currentColor" fill-opacity=".82"/></svg></span><span data-i18n="school">স্কুল কলেজ</span></a>
     <a href="#print" class="mobile-drawer-item" data-page="print"><span class="nav-ic nav-ic-amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="6.5" y="3" width="11" height="5.5" rx="1.2" fill="currentColor" fill-opacity=".82"/><rect x="3" y="8" width="18" height="8.5" rx="2.2" fill="currentColor"/><rect x="6.5" y="13.5" width="11" height="7.5" rx="1.2" fill="#fff" fill-opacity=".9"/></svg></span><span data-i18n="print">কার্ড/ফটো প্রিন্ট</span></a>
@@ -2703,6 +2704,9 @@
     <a href="#settings" class="mobile-drawer-item" data-page="settings"><span class="nav-ic nav-ic-slate" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.5-2-3.5-2.3.9a7.7 7.7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7.7 7.7 0 0 0-1.7 1l-2.3-.9-2 3.5 2 1.5a7.9 7.9 0 0 0 0 2l-2 1.5 2 3.5 2.3-.9a7.7 7.7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 1.7-1l2.3.9 2-3.5-2-1.5zM12 15.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4z" fill="currentColor"/></svg></span><span data-i18n="settings">সেটিং</span></a>
     <a href="#help" class="mobile-drawer-item" data-page="help"><span class="nav-ic nav-ic-sky" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M5 13a7 7 0 0 1 14 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="3" y="12.2" width="4" height="6.2" rx="1.8" fill="currentColor"/><rect x="17" y="12.2" width="4" height="6.2" rx="1.8" fill="currentColor"/></svg></span><span data-i18n="helpCenterMenu">সাহায্য কেন্দ্র</span></a>
   </div>
+  <button type="button" id="mobile-drawer-install-btn" class="mobile-drawer-install-btn" hidden>
+    <i class="fa-solid fa-download"></i> <span>অ্যাপ ইনস্টল করুন (Android / iPhone)</span>
+  </button>
   <div class="mobile-drawer-quick">
     <button type="button" id="mobile-drawer-theme-btn" class="mobile-drawer-qbtn"><i class="fa-solid fa-circle-half-stroke"></i> <span id="mobile-drawer-theme-label" data-i18n="themeLabel">থিম</span></button>
     <button type="button" id="mobile-drawer-lang-btn" class="mobile-drawer-qbtn"><i class="fa-solid fa-language"></i> <span id="mobile-drawer-lang-label">EN / বাংলা</span></button>
@@ -2734,12 +2738,93 @@
   </button>
 </nav>
 
+<div id="app-install-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="app-install-modal-title">
+  <div class="modal-content install-guide-modal">
+    <div class="auth-modal-head">
+      <h3 id="app-install-modal-title"><i class="fa-solid fa-mobile-screen-button"></i> সেরা বিজনেস হাব অ্যাপ ইনস্টল</h3>
+      <button type="button" id="app-install-modal-close" class="jarvis-copy-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="install-app-hero">
+      <img src="app-icon-192.png" alt="সেরা বিজনেস হাব" width="52" height="52" class="install-app-icon">
+      <div>
+        <strong>সেরা বিজনেস হাব (PC ও মোবাইল অ্যাপ)</strong>
+        <span class="hint" style="display:block;margin:2px 0 0">আলাদা অ্যাপ উইন্ডো • অফলাইন সাপোর্ট • হোম/ডেস্কটপ আইকন</span>
+      </div>
+    </div>
+    <p id="install-modal-iframe-note" class="install-guide-note" hidden>
+      <i class="fa-solid fa-circle-info"></i> প্রিভিউ ফ্রেম থেকে সরাসরি ইনস্টল হয় না। নিচের <strong>আলাদা ট্যাবে খুলুন</strong> বাটনে ক্লিক করে সরাসরি অ্যাপ হিসেবে ইনস্টল করুন।
+    </p>
+    <div class="install-guide-steps is-three">
+      <div class="install-step-card">
+        <strong><i class="fa-solid fa-desktop"></i> PC / Laptop (Chrome / Edge)</strong>
+        <p>অ্যাড্রেস বারের ডানদিকে <strong>Install (⊕)</strong> আইকনে ক্লিক করুন → ডেস্কটপ ও Start Menu-তে সরাসরি অ্যাপ তৈরি হবে।</p>
+      </div>
+      <div class="install-step-card">
+        <strong><i class="fa-brands fa-android"></i> Android (Chrome)</strong>
+        <p>মেনু (<strong>⋮</strong>) চাপুন → <strong>Install app</strong> বা <strong>Add to Home screen</strong> চাপুন।</p>
+      </div>
+      <div class="install-step-card">
+        <strong><i class="fa-brands fa-apple"></i> iPhone / iPad (Safari)</strong>
+        <p>নিচের <strong>Share (□↑)</strong> চাপুন → <strong>Add to Home Screen</strong> নির্বাচন করুন।</p>
+      </div>
+    </div>
+    <div class="install-modal-actions">
+      <button type="button" id="install-modal-prompt-btn" class="btn btn-primary" hidden><i class="fa-solid fa-download"></i> <span>এখনই সরাসরি ইনস্টল করুন</span></button>
+      <a id="install-modal-open-link" class="btn btn-primary" href="/" target="_blank" rel="noopener noreferrer" hidden><i class="fa-solid fa-up-right-from-square"></i> <span>সরাসরি অ্যাপ ট্যাবে খুলুন</span></a>
+      <button type="button" id="install-modal-copy-btn" class="btn btn-secondary"><i class="fa-solid fa-copy"></i> <span>অ্যাপ লিংক কপি করুন</span></button>
+      <button type="button" id="install-modal-apk-btn" class="btn btn-secondary"><i class="fa-brands fa-android"></i> <span>Android APK প্রজেক্ট (.zip)</span></button>
+      <button type="button" id="install-modal-exe-btn" class="btn btn-secondary"><i class="fa-brands fa-windows"></i> <span>Windows .exe প্রজেক্ট (.zip)</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="data-backup-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="data-backup-modal-title">
+  <div class="modal-content" style="max-width:520px">
+    <div class="auth-modal-head">
+      <h3 id="data-backup-modal-title"><i class="fa-solid fa-database"></i> ডাটা ব্যাকআপ ও রিস্টোর</h3>
+      <button type="button" id="data-backup-close-x" class="jarvis-copy-btn" aria-label="Close">✕</button>
+    </div>
+    <p class="hint" style="margin:6px 0 10px">আপনার সকল পণ্য, বিক্রি, বাকি খাতা, বিকাশ/নগদ, কম্পিউটার সার্ভিস, স্কুল ও প্রিন্ট অর্ডার একটি JSON ফাইলে সংরক্ষণ করুন বা পূর্বের ব্যাকআপ ফাইল থেকে ফিরিয়ে আনুন।</p>
+    <div id="backup-summary-box" class="status-box" style="margin-bottom:10px">ব্যাকআপের জন্য আপনার ডাটা প্রস্তুত হচ্ছে...</div>
+    <div class="status-box" style="margin-bottom:12px;font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;padding:9px 11px;border-radius:10px;line-height:1.5">
+      <i class="fa-solid fa-triangle-exclamation"></i> <b>সতর্কতা:</b> ব্যাকআপ ফাইল রিস্টোর করলে পূর্বের মিলে যাওয়া ডাটা প্রতিস্থাপিত (ওভাররাইট) হবে। রিস্টোর শুরুর আগে নিশ্চিতকরণ বা বাতিল করার সুযোগ পাবেন।
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button type="button" id="backup-download-json-btn" class="btn btn-primary"><i class="fa-solid fa-download"></i> <span>JSON ব্যাকআপ ডাউনলোড করুন</span></button>
+      <label for="backup-restore-file-input" class="btn btn-secondary" style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;margin:0">
+        <i class="fa-solid fa-upload"></i> <span>JSON ব্যাকআপ ফাইল থেকে রিস্টোর করুন</span>
+      </label>
+      <input id="backup-restore-file-input" type="file" accept=".json,application/json" hidden>
+      <button type="button" id="backup-open-cloud-btn" class="btn btn-secondary"><i class="fa-solid fa-cloud"></i> <span>ক্লাউড স্টোরেজ খুলুন</span></button>
+    </div>
+    <p id="backup-status-msg" class="hint" style="margin:12px 0 0" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<div id="record-edit-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="record-edit-modal-title">
+  <div class="modal-content" style="max-width:480px">
+    <div class="auth-modal-head">
+      <h3 id="record-edit-modal-title"><i class="fa-solid fa-pen-to-square"></i> রেকর্ড সম্পাদনা করুন</h3>
+      <button type="button" id="record-edit-close-x" class="jarvis-copy-btn" aria-label="Close">✕</button>
+    </div>
+    <form id="record-edit-form" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <input type="hidden" id="record-edit-coll">
+      <input type="hidden" id="record-edit-id">
+      <div id="record-edit-fields" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+        <button type="button" id="record-edit-cancel-btn" class="btn btn-secondary">বাতিল</button>
+        <button type="submit" id="record-edit-save-btn" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> সংরক্ষণ করুন</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden></div>
-<script src="pwa.js?v=103" defer></script>
-<script src="due-ledger-engine.js?v=103" defer></script>
-<script src="jarvis-assistant.js?v=103" defer></script>
-<script src="payment-gateway-ui.js?v=103" defer></script>
-<script type="module" src="script.js?v=103"></script>
+<script src="pwa.js?v=108" defer></script>
+<script src="due-ledger-engine.js?v=108" defer></script>
+<script src="jarvis-assistant.js?v=108" defer></script>
+<script src="payment-gateway-ui.js?v=108" defer></script>
+<script type="module" src="script.js?v=108"></script>
 </body>
 </html>

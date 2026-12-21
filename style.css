@@ -270,7 +270,8 @@ button, a, summary, label { cursor: pointer; touch-action: manipulation; }
   font-weight: 700;
   white-space: nowrap;
 }
-.nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 100%; min-width: 0; }
+.page-head, .page > .card:first-child, .page h1 { scroll-margin-top: 90px; }
 .secure-label { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .secure-label i { color: #16a34a; font-size: 14px; }
 .btn-backup {
@@ -7547,25 +7548,31 @@ body[data-entry-stage="shop-select"] #mobile-bottom-nav {
   .navbar {
     padding: 10px 12px;
     gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .search-bar {
     border-radius: 14px;
     min-height: 44px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   }
   .nav-actions {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 6px;
     padding-bottom: 2px;
-    gap: 7px;
-  }
-  .nav-actions::-webkit-scrollbar {
-    display: none;
   }
   .nav-actions > * {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    max-width: 100%;
     white-space: nowrap;
   }
   .btn-pdf {
@@ -7970,6 +7977,134 @@ body[data-entry-stage="shop-select"] #mobile-bottom-nav {
     font-size: 10px;
   }
 }
+
+/* App Install Guide Modal & Mobile Drawer Install Action */
+.mobile-drawer-install-btn {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mobile-drawer-install-btn:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.34);
+    cursor: pointer;
+  }
+  .mobile-drawer-install-btn:active {
+    transform: scale(0.98);
+  }
+}
+.install-guide-modal {
+  max-width: 600px;
+}
+.install-app-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  margin-bottom: 12px;
+}
+.install-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(7, 25, 75, 0.25);
+}
+.install-guide-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(37, 99, 235, 0.26);
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.install-guide-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.install-guide-steps.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.install-step-card {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.install-step-card strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+.install-step-card p {
+  margin: 0;
+  color: var(--muted);
+}
+.install-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.install-modal-actions .btn {
+  width: 100%;
+  justify-content: center;
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .install-guide-steps,
+  .install-guide-steps.is-three {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Studio-only IT Information & Digital Service Workspace (#page-studio-hub) */
+#page-studio-hub .studio-hub-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 96px);
+}
+#page-studio-hub .studio-hub-frame {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: calc(100vh - 108px);
+  border: 1px solid #263445;
+  border-radius: 14px;
+  background: #0b1117;
+}
+@media (max-width: 760px) {
+  #page-studio-hub .studio-hub-shell {
+    min-height: calc(100dvh - 128px);
+  }
+  #page-studio-hub .studio-hub-frame {
+    min-height: calc(100dvh - 140px);
+    border-radius: 12px;
+  }
+}
+
 
 
 

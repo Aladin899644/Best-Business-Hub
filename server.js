@@ -6,6 +6,7 @@ const zlib = require("zlib");
 const os = require("os");
 const dns = require("dns").promises;
 const net = require("net");
+const { execFile } = require("child_process");
 const { GoogleGenAI, Type, ThinkingLevel } = require("@google/genai");
 const { MsEdgeTTS, OUTPUT_FORMAT } = require("msedge-tts");
 const { WebSocketServer } = require("ws");
@@ -199,12 +200,12 @@ function getSafeShareCsp(isSafeInline) {
 
 const APP_PAGE_CSP = [
   "default-src 'self'",
-  "script-src 'self' https://cdnjs.cloudflare.com https://unpkg.com https://www.gstatic.com https://apis.google.com https://accounts.google.com",
+  "script-src 'self' 'wasm-unsafe-eval' blob: https://cdnjs.cloudflare.com https://unpkg.com https://www.gstatic.com https://apis.google.com https://accounts.google.com https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://accounts.google.com",
   "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob:",
-  "connect-src 'self' ws: wss: https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.gstatic.com https://storage.googleapis.com",
+  "connect-src 'self' data: blob: ws: wss: https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.gstatic.com https://storage.googleapis.com https://cdn.jsdelivr.net",
   "frame-src 'self' blob: https://*.firebaseapp.com https://accounts.google.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -614,6 +615,9 @@ app.use("/api", (req, res, next) => {
   const isPublicReadRoute = req.method === "GET" && (
     req.path === "/firebase-config" ||
     req.path === "/site-config" ||
+    req.path === "/hub/bg-model" ||
+    req.path === "/hub/application-portals" ||
+    req.path === "/hub/portal-preview" ||
     req.path.startsWith("/cloud/share/")
   );
 
@@ -3537,6 +3541,7 @@ app.post("/api/ai-agent/chat", express.json({ limit: "12mb" }), async (req, res)
     "You can also inspect attached live camera frames, PC screen shares, and mobile/app screen snapshots directly to read receipts, products, barcodes, or on-screen numbers. When the user asks to pair a PC or Android phone, open QR pairing, send commands/clipboard/links to paired devices, open/flip/stop camera, share PC/mobile screen, keep JARVIS always active outside the app, open the floating window, set a reminder, or open YouTube/Google/Maps/WhatsApp, call the matching tool immediately.",
     "Understand natural Bengali (বাংলা), Banglish (Bengali typed in Roman letters like 'fofo 150 taka baki bakir khar likho' or 'amr sathe bangla kotha bolbe' or 'poner nema fresh khata mrp 40 barcod 8941161009841 photo onlin theke dowlodko re pono talikar add koro'), and English typed or voice inputs (including minor speech-to-text typos). When adding a product and the user asks to download/fetch a photo online, set fetchPhotoOnline: true in addProduct. CRITICAL LANGUAGE RULE: Whenever the user writes in Bengali OR Banglish, or the app language is 'bn', ALWAYS respond in natural, clean, spoken-friendly Bengali script (বাংলা) — never reply in Banglish or English unless the user writes purely in English and asks for an English reply.",
     "Never invent workspace numbers or claim a workspace write happened unless you called the corresponding tool.",
+    "BUSINESS QUESTIONS & SALES QUERIES: When the user asks about sales, profit, balance, or dues (e.g. 'শুধু আজকের মোট বিক্রি কত টাকা? এই মাসের মোট থেকে আলাদা করে বলো' or 'আজকের বিক্রি কত?'), you must answer directly using the exact numbers from 'Current live workspace context' (todaySales vs monthSales vs totalSales, clearly separated) or call getBusinessSummary. NEVER reply with current time or date for sales or business queries!",
     memoryLines ? `User long-term memory:\n${memoryLines}` : "",
     `Current live workspace context: ${JSON.stringify(context).slice(0, 8000)}`
   ]
@@ -5632,7 +5637,7 @@ function buildWalletWebhookUrls(req, token) {
   const proto = isHttpsRequest(req) ? "https" : "http";
   const host = getValidatedHost(req);
   const base = `${proto}://${host}/api/wallet/sms-webhook?token=${encodeURIComponent(token)}`;
-  return { bkash: base, nagad: base };
+  return { bkash: `${base}&provider=bkash`, nagad: `${base}&provider=nagad` };
 }
 
 function findWalletLinkByToken(candidateToken) {
@@ -5665,25 +5670,34 @@ function extractPhonesServer(raw) {
   return out;
 }
 
-function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null } = {}) {
+function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null, providerHint = "" } = {}) {
   const txt = normalizeDigitsServer(String(rawSms || "").trim());
   if (!txt || txt.length < 10) return null;
   const lower = txt.toLowerCase();
   const senderLower = String(sender || "").toLowerCase();
   const recvNorm = normalizeBdMobileServer(normalizeDigitsServer(receiver));
 
+  // Provider routing: explicit brand (sender 16167/16247 or brand word) wins;
+  // then the webhook URL's provider hint / receiving SIM; "TrxID"/"TxnId"
+  // spelling alone must not reroute a Nagad SMS to bKash (or vice versa).
+  const hint = providerHint === "nagad" || providerHint === "bkash" ? providerHint : "";
+  const senderBrand = /16167|nagad|নগদ/i.test(senderLower) ? "nagad" : /16247|bkash|বিকাশ/i.test(senderLower) ? "bkash" : "";
+  const textNagad = /\bnagad\b|নগদ|16167/i.test(txt);
+  const textBkash = /\bbkash\b|বিকাশ|16247/i.test(txt);
+  const recvProvider =
+    recvNorm && link?.nagadNumber === recvNorm && link?.bkashNumber !== recvNorm
+      ? "nagad"
+      : recvNorm && link?.bkashNumber === recvNorm && link?.nagadNumber !== recvNorm
+        ? "bkash"
+        : "";
   let provider = "";
-  if (/nagad|নগদ|txnid|16167/i.test(`${senderLower} ${txt}`) && !/bkash|বিকাশ|trxid|16247/i.test(`${senderLower} ${txt}`)) {
-    provider = "nagad";
-  } else if (/bkash|বিকাশ|trxid|16247/i.test(`${senderLower} ${txt}`) && !/nagad|নগদ|txnid|16167/i.test(`${senderLower} ${txt}`)) {
-    provider = "bkash";
-  } else if (recvNorm && link?.nagadNumber === recvNorm && link?.bkashNumber !== recvNorm) {
-    provider = "nagad";
-  } else if (recvNorm && link?.bkashNumber === recvNorm && link?.nagadNumber !== recvNorm) {
-    provider = "bkash";
-  } else {
-    provider = /nagad|নগদ|16167/i.test(`${senderLower} ${txt}`) ? "nagad" : "bkash";
-  }
+  if (senderBrand) provider = senderBrand;
+  else if (textNagad && !textBkash) provider = "nagad";
+  else if (textBkash && !textNagad) provider = "bkash";
+  else if (hint) provider = hint;
+  else if (recvProvider) provider = recvProvider;
+  else if (/txn\s*id/i.test(txt)) provider = "nagad";
+  else provider = "bkash";
 
   const boundNumber = provider === "nagad" ? normalizeBdMobileServer(link?.nagadNumber) : normalizeBdMobileServer(link?.bkashNumber);
   if (recvNorm && boundNumber && recvNorm !== boundNumber) {
@@ -5718,9 +5732,13 @@ function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null } =
   const phoneMatches = extractPhonesServer(txt);
   const customerPhone = phoneMatches.find((p) => p !== boundNumber) || phoneMatches[0] || "";
   const acctMatch = txt.match(/(?:a\/c|account|biller|to)\s*[:#-]?\s*([A-Za-z0-9 ._-]{2,40})/i);
+  const acctClean = acctMatch
+    ? acctMatch[1].replace(/\b(trx\s*id|txn\s*id|transaction\s*id|ref|fee|comm|commission|balance|bal)\b.*$/i, "").trim()
+    : "";
+  const acctIsPhone = /^(?:\+?88)?01[3-9]\d{8}\b/.test(acctClean.replace(/[\s-]/g, ""));
   const labelName =
-    txType === "bill-pay" && acctMatch && !/^01\d{9}$/.test(acctMatch[1].trim())
-      ? `Bill: ${acctMatch[1].trim()}`
+    txType === "bill-pay" && acctClean && !acctIsPhone && /[A-Za-z\u0980-\u09FF]/.test(acctClean)
+      ? `Bill: ${acctClean}`
       : customerPhone || `${provider === "nagad" ? "Nagad" : "bKash"} Webhook`;
 
   const noteParts = [];
@@ -5743,7 +5761,7 @@ function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null } =
 
 function parseMfsSmsBatchServer(rawText, opts = {}) {
   const blocks = String(rawText || "")
-    .split(/\n{2,}|(?=(?:You have received|Cash[\s-]*In|Cash[\s-]*Out|Send Money|Bill Pay|Pay Bill|Payment of|Payment Tk|Money Received|Mobile Recharge|B2B|ক্যাশ\s*ইন|ক্যাশ\s*আউট|সেন্ড\s*মানি|বিল\s*পে))/i)
+    .split(/\n{2,}|(?<=\n)(?=(?:nagad\b|bkash\b|নগদ|বিকাশ|You have received|Cash[\s-]*In|Cash[\s-]*Out|Send Money|Bill Pay|Pay Bill|Payment of|Payment Tk|Money Received|Mobile Recharge|B2B|ক্যাশ\s*ইন|ক্যাশ\s*আউট|সেন্ড\s*মানি|বিল\s*পে))/i)
     .map((s) => s.trim())
     .filter((s) => s.length >= 10);
   const items = [];
@@ -5839,7 +5857,8 @@ app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urle
   if (!rawSms) {
     return res.status(400).json({ error: "SMS text field (message/text/body/msg) is required." });
   }
-  const parsedItems = parseMfsSmsBatchServer(rawSms, { sender, receiver, link });
+  const providerHint = String(q.provider || b.provider || "").trim().toLowerCase();
+  const parsedItems = parseMfsSmsBatchServer(rawSms, { sender, receiver, link, providerHint });
   if (!parsedItems.length) {
     return res.status(422).json({ ok: false, error: "Could not recognize a bKash/Nagad transaction in SMS." });
   }
@@ -6001,7 +6020,7 @@ app.get("/api/workspace/docs/:coll", async (req, res) => {
     const matched =
       district === "all"
         ? allItems
-        : allItems.filter((d) => d.district === district || d.district === "all");
+        : allItems.filter((d) => d.district === district);
     const docs = matched.map(({ stock: _hiddenStock, ...rest }) => rest);
     return res.json({ docs });
   }
@@ -6407,7 +6426,8 @@ app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
       encryptionAtRestEnabled: Boolean(getDataEncryptionKey()),
       requireAdminMfa: Boolean(adminStore.settings.requireAdminMfa),
       lockdownMode: Boolean(securityState.lockdownMode),
-      uptimeSeconds: Math.floor(process.uptime())
+      uptimeSeconds: Math.floor(process.uptime()),
+      metrics: sampleSystemMetrics()
     },
     subscriptions: (() => {
       const now = Date.now();
@@ -7175,6 +7195,69 @@ app.get("/api/android/export-apk-project", async (req, res) => {
   }
 });
 
+function buildWindowsExeProjectZipBuffer(rootDir, liveOriginUrl) {
+  const winDir = path.join(rootDir, "windows-exe");
+  if (!fs.existsSync(winDir)) {
+    throw new Error("Windows EXE template directory not found.");
+  }
+  let cleanHomeUrl = "https://businesshisab.pages.dev/";
+  let cleanOrigin = "https://businesshisab.pages.dev";
+  try {
+    const u = new URL(String(liveOriginUrl || ""));
+    if (u.protocol === "https:" && VALID_HOST_RE.test(u.host)) {
+      cleanHomeUrl = `${u.origin}/`;
+      cleanOrigin = u.origin;
+    }
+  } catch {}
+
+  const entries = collectProjectFiles(winDir).map((item) => {
+    const rel = `windows-exe/${item.relPath}`;
+    if (item.relPath === "main.js") {
+      const txt = fs.readFileSync(item.fullPath, "utf8")
+        .replace(/https:\/\/businesshisab\.pages\.dev\//g, cleanHomeUrl)
+        .replace(/https:\/\/businesshisab\.pages\.dev/g, cleanOrigin);
+      return { relPath: rel, data: Buffer.from(txt, "utf8") };
+    }
+    return { relPath: rel, fullPath: item.fullPath };
+  });
+
+  const iconPath = path.join(rootDir, "app-icon-512.png");
+  if (fs.existsSync(iconPath)) {
+    entries.push({ relPath: "windows-exe/icon.png", fullPath: iconPath });
+  }
+  const wfPath = path.join(rootDir, ".github", "workflows", "build-windows-exe.yml");
+  if (fs.existsSync(wfPath)) {
+    const wfTxt = fs.readFileSync(wfPath, "utf8").replace(/https:\/\/businesshisab\.pages\.dev\//g, cleanHomeUrl);
+    entries.push({ relPath: ".github/workflows/build-windows-exe.yml", data: Buffer.from(wfTxt, "utf8") });
+  }
+  return buildZipFromRecords(entries);
+}
+
+app.get("/api/desktop/export-exe-project", async (req, res) => {
+  try {
+    const adminActor = await resolveAdminActor(req, { requireStepUp: false });
+    const user = await userFromRequest(req);
+    if (!adminActor && (!user || !user.uid || user.uid === "local-workspace")) {
+      return res.status(401).json({ error: "Windows .exe প্রজেক্ট ডাউনলোড করতে আগে লগইন করুন।" });
+    }
+    const reqProto = isHttpsRequest(req) ? "https" : "http";
+    const reqOrigin = `${reqProto}://${getValidatedHost(req)}`;
+    const requestedUrl = typeof req.query?.appUrl === "string" ? req.query.appUrl.trim() : "";
+    const targetUrl = requestedUrl.startsWith("https://")
+      ? requestedUrl
+      : reqOrigin.startsWith("https://")
+        ? reqOrigin
+        : "https://businesshisab.pages.dev/";
+    const zipBuffer = buildWindowsExeProjectZipBuffer(__dirname, targetUrl);
+    res.setHeader("content-type", "application/zip");
+    res.setHeader("content-disposition", 'attachment; filename="sera-business-hub-windows-exe-project.zip"');
+    res.setHeader("cache-control", "no-store");
+    return res.send(zipBuffer);
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "Failed to generate Windows EXE project ZIP." });
+  }
+});
+
 // Dual Bangladesh Mobile Payment Gateway API (bKash Tokenized Checkout & Nagad Merchant API)
 try {
   const { registerDualPaymentRoutes } = require("./lib/express-payment-routes");
@@ -7227,6 +7310,7 @@ app.use((req, res, next) => {
     p.startsWith("/.firebase") ||
     p.startsWith("/.vscode") ||
     p.startsWith("/android-apk") ||
+    p.startsWith("/sera-business-hub-apk") ||
     p.startsWith("/functions") ||
     p.startsWith("/lib") ||
     p.startsWith("/migrations") ||
@@ -7277,6 +7361,285 @@ app.get("/manifest.webmanifest", (req, res) => {
   res.setHeader("content-type", "application/manifest+json; charset=utf-8");
   res.setHeader("cache-control", "no-cache");
   res.sendFile(path.join(__dirname, "manifest.webmanifest"));
+});
+
+const { registerHubRoutes } = require("./lib/hub-routes");
+registerHubRoutes(app, {
+  storageDir: STORAGE_DIR,
+  getGeminiClient,
+  getConfiguredGeminiApiKey,
+  getSessionUser: (req) => {
+    try {
+      if (typeof getWorkspaceSession === "function") {
+        const sess = getWorkspaceSession(req);
+        return sess?.user || null;
+      }
+    } catch {}
+    return null;
+  }
+});
+
+const HUB_DIST_DIR = path.join(__dirname, "dist");
+const HUB_INDEX_FILE = path.join(HUB_DIST_DIR, "hub.html");
+const HUB_VITE_BIN = path.join(__dirname, "node_modules", "vite", "bin", "vite.js");
+const HUB_VITE_CONFIG = path.join(__dirname, "vite.config.mts");
+let hubBuildPromise = null;
+
+function ensureHubBuilt() {
+  if (fs.existsSync(HUB_INDEX_FILE)) return Promise.resolve(true);
+  if (hubBuildPromise) return hubBuildPromise;
+  if (!fs.existsSync(HUB_VITE_BIN) || !fs.existsSync(HUB_VITE_CONFIG)) {
+    return Promise.resolve(false);
+  }
+  console.log("[studio-hub] dist/hub.html missing — building workspace bundle...");
+  hubBuildPromise = new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [HUB_VITE_BIN, "build", "--config", HUB_VITE_CONFIG],
+      { cwd: __dirname, timeout: 120000 },
+      (err, _stdout, stderr) => {
+        hubBuildPromise = null;
+        if (err) {
+          console.error("[studio-hub] Auto-build failed:", err.message, stderr ? String(stderr).slice(0, 400) : "");
+          return resolve(false);
+        }
+        const ok = fs.existsSync(HUB_INDEX_FILE);
+        console.log(ok ? "[studio-hub] Build completed." : "[studio-hub] Build finished without dist/hub.html.");
+        return resolve(ok);
+      }
+    );
+  });
+  return hubBuildPromise;
+}
+
+app.use("/assets", express.static(path.join(HUB_DIST_DIR, "assets"), {
+  immutable: true,
+  maxAge: "1y"
+}));
+
+const MEDIAPIPE_LOCAL_MODEL_PATH = path.join(__dirname, "public", "mediapipe", "selfie_segmenter.tflite");
+const MEDIAPIPE_MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+let cachedBgModelBuffer = null;
+let bgModelFetchPromise = null;
+
+if (fs.existsSync(MEDIAPIPE_LOCAL_MODEL_PATH)) {
+  try {
+    cachedBgModelBuffer = fs.readFileSync(MEDIAPIPE_LOCAL_MODEL_PATH);
+  } catch {
+    cachedBgModelBuffer = null;
+  }
+}
+
+async function fetchBgModelBuffer() {
+  if (cachedBgModelBuffer) return cachedBgModelBuffer;
+  if (fs.existsSync(MEDIAPIPE_LOCAL_MODEL_PATH)) {
+    try {
+      const localBuf = fs.readFileSync(MEDIAPIPE_LOCAL_MODEL_PATH);
+      if (localBuf.length >= 10000) {
+        cachedBgModelBuffer = localBuf;
+        return cachedBgModelBuffer;
+      }
+    } catch {
+      // Fall back to upstream download
+    }
+  }
+  if (bgModelFetchPromise) return bgModelFetchPromise;
+  bgModelFetchPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const upstream = await fetch(MEDIAPIPE_MODEL_URL, { signal: controller.signal });
+      if (!upstream.ok) {
+        throw new Error(`Model upstream HTTP ${upstream.status}`);
+      }
+      const arr = await upstream.arrayBuffer();
+      if (arr.byteLength < 10000 || arr.byteLength > 2 * 1024 * 1024) {
+        throw new Error("Unexpected model payload size");
+      }
+      cachedBgModelBuffer = Buffer.from(arr);
+      return cachedBgModelBuffer;
+    } finally {
+      clearTimeout(timer);
+      bgModelFetchPromise = null;
+    }
+  })();
+  return bgModelFetchPromise;
+}
+
+const serveBgModel = async (_req, res) => {
+  try {
+    const buf = await fetchBgModelBuffer();
+    res.setHeader("content-type", "application/octet-stream");
+    res.setHeader("cache-control", "public, max-age=604800, immutable");
+    res.setHeader("content-length", String(buf.length));
+    return res.status(200).send(buf);
+  } catch (err) {
+    console.error("[bg-model] failed to fetch model:", err && err.message ? err.message : err);
+    return res.status(502).json({
+      error: "AI মডেল প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করুন।"
+    });
+  }
+};
+
+app.get("/api/hub/bg-model", serveBgModel);
+app.get("/mediapipe/selfie_segmenter.tflite", serveBgModel);
+
+const { createApplicationPortalsService } = require("./lib/application-portals-service");
+const applicationPortalsService = createApplicationPortalsService(STORAGE_DIR);
+
+app.get("/api/hub/application-portals", (_req, res) => {
+  res.setHeader("cache-control", "no-cache");
+  return res.status(200).json(applicationPortalsService.getSnapshot());
+});
+
+app.post("/api/hub/application-portals/sync", async (_req, res) => {
+  try {
+    const syncResult = await applicationPortalsService.syncFromLiveFeeds();
+    return res.status(200).json({
+      ...syncResult,
+      ...applicationPortalsService.getSnapshot()
+    });
+  } catch (err) {
+    return res.status(502).json({
+      error: (err && err.message) || "নতুন আবেদন পোর্টাল খোঁজা যায়নি।"
+    });
+  }
+});
+
+app.get("/api/hub/portal-preview", async (req, res) => {
+  const targetUrl = String(req.query.url || "").trim();
+  if (!targetUrl) {
+    return res.status(400).json({ error: "Missing url parameter." });
+  }
+  try {
+    const preview = await applicationPortalsService.fetchWebsitePreview(targetUrl);
+    res.setHeader("cache-control", "public, max-age=3600");
+    return res.status(200).json(preview);
+  } catch (err) {
+    return res.status(400).json({ error: (err && err.message) || "Invalid URL." });
+  }
+});
+
+app.post("/api/hub/application-portals/add", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  try {
+    const item = await applicationPortalsService.addCustomPortal({
+      url: body.url,
+      category: body.category,
+      title: body.title,
+      description: body.description
+    });
+    return res.status(201).json({
+      item,
+      ...applicationPortalsService.getSnapshot()
+    });
+  } catch (err) {
+    return res.status(400).json({
+      error: (err && err.message) || "ওয়েবসাইটটি যুক্ত করা যায়নি।"
+    });
+  }
+});
+
+const MEDIAPIPE_WASM_DIR = path.join(__dirname, "node_modules", "@mediapipe", "tasks-vision", "wasm");
+const mediapipeGzipCache = new Map();
+if (fs.existsSync(MEDIAPIPE_WASM_DIR)) {
+  // Pre-compress the core runtime files asynchronously at startup so first user request is instant
+  for (const coreFile of ["vision_wasm_internal.js", "vision_wasm_internal.wasm"]) {
+    const corePath = path.join(MEDIAPIPE_WASM_DIR, coreFile);
+    if (fs.existsSync(corePath)) {
+      fs.promises.readFile(corePath)
+        .then((buf) => new Promise((resolve, reject) => {
+          zlib.gzip(buf, { level: 6 }, (err, gz) => (err ? reject(err) : resolve(gz)));
+        }))
+        .then((gz) => mediapipeGzipCache.set(coreFile, gz))
+        .catch(() => {});
+    }
+  }
+
+  app.get(/^\/mediapipe\/wasm\/([a-z0-9_.-]+\.(?:wasm|js))$/i, (req, res, next) => {
+    const fileName = req.params[0];
+    const fullPath = path.join(MEDIAPIPE_WASM_DIR, fileName);
+    if (!fullPath.startsWith(MEDIAPIPE_WASM_DIR) || !fs.existsSync(fullPath)) {
+      return next();
+    }
+    const isWasm = fileName.toLowerCase().endsWith(".wasm");
+    const contentType = isWasm ? "application/wasm" : "text/javascript; charset=utf-8";
+    const acceptEncoding = String(req.headers["accept-encoding"] || "");
+    res.setHeader("content-type", contentType);
+    res.setHeader("cache-control", "public, max-age=2592000, immutable");
+    res.setHeader("vary", "Accept-Encoding");
+    if (acceptEncoding.includes("gzip")) {
+      const cached = mediapipeGzipCache.get(fileName);
+      if (cached) {
+        res.setHeader("content-encoding", "gzip");
+        res.setHeader("content-length", String(cached.length));
+        return res.status(200).send(cached);
+      }
+      fs.promises.readFile(fullPath)
+        .then((raw) => {
+          zlib.gzip(raw, { level: 6 }, (err, gz) => {
+            if (err) return res.sendFile(fullPath);
+            mediapipeGzipCache.set(fileName, gz);
+            if (!res.headersSent) {
+              res.setHeader("content-encoding", "gzip");
+              res.setHeader("content-length", String(gz.length));
+              res.status(200).send(gz);
+            }
+          });
+        })
+        .catch(() => {
+          if (!res.headersSent) next();
+        });
+      return;
+    }
+    return res.sendFile(fullPath);
+  });
+  app.use("/mediapipe/wasm", express.static(MEDIAPIPE_WASM_DIR, {
+    immutable: true,
+    maxAge: "30d"
+  }));
+}
+
+if (!fs.existsSync(HUB_INDEX_FILE)) {
+  ensureHubBuilt().catch(() => {});
+}
+
+app.get("/", (_req, res) => {
+  res.setHeader("cache-control", "no-store");
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
+app.get([
+  "/studio-hub",
+  "/tools",
+  "/ai-studio",
+  "/photo-studio",
+  "/joint-photo",
+  "/links",
+  "/community",
+  "/account",
+  "/admin",
+  "/doc-generator"
+], async (_req, res) => {
+  if (fs.existsSync(HUB_INDEX_FILE)) {
+    res.setHeader("cache-control", "no-cache");
+    return res.sendFile(HUB_INDEX_FILE);
+  }
+  const ok = await ensureHubBuilt();
+  if (ok && fs.existsSync(HUB_INDEX_FILE)) {
+    res.setHeader("cache-control", "no-cache");
+    return res.sendFile(HUB_INDEX_FILE);
+  }
+  res.setHeader("cache-control", "no-store");
+  return res.status(503).send(
+    "<!doctype html><html lang=\"bn\"><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"3\"><title>স্টুডিও লোড হচ্ছে</title></head><body style=\"background:#0b1117;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center\"><div><h2>স্টুডিও ওয়ার্কস্পেস প্রস্তুত হচ্ছে...</h2><p style=\"color:#94a3b8\">অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন, পেজটি স্বয়ংক্রিয়ভাবে রিলোড হবে।</p></div></body></html>"
+  );
+});
+
+app.get(/^\/business(?:\/.*)?$/i, (_req, res) => {
+  res.setHeader("cache-control", "no-store");
+  res.sendFile(path.join(__dirname, "index.html"));
 });
 
 app.use(express.static(__dirname, {

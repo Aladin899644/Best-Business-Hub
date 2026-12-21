@@ -432,7 +432,7 @@ function writeBatch(targetDb){
   }
  };
 }
-let currentUser=null, productsData=[], salesData=[], moduleData={}, unsubscribeProducts=null, unsubscribeSales=null, unsubscribeDue=null, unsubscribeBkash=null, unsubscribeNagad=null, unsubscribeSchoolQuestions=null, unsubscribeSchoolDocuments=null, unsubscribeComputer=null, unsubscribeSchoolStudents=null, unsubscribePrintOrders=null;
+let currentUser=null, productsData=[], salesData=[], moduleData={}, unsubscribeProducts=null, unsubscribeSales=null, unsubscribeDue=null, unsubscribeBkash=null, unsubscribeNagad=null, unsubscribeSchoolQuestions=null, unsubscribeSchoolDocuments=null, unsubscribeComputer=null, unsubscribeSchoolStudents=null, unsubscribePrintOrders=null, activeGlobalSearchQuery="";
 let settingsStatusKey="settingsSavedForUser", deleteAllStatusKey="";
 let onlineEnabled=false,onlineDistrict="",onlineSettingsReady=Promise.resolve();
 let onlineCatalogRequest=0;
@@ -474,10 +474,10 @@ let accountMfaEnabled=false;
 const $=id=>document.getElementById(id);
 const translations={
  bn:{
-  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",grandTotal:"সর্বমোট (Total)",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা / Language",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
+  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",grandTotal:"সর্বমোট (Total)",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা / Language",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
  },
  en:{
-  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
+  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
  }
 };
 Object.assign(translations.bn,{
@@ -1541,7 +1541,7 @@ Object.assign(translations.bn,{
  subExpiredLabel:"মেয়াদ শেষ — রিনিউ করুন",
  searchPlaceholderFull:"পণ্য, লেনদেন, বা কিছু খুঁজুন...",
  secureConnection:"সুরক্ষিত সংযোগ",
- dataBackupBtn:"ডাটা ব্যাকআপ",
+ dataBackupBtn:"ডাটা ব্যাকআপ",advanceAmount:"অগ্রিম (Advance)",orderStatus:"অর্ডারের অবস্থা",statusPending:"অপেক্ষমাণ",statusDone:"সম্পন্ন",statusDelivered:"ডেলিভারি হয়েছে",printReceipt:"রসিদ প্রিন্ট",
  downloadPdfShort:"PDF ডাউনলোড",
  heroBannerSubtitle:"আপনার ব্যবসার হিসাব এখন আরও সহজ, আরও নিরাপদ!",
  heroFeatReliable:"নিরাপদ ও নির্ভরযোগ্য",
@@ -1600,7 +1600,17 @@ Object.assign(translations.bn,{
  adminMemoryUseLabel:"মেমরি ব্যবহার",
  adminViewAllArrow:"সকল দেখুন →",
  adminStatusSuccess:"সফল",
- adminNoUsers:"কোনো ব্যবহারকারী পাওয়া যায়নি।"
+ adminNoUsers:"কোনো ব্যবহারকারী পাওয়া যায়নি।",
+ salesHistoryTitle:"বিক্রি ও লেনদেন ইতিহাস",
+ salesHistoryHint:"ভুল বিক্রি মুছুন বা রিভার্স করলে স্টক স্বয়ংক্রিয়ভাবে ফেরত যোগ হবে।",
+ reverseSaleBtn:"মুছুন / রিভার্স",
+ searchNoMatch:"\"{q}\" এর সাথে মিল কোনো পণ্য বা লেনদেন পাওয়া যায়নি।",
+ clearSearchBtn:"সার্চ রিসেট",
+ noSalesYet:"এখনও কোনো বিক্রি রেকর্ড হয়নি।",
+ onlineDeleteListingPrompt:"এই অনলাইন লিস্টিংটি মুছে ফেলবেন?",
+ onlineListingDeleted:"অনলাইন লিস্টিং মুছে ফেলা হয়েছে।",
+ editRecordBtn:"সম্পাদনা",
+ emptyActionsHint:"অ্যাকশন কলাম: সম্পাদনা ও মুছুন"
 });
 Object.assign(translations.en,{
  smartHisabSubtitle:"Smart Accounts, Smart Business",
@@ -1612,7 +1622,7 @@ Object.assign(translations.en,{
  subExpiredLabel:"Expired — Renew Plan",
  searchPlaceholderFull:"Search products, transactions, or anything...",
  secureConnection:"Secure Connection",
- dataBackupBtn:"Data Backup",
+ dataBackupBtn:"Data Backup",advanceAmount:"Advance",orderStatus:"Order Status",statusPending:"Pending",statusDone:"Done",statusDelivered:"Delivered",printReceipt:"Print Receipt",
  downloadPdfShort:"Download PDF",
  heroBannerSubtitle:"Managing your business accounts is now simpler and safer!",
  heroFeatReliable:"Safe & Reliable",
@@ -1671,7 +1681,17 @@ Object.assign(translations.en,{
  adminMemoryUseLabel:"Memory Usage",
  adminViewAllArrow:"View All →",
  adminStatusSuccess:"Success",
- adminNoUsers:"No users found."
+ adminNoUsers:"No users found.",
+ salesHistoryTitle:"Sales & Transaction History",
+ salesHistoryHint:"Deleting/reversing a sale restores the sold quantity back to product stock.",
+ reverseSaleBtn:"Delete / Reverse",
+ searchNoMatch:"No products or transactions matched \"{q}\".",
+ clearSearchBtn:"Clear search",
+ noSalesYet:"No sales recorded yet.",
+ onlineDeleteListingPrompt:"Delete this online listing?",
+ onlineListingDeleted:"Online listing removed.",
+ editRecordBtn:"Edit",
+ emptyActionsHint:"Actions available: Edit & Delete"
 });
 const fullBangladeshDistricts=[
  ["all","All (সকল জেলা)","All (All Districts)"],
@@ -1745,6 +1765,24 @@ function renderOnlineProducts(products){
     else openEditOnlineListingModal(product);
    });
    actions.appendChild(editOnlineBtn);
+   const isOrphan=Boolean(currentUser&&productsData&&!productsData.some(x=>x.id===product.sourceProductId));
+   if(isOrphan||isAdminMenuVisible()){
+    const delOnlineBtn=document.createElement("button");
+    delOnlineBtn.type="button";
+    delOnlineBtn.className="small-btn danger online-card-del-btn";
+    delOnlineBtn.textContent=t("delete");
+    delOnlineBtn.addEventListener("click",async()=>{
+     if(!requireLogin()||!currentUser)return;
+     if(!(await showConfirmDialog(t("onlineDeleteListingPrompt"),{danger:true})))return;
+     try{
+      await deleteDoc(doc(db,"onlineProducts",product.id));
+      showToast(t("onlineListingDeleted"),"success");
+      const df=$("online-district-filter");
+      loadOnlineProducts(df?.value||"all");
+     }catch(err){alert(t("actionFailed")+err.message)}
+    });
+    actions.appendChild(delOnlineBtn);
+   }
   }
   const addItemBtn=document.createElement("button");
   addItemBtn.type="button";
@@ -1768,10 +1806,22 @@ function renderOnlineProducts(products){
   container.appendChild(card);
  });
 }
+function getOnlineDistrictLabel(value){
+ const found=fullBangladeshDistricts.find(d=>d.value===value);
+ if(!found)return value==="all"?(language==="en"?"All Districts":"সকল জেলা"):String(value||"");
+ return found[language]||found.bn||value;
+}
 async function loadOnlineProducts(district){
  const status=$("online-products-status"),list=$("online-products-list"),request=++onlineCatalogRequest;
+ const subtitleEl=document.querySelector("#page-online-products .page-subtitle");
  list.replaceChildren();
  if(!district){status.textContent=t("onlineChooseDistrict");return}
+ const distLabel=getOnlineDistrictLabel(district);
+ if(subtitleEl){
+  subtitleEl.textContent=district==="all"
+   ?(language==="en"?"Showing published products from all districts.":"সকল জেলায় প্রকাশিত পণ্যের তালিকা দেখুন।")
+   :(language==="en"?`Showing published products in ${distLabel} district.`:`${distLabel} জেলায় প্রকাশিত পণ্যের তালিকা দেখুন।`);
+ }
  status.textContent=t("onlineLoading");
  if(typeof renderSkeletonCards==="function")renderSkeletonCards(list,4,true);
  if(typeof triggerPageLoadBar==="function")triggerPageLoadBar(540);
@@ -1782,27 +1832,19 @@ async function loadOnlineProducts(district){
    try{
     const target=district==="all"
      ?fbCollection(db,"onlineProducts")
-     :(fbQuery&&fbWhere?fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","in",[district,"all"])):fbCollection(db,"onlineProducts"));
+     :(fbQuery&&fbWhere?fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","==",district)):fbCollection(db,"onlineProducts"));
     const snapshot=await fbGetDocs(target);
     fbDocs=snapshot.docs.map(item=>({id:item.id,...item.data()}));
-   }catch{
-    if(district!=="all"&&fbQuery&&fbWhere){
-     try{
-      const [s1,s2]=await Promise.all([
-       fbGetDocs(fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","==",district))),
-       fbGetDocs(fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","==","all")))
-      ]);
-      fbDocs=[...s1.docs,...s2.docs].map(item=>({id:item.id,...item.data()}));
-     }catch{}
-    }
-   }
+   }catch{}
   }
   if(request!==onlineCatalogRequest)return;
   const merged=new Map();
   [...fbDocs,...wsDocs].forEach(p=>{if(p&&p.id)merged.set(p.id,p)});
-  const products=[...merged.values()];
+  const products=[...merged.values()].filter(p=>district==="all"||p.district===district);
   renderOnlineProducts(products);
-  status.textContent=products.length?t("onlineFoundProducts").replace("{count}",String(products.length)):t("onlineNoProducts");
+  status.textContent=products.length
+   ?`${distLabel} — ${t("onlineFoundProducts").replace("{count}",String(products.length))}`
+   :(district==="all"?t("onlineNoProducts"):(language==="en"?`No published products found in ${distLabel}.`:`${distLabel} জেলায় কোনো প্রকাশিত পণ্য পাওয়া যায়নি।`));
  }catch(error){
   if(request!==onlineCatalogRequest)return;
   status.textContent=t("onlineLoadError")+error.message;
@@ -2061,7 +2103,7 @@ let adminAccessReady=Promise.resolve(false);
 let googleAliasSyncReady=Promise.resolve();
 let pendingMfaChallenge=null;
 let snapshotMirrorTimer=null;
-const PAGE_NAV_ORDER=["dashboard","products","electronics","computer","school","print","bkash","nagad","due","online-products","barcode","product-photos","cloud","ai-agent","admin","settings","help"];
+const PAGE_NAV_ORDER=["dashboard","products","electronics","studio-hub","computer","school","print","bkash","nagad","due","online-products","barcode","product-photos","cloud","ai-agent","admin","settings","help"];
 const GROCERY_ALLOWED_PAGES=new Set(["dashboard","products","electronics","bkash","nagad","due","online-products","barcode","product-photos","ai-agent","settings","help"]);
 const STUDIO_ALLOWED_PAGES=new Set(PAGE_NAV_ORDER);
 function isAdminMenuVisible(){
@@ -2087,9 +2129,9 @@ if(!uiV2Migrated){
 function t(key){return translations[language][key]||translations.bn[key]||key}
 function renderDistrictOptions(){
  const isAdminUser=isAdminMenuVisible();
- const list=isAdminUser?[{value:"all",bn:"All (সকল জেলা)",en:"All (All Districts)"}]:fullBangladeshDistricts;
  ["online-publish-district","online-district-filter"].forEach(id=>{
   const select=$(id);if(!select)return;
+  const list=(id==="online-publish-district"&&isAdminUser)?[{value:"all",bn:"All (সকল জেলা)",en:"All (All Districts)"}]:fullBangladeshDistricts;
   const currentVal=select.value||"all";
   select.innerHTML=list.map(district=>`<option value="${district.value}">${escapeHtml(district[language])}</option>`).join("");
   select.value=list.some(d=>d.value===currentVal)?currentVal:"all";
@@ -2116,7 +2158,7 @@ function applyLanguage(){
   else tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("loginToView")}</td></tr>`;
  }
  renderSalesSummary(salesData);updateSellModalWalletInfo();renderWalletVerificationState();
- renderProductPages();renderCachedModules();updateComputerPrice();
+ renderProductPages();renderSalesHistory(salesData);renderCachedModules();updateComputerPrice();
  applySiteBanner();renderAdminBusinessStats();
  if(adminOverviewCache)renderAdminOverview(adminOverviewCache);
  renderSubscriptionUi();
@@ -2130,6 +2172,313 @@ function applyLanguage(){
  if(typeof renderHelpCenter==="function")renderHelpCenter();
  window.SeraJarvisHud?.syncLanguage?.(language);
 }
+
+// ── Global Search Reset, Sales History Reverse & Record Edit Actions ────────
+document.addEventListener("click",e=>{
+ if(e.target.closest(".clear-global-search-btn")){
+  const si=$("search-input");
+  if(si)si.value="";
+  applyGlobalSearch("");
+  return;
+ }
+ const revBtn=e.target.closest(".sales-reverse-btn");
+ if(revBtn&&revBtn.dataset.saleId){
+  reverseProductSale(revBtn.dataset.saleId);
+  return;
+ }
+ const editBtn=e.target.closest(".record-edit-btn");
+ if(editBtn&&editBtn.dataset.editColl&&editBtn.dataset.editId){
+  openRecordEditModal(editBtn.dataset.editColl,editBtn.dataset.editId);
+ }
+});
+
+// ── Real JSON Data Backup & Restore Modal ───────────────────────────────────
+function getBackupCollectionsMap(){
+ return {
+  products:Array.isArray(productsData)?productsData:[],
+  sales:Array.isArray(salesData)?salesData:[],
+  dueLedger:Array.isArray(moduleData.due)?moduleData.due:[],
+  bkashTransactions:Array.isArray(moduleData.bkash)?moduleData.bkash:[],
+  nagadTransactions:Array.isArray(moduleData.nagad)?moduleData.nagad:[],
+  computerServices:Array.isArray(moduleData.computerServices)?moduleData.computerServices:[],
+  schoolStudents:Array.isArray(moduleData.schoolStudents)?moduleData.schoolStudents:[],
+  schoolFormQuestions:Array.isArray(moduleData.schoolQuestions)?moduleData.schoolQuestions:[],
+  printOrders:Array.isArray(moduleData.printOrders)?moduleData.printOrders:[]
+ };
+}
+function formatBackupCountsText(map){
+ const labels={
+  products:language==="en"?"Products":"পণ্য",
+  sales:language==="en"?"Sales":"বিক্রি",
+  dueLedger:language==="en"?"Due Entries":"বাকি এন্ট্রি",
+  bkashTransactions:language==="en"?"bKash":"বিকাশ",
+  nagadTransactions:language==="en"?"Nagad":"নগদ",
+  computerServices:language==="en"?"Computer":"কম্পিউটার",
+  schoolStudents:language==="en"?"Students":"শিক্ষার্থী",
+  schoolFormQuestions:language==="en"?"Questions":"প্রশ্ন",
+  printOrders:language==="en"?"Print Orders":"প্রিন্ট অর্ডার"
+ };
+ return Object.entries(labels).map(([k,lbl])=>`${lbl}: ${Array.isArray(map[k])?map[k].length:0}`).join(" · ");
+}
+function openDataBackupModal(){
+ if(!requireLogin())return;
+ const m=$("data-backup-modal");if(!m)return;
+ const box=$("backup-summary-box");
+ const msg=$("backup-status-msg");
+ if(box)box.textContent=formatBackupCountsText(getBackupCollectionsMap());
+ if(msg){msg.textContent="";msg.style.color="";}
+ const fi=$("backup-restore-file-input");if(fi)fi.value="";
+ m.style.display="flex";
+}
+function closeDataBackupModal(){const m=$("data-backup-modal");if(m)m.style.display="none";}
+$("data-backup-close-x")?.addEventListener("click",closeDataBackupModal);
+$("top-cloud-btn")?.addEventListener("click",()=>openDataBackupModal());
+window.addEventListener("click",e=>{if(e.target===$("data-backup-modal"))closeDataBackupModal();});
+$("backup-open-cloud-btn")?.addEventListener("click",()=>{
+ closeDataBackupModal();
+ if(isPageAllowedInShop("cloud",currentShopType||"studio"))showPage("cloud");
+ else showPage("settings");
+});
+$("backup-download-json-btn")?.addEventListener("click",()=>{
+ if(!requireLogin())return;
+ const collections=getBackupCollectionsMap();
+ const payload={
+  app:"Sera Business Hub",
+  version:1,
+  exportedAt:new Date().toISOString(),
+  uid:currentUser?.uid||"",
+  collections
+ };
+ const fileName=`sera-business-backup-${new Date().toISOString().slice(0,10)}.json`;
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=fileName;
+ a.style.display="none";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);
+ const total=Object.values(collections).reduce((s,arr)=>s+(Array.isArray(arr)?arr.length:0),0);
+ const statusTxt=language==="en"
+  ?`Backup downloaded: ${fileName} (${total} records).`
+  :`ব্যাকআপ ডাউনলোড হয়েছে: ${fileName} (${total}টি রেকর্ড)।`;
+ const msg=$("backup-status-msg");
+ if(msg){msg.style.color="#15803d";msg.textContent=statusTxt;}
+ showToast(statusTxt,"success",4500);
+});
+$("backup-restore-file-input")?.addEventListener("change",async e=>{
+ const file=e.target.files?.[0];
+ e.target.value="";
+ if(!file||!requireLogin())return;
+ const msg=$("backup-status-msg");
+ if(msg){msg.style.color="";msg.textContent="";}
+ try{
+  if(!/\.json$/i.test(file.name||"")&&file.type&&!/json/i.test(file.type)){
+   throw new Error(language==="en"?"Please select a valid .json backup file.":"সঠিক .json ব্যাকআপ ফাইল নির্বাচন করুন।");
+  }
+  const raw=await file.text();
+  let parsed;
+  try{
+   parsed=JSON.parse(raw);
+  }catch{
+   throw new Error(language==="en"?"Invalid JSON file. Nothing was changed.":"অবৈধ ব্যাকআপ ফাইল (JSON পড়া যায়নি)। কোনো ডাটা পরিবর্তন হয়নি।");
+  }
+  const src=parsed&&typeof parsed==="object"&&!Array.isArray(parsed)&&parsed.collections&&typeof parsed.collections==="object"&&!Array.isArray(parsed.collections)
+   ?parsed.collections
+   :null;
+  if(!src)throw new Error(language==="en"?"Invalid backup structure. Nothing was changed.":"অবৈধ ব্যাকআপ ফাইল ফরম্যাট (সঠিক collections ডাটা নেই)। কোনো ডাটা পরিবর্তন হয়নি।");
+  const allowedColls=["products","sales","dueLedger","bkashTransactions","nagadTransactions","computerServices","schoolStudents","schoolFormQuestions","printOrders"];
+  const collLabels={
+   products:"পণ্য",sales:"বিক্রি",dueLedger:"বাকি খাতা",bkashTransactions:"বিকাশ",
+   nagadTransactions:"নগদ",computerServices:"কম্পিউটার সার্ভিস",schoolStudents:"স্কুল শিক্ষার্থী",
+   schoolFormQuestions:"স্কুল প্রশ্ন",printOrders:"কার্ড/ফটো প্রিন্ট"
+  };
+  const summaryLines=[];
+  let totalToRestore=0;
+  allowedColls.forEach(c=>{
+   if(!(c in src))return;
+   if(!Array.isArray(src[c])){
+    throw new Error(language==="en"?`Invalid "${c}" list in backup file.`:"ব্যাকআপ ফাইলের ডাটা তালিকা সঠিক নয়। কোনো ডাটা পরিবর্তন হয়নি।");
+   }
+   const arr=src[c].filter(x=>x&&typeof x==="object"&&!Array.isArray(x));
+   if(arr.length){
+    summaryLines.push(`${language==="en"?c:(collLabels[c]||c)}: ${arr.length}`);
+    totalToRestore+=arr.length;
+   }
+  });
+  if(!totalToRestore){
+   const emptyErr=language==="en"?"Backup file contains no valid records. Nothing was changed.":"ব্যাকআপ ফাইলে কোনো বৈধ রেকর্ড পাওয়া যায়নি। কোনো ডাটা পরিবর্তন হয়নি।";
+   if(msg){msg.style.color="#dc2626";msg.textContent=emptyErr;}
+   showToast(emptyErr,"error",4500);
+   return;
+  }
+  const confirmPrompt=language==="en"
+   ?`WARNING: Restoring "${file.name}" (${totalToRestore} record(s)) will REPLACE/OVERWRITE existing data with matching IDs. Continue?\n\n${summaryLines.join(", ")}`
+   :`সতর্কতা: "${file.name}" ফাইল থেকে ${totalToRestore}টি রেকর্ড রিস্টোর করলে পূর্বের মিলে যাওয়া ডাটা প্রতিস্থাপিত (ওভাররাইট) হবে। আপনি কি নিশ্চিত?\n\n${summaryLines.join(", ")}`;
+  if(!(await showConfirmDialog(confirmPrompt,{danger:true}))){
+   const cancelTxt=language==="en"?"Restore cancelled. No data was changed.":"রিস্টোর বাতিল করা হয়েছে — কোনো ডাটা পরিবর্তন হয়নি।";
+   if(msg){msg.style.color="#64748b";msg.textContent=cancelTxt;}
+   showToast(cancelTxt,"info",3000);
+   return;
+  }
+  if(msg){msg.style.color="#2563eb";msg.textContent=language==="en"?"Restoring backup...":"ব্যাকআপ রিস্টোর হচ্ছে...";}
+  let restored=0,failed=0;
+  for(const coll of allowedColls){
+   const arr=Array.isArray(src[coll])?src[coll].filter(x=>x&&typeof x==="object"&&!Array.isArray(x)):[];
+   for(const item of arr){
+    try{
+     const {id,...rest}=item;
+     const cleanDoc={...rest,uid:currentUser.uid};
+     if(typeof cleanDoc.createdAt!=="string"||!cleanDoc.createdAt){
+      cleanDoc.createdAt=cleanDoc.date||new Date().toISOString();
+     }
+     if(id&&typeof id==="string"&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)){
+      await setDoc(doc(db,coll,id),cleanDoc);
+     }else{
+      await addDoc(collection(db,coll),cleanDoc);
+     }
+     restored++;
+    }catch{failed++;}
+   }
+  }
+  const box=$("backup-summary-box");
+  if(box)box.textContent=formatBackupCountsText(getBackupCollectionsMap());
+  const statusText=failed
+   ?(language==="en"?`Restored ${restored} record(s), ${failed} failed.`:`${restored}টি রেকর্ড রিস্টোর হয়েছে, ${failed}টি ব্যর্থ।`)
+   :(language==="en"?`Successfully restored ${restored} record(s).`:`সফলভাবে ${restored}টি রেকর্ড রিস্টোর হয়েছে।`);
+  if(msg){msg.style.color=failed?"#b45309":"#15803d";msg.textContent=statusText;}
+  showToast(statusText,failed?"warning":"success",4000);
+ }catch(err){
+  const errTxt=(language==="en"?"Invalid backup file: ":"ব্যাকআপ রিস্টোর ব্যর্থ: ")+(err?.message||"Invalid file");
+  if(msg){msg.style.color="#dc2626";msg.textContent=errTxt;}
+  showToast(errTxt,"error",5000);
+ }
+});
+
+// ── Universal Record Edit Modal (Computer / School / Print / bKash / Nagad) ─
+function getRecordArrayByColl(coll){
+ if(coll==="computerServices")return moduleData.computerServices||[];
+ if(coll==="schoolStudents")return moduleData.schoolStudents||[];
+ if(coll==="printOrders")return moduleData.printOrders||[];
+ if(coll==="bkashTransactions")return moduleData.bkash||[];
+ if(coll==="nagadTransactions")return moduleData.nagad||[];
+ return [];
+}
+function buildRecordEditFieldDefs(coll){
+ if(coll==="computerServices")return [
+  {key:"name",label:t("name"),type:"text",required:true},
+  {key:"details",label:t("details"),type:"text"},
+  {key:"type",label:t("printType"),type:"select",options:[["","—"],["color",t("color")],["bw",t("bw")],["non",t("non")]]},
+  {key:"qty",label:t("orderQuantity"),type:"number",step:"1",min:"0"},
+  {key:"price",label:t("price"),type:"number",step:"0.01",min:"0",required:true},
+  {key:"advance",label:t("advanceAmount"),type:"number",step:"0.01",min:"0"},
+  {key:"status",label:t("orderStatus"),type:"select",options:[["pending",t("statusPending")],["done",t("statusDone")],["delivered",t("statusDelivered")]]},
+  {key:"paymentMethod",label:t("paymentMethod"),type:"select",options:[["cash",t("payCash")],["bkash",t("payBkash")],["nagad",t("payNagad")],["due",t("payDue")]]}
+ ];
+ if(coll==="schoolStudents")return [
+  {key:"schoolName",label:t("schoolName"),type:"text",required:true},
+  {key:"name",label:t("studentName"),type:"text",required:true},
+  {key:"phone",label:t("phone"),type:"text"},
+  {key:"className",label:t("class"),type:"text"},
+  {key:"fee",label:t("fee"),type:"number",step:"0.01",min:"0"},
+  {key:"advance",label:t("advanceAmount"),type:"number",step:"0.01",min:"0"},
+  {key:"status",label:t("orderStatus"),type:"select",options:[["pending",t("statusPending")],["done",t("statusDone")],["delivered",t("statusDelivered")]]},
+  {key:"paymentMethod",label:t("paymentMethod"),type:"select",options:[["cash",t("payCash")],["bkash",t("payBkash")],["nagad",t("payNagad")],["due",t("payDue")]]}
+ ];
+ if(coll==="printOrders")return [
+  {key:"name",label:t("customerName"),type:"text",required:true},
+  {key:"phone",label:t("phone"),type:"text"},
+  {key:"type",label:t("orderType"),type:"text"},
+  {key:"qty",label:t("orderQuantity"),type:"number",step:"1",min:"0"},
+  {key:"price",label:t("price"),type:"number",step:"0.01",min:"0",required:true},
+  {key:"advance",label:t("advanceAmount"),type:"number",step:"0.01",min:"0"},
+  {key:"status",label:t("orderStatus"),type:"select",options:[["pending",t("statusPending")],["done",t("statusDone")],["delivered",t("statusDelivered")]]},
+  {key:"paymentMethod",label:t("paymentMethod"),type:"select",options:[["cash",t("payCash")],["bkash",t("payBkash")],["nagad",t("payNagad")],["due",t("payDue")]]}
+ ];
+ if(coll==="bkashTransactions"||coll==="nagadTransactions")return [
+  {key:"name",label:t("name"),type:"text"},
+  {key:"phone",label:t("phone"),type:"text"},
+  {key:"type",label:t("type"),type:"select",options:[["cash-in",t("walletCashIn")],["cash-out",t("walletCashOut")],["payment",t("walletPayment")],["send-money",t("walletSendMoney")],["bill-pay",t("walletBillPay")],["float",t("walletBalanceLoad")]]},
+  {key:"amount",label:t("amount"),type:"number",step:"0.01",min:"0",required:true},
+  {key:"note",label:t("note"),type:"text"}
+ ];
+ return [];
+}
+function openRecordEditModal(coll,id){
+ if(!requireLogin())return;
+ const item=getRecordArrayByColl(coll).find(x=>x.id===id);
+ if(!item)return;
+ const defs=buildRecordEditFieldDefs(coll);
+ if(!defs.length)return;
+ $("record-edit-coll").value=coll;
+ $("record-edit-id").value=id;
+ const wrap=$("record-edit-fields");
+ wrap.replaceChildren();
+ defs.forEach(def=>{
+  const lbl=document.createElement("label");
+  lbl.style.cssText="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600";
+  lbl.textContent=def.label;
+  let ctrl;
+  if(def.type==="select"){
+   ctrl=document.createElement("select");
+   ctrl.dataset.fieldKey=def.key;
+   def.options.forEach(([val,text])=>{
+    const opt=document.createElement("option");
+    opt.value=val;opt.textContent=text;
+    ctrl.appendChild(opt);
+   });
+   ctrl.value=String(item[def.key]??def.options[0][0]);
+  }else{
+   ctrl=document.createElement("input");
+   ctrl.type=def.type||"text";
+   ctrl.dataset.fieldKey=def.key;
+   if(def.step)ctrl.step=def.step;
+   if(def.min!==undefined)ctrl.min=def.min;
+   if(def.required)ctrl.required=true;
+   ctrl.value=item[def.key]??"";
+  }
+  lbl.appendChild(ctrl);
+  wrap.appendChild(lbl);
+ });
+ const m=$("record-edit-modal");if(m)m.style.display="flex";
+}
+function closeRecordEditModal(){const m=$("record-edit-modal");if(m)m.style.display="none";}
+$("record-edit-close-x")?.addEventListener("click",closeRecordEditModal);
+$("record-edit-cancel-btn")?.addEventListener("click",closeRecordEditModal);
+window.addEventListener("click",e=>{if(e.target===$("record-edit-modal"))closeRecordEditModal();});
+$("record-edit-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!requireLogin())return;
+ const coll=$("record-edit-coll")?.value||"";
+ const id=$("record-edit-id")?.value||"";
+ if(!coll||!id)return;
+ const defs=buildRecordEditFieldDefs(coll);
+ const patch={};
+ document.querySelectorAll("#record-edit-fields [data-field-key]").forEach(ctrl=>{
+  const key=ctrl.dataset.fieldKey;
+  const def=defs.find(d=>d.key===key);
+  if(!def)return;
+  if(def.type==="number")patch[key]=Math.max(0,Number(ctrl.value)||0);
+  else if(key==="phone")patch[key]=cleanPhone(ctrl.value||"");
+  else if(key==="paymentMethod")patch[key]=normalizePaymentMethod(ctrl.value||"cash");
+  else patch[key]=String(ctrl.value||"").trim();
+ });
+ if(["computerServices","printOrders","schoolStudents"].includes(coll)){
+  const existingItem=getRecordArrayByColl(coll).find(x=>x.id===id)||{};
+  const totalAmt=Number(patch.price??patch.fee??existingItem.price??existingItem.fee)||0;
+  const advAmt=Number(patch.advance??existingItem.advance)||0;
+  patch.advance=Math.min(Math.max(0,advAmt),Math.max(0,totalAmt));
+  patch.dueAmount=Math.max(0,Math.round((totalAmt-patch.advance)*100)/100);
+  if(!patch.status)patch.status=existingItem.status||"pending";
+ }
+ const btn=$("record-edit-save-btn");if(btn)btn.disabled=true;
+ try{
+  await updateDoc(doc(db,coll,id),patch);
+  closeRecordEditModal();
+  showToast(language==="en"?"Record updated.":"রেকর্ড আপডেট করা হয়েছে।","success");
+ }catch(err){showToast(t("actionFailed")+(err?.message||"Error"),"error",5000);}
+ finally{if(btn)btn.disabled=false;}
+});
 const loginBtn=$("login-btn"),logoutBtn=$("logout-btn"),userProfile=$("user-profile"),userName=$("user-name"),userPhoto=$("user-photo");
 const modal=$("modal"),addBtn=$("add-btn"),closeModalBtn=$("close-modal"),form=$("add-product-form"),tableBody=$("product-tbody"),downloadPdfBtn=$("download-pdf-btn");
 const productCategoryInput=$("p-category");
@@ -2228,7 +2577,16 @@ document.addEventListener("keydown",e=>{
   closeAppDialog(isPrompt?null:false);
  }
 });
+function setGoogleErrorBanner(msg){
+ ["entry-google-error-banner","modal-google-error-banner"].forEach(id=>{
+  const el=$(id);
+  if(!el)return;
+  el.hidden=!msg;
+  el.textContent=msg||"";
+ });
+}
 function setInlineAuthError(msg,showHelpBtn=true){
+ setGoogleErrorBanner(msg||"");
  const box=$("auth-inline-status");
  if(box){
   if(!msg){box.hidden=true;box.replaceChildren();}
@@ -2255,8 +2613,21 @@ function setInlineAuthError(msg,showHelpBtn=true){
 function describeAuthError(err){
  const code=err?.code||"";
  if(code==="auth/unauthorized-domain")return{kind:"domain",summary:t("authErrDomain"),showRedirect:false};
- if(code==="auth/popup-blocked"||code==="auth/operation-not-supported-in-this-environment")return{kind:"popup",summary:t("authErrPopupBlocked"),showRedirect:true};
- if(code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request")return{kind:"closed",summary:t("authErrClosed"),showRedirect:true};
+ const inIframe=window.self!==window.top;
+ if(code==="auth/popup-blocked"||code==="auth/operation-not-supported-in-this-environment"||code==="auth/popup-timeout"){
+  const msg=language==="en"
+   ?"Browser or preview frame blocked the Google popup. Allow popups in browser settings, open the app in a new tab, or sign in with Email & Password below."
+   :(inIframe
+    ?"প্রিভিউ ফ্রেম বা ব্রাউজার Google পপআপ ব্লক করেছে। ব্রাউজারে Pop-up Allow করুন, নতুন ট্যাবে অ্যাপ খুলুন, অথবা নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।"
+    :"ব্রাউজার Google পপআপ ব্লক করেছে। অ্যাড্রেস বার থেকে Pop-up Allow করুন অথবা নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।");
+  return{kind:"popup",summary:msg,showRedirect:true};
+ }
+ if(code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request"){
+  const msg=language==="en"
+   ?"Google sign-in popup was closed or blocked before completion. Try again or use Email & Password login below."
+   :"Google সাইন-ইন পপআপ সম্পন্ন হওয়ার আগেই বন্ধ বা ব্লক হয়েছে। আবার চেষ্টা করুন অথবা নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।";
+  return{kind:"closed",summary:msg,showRedirect:true};
+ }
  if(code==="auth/operation-not-allowed")return{kind:"provider",summary:t("authErrProviderDisabled"),showRedirect:false};
  if(code==="auth/network-request-failed")return{kind:"network",summary:t("authErrNetwork"),showRedirect:false};
  if(code==="auth/no-config")return{kind:"config",summary:t("authErrNoKey"),showRedirect:false};
@@ -2344,12 +2715,12 @@ async function tryGisOneTapPrompt(){
   };
   const onCred=ok=>finish(ok);
   gisPendingResolver=onCred;
-  const displayGuard=setTimeout(()=>finish(false),4000);
+  const displayGuard=setTimeout(()=>finish(false),2500);
   try{
    window.google.accounts.id.prompt(notification=>{
     if(notification.isDisplayed?.()){
      clearTimeout(displayGuard);
-     setTimeout(()=>finish(false),60000);
+     setTimeout(()=>finish(false),20000);
     }else if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()||notification.isDismissedMoment?.()){
      finish(false);
     }
@@ -2412,63 +2783,78 @@ function closeAuthHelpModal(){
  const modalEl=$("auth-help-modal");
  if(modalEl)modalEl.style.display="none";
 }
+function setGoogleLoginLoading(on){
+ const btns=[loginBtn,$("entry-google-login-btn"),$("modal-google-login-btn"),$("admin-google-signin-btn")].filter(Boolean);
+ btns.forEach(btn=>{
+  btn.disabled=on;
+  const span=btn.querySelector("span");
+  const icon=btn.querySelector("i");
+  if(on){
+   if(span&&!btn.dataset.prevLabel)btn.dataset.prevLabel=span.textContent;
+   if(icon&&!btn.dataset.prevIcon)btn.dataset.prevIcon=icon.className;
+   if(icon)icon.className="fa-solid fa-spinner fa-spin";
+   if(span)span.textContent=language==="en"?"Signing in with Google...":"গুগল লগইন হচ্ছে...";
+  }else{
+   if(icon&&btn.dataset.prevIcon){icon.className=btn.dataset.prevIcon;delete btn.dataset.prevIcon;}
+   if(span&&!currentUser&&btn.dataset.prevLabel){
+    span.textContent=btn.dataset.prevLabel;
+    delete btn.dataset.prevLabel;
+   }
+  }
+ });
+}
+function withAuthTimeout(promise,ms){
+ return Promise.race([
+  promise,
+  new Promise((_,reject)=>setTimeout(()=>reject({code:"auth/popup-timeout",message:"Google sign-in popup timed out"}),ms))
+ ]);
+}
 async function triggerGoogleLogin(useRedirect=false){
  if(authLoginBusy)return;
- await firebaseInitPromise;
- if(!auth||!provider){
-  const err={code:"auth/no-config",message:t("authErrNoKey")};
-  setInlineAuthError(t("authErrNoKey"),true);
-  openAuthHelpModal(err);
-  return;
- }
  authLoginBusy=true;
- const loginSpan=loginBtn?.querySelector("span");
- const entryGoogleBtn=$("entry-google-login-btn");
- const entrySpan=entryGoogleBtn?.querySelector("span");
- const prevText=loginSpan?loginSpan.textContent:"";
- const prevEntryText=entrySpan?entrySpan.textContent:"";
- if(loginBtn)loginBtn.disabled=true;
- if(entryGoogleBtn)entryGoogleBtn.disabled=true;
- if(loginSpan)loginSpan.textContent=t("loggingIn");
- if(entrySpan)entrySpan.textContent=t("loggingIn");
+ setGoogleLoginLoading(true);
  setInlineAuthError("",false);
- const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
+ showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
  try{
+  await withAuthTimeout(Promise.resolve(firebaseInitPromise),15000);
+  if(!auth||!provider){
+   const err={code:"auth/no-config",message:t("authErrNoKey")};
+   setInlineAuthError(t("authErrNoKey"),true);
+   openAuthHelpModal(err);
+   return;
+  }
+  const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
   if(useRedirect){
    try{sessionStorage.setItem("sera-google-redir-at",String(Date.now()))}catch{}
    await signInWithRedirect(auth,provider);
    return;
   }
   if(isStandalonePwa){
-   const gisOk=await tryGisOneTapPrompt();
+   const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
    if(gisOk)return;
   }
-  await signInWithPopup(auth,provider);
+  await withAuthTimeout(signInWithPopup(auth,provider),30000);
   closeAuthHelpModal();
  }catch(e){
-  const popupBlocked=e?.code==="auth/popup-blocked"||e?.code==="auth/operation-not-supported-in-this-environment";
+  const popupBlocked=e?.code==="auth/popup-blocked"||e?.code==="auth/operation-not-supported-in-this-environment"||e?.code==="auth/popup-timeout";
   const popupClosed=e?.code==="auth/popup-closed-by-user"||e?.code==="auth/cancelled-popup-request";
-  if((popupBlocked||popupClosed)&&!isStandalonePwa){
-   const gisOk=await tryGisOneTapPrompt();
+  const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
+  if((popupBlocked||popupClosed)&&!isStandalonePwa&&e?.code!=="auth/popup-timeout"){
+   const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
    if(gisOk)return;
   }
   const info=describeAuthError(e);
   setInlineAuthError(info.summary,true);
+  showToast(info.summary,"warning",5000);
   if(popupBlocked||popupClosed){
    await renderGisFallbackButtons(true).catch(()=>{});
   }
-  const onEntryLogin=document.body?.dataset?.entryStage==="login";
-  if(info.kind==="domain"||info.kind==="popup"||info.kind==="closed"||info.kind==="provider"||info.kind==="other"){
+  if(info.kind==="domain"||info.kind==="popup"||info.kind==="closed"||info.kind==="provider"||info.kind==="other"||info.kind==="config"){
    openAuthHelpModal(e);
-  }else if(!onEntryLogin){
-   showToast(info.summary,"warning");
   }
  }finally{
   authLoginBusy=false;
-  if(loginBtn)loginBtn.disabled=false;
-  if(entryGoogleBtn)entryGoogleBtn.disabled=false;
-  if(loginSpan&&!currentUser)loginSpan.textContent=prevText||t("login");
-  if(entrySpan&&!currentUser)entrySpan.textContent=prevEntryText||t("loginGoogleOption");
+  setGoogleLoginLoading(false);
  }
 }
 function openAuthModal(tab="login"){
@@ -3440,13 +3826,32 @@ function onlineProductData(product,uid,district){
 async function publishOnlineProduct(product,options={}){
  const forcePublish=Boolean(options&&options.forcePublish);
  if(!onlineEnabled&&!forcePublish)return;
- const targetDistrict="all";
+ const targetDistrict=onlineDistrict||"all";
  const batch=writeBatch(db);
  batch.set(onlineProductRef(currentUser.uid,product.id),onlineProductData(product,currentUser.uid,targetDistrict));
  await batch.commit();
 }
-async function deleteOnlineListings(){return}
-async function deleteOnlineListing(){return}
+async function deleteOnlineListings(uid){
+ if(!uid)return;
+ try{
+  const snap=await getDocs(query(collection(db,"onlineProducts"),where("ownerUid","==",uid)));
+  await Promise.all(snap.docs.map(d=>deleteDoc(doc(db,"onlineProducts",d.id)).catch(()=>{})));
+ }catch{}
+}
+async function deleteOnlineListing(uid,productId){
+ if(!uid||!productId)return;
+ const directId=`${uid}_${productId}`;
+ let deleted=false;
+ try{await deleteDoc(doc(db,"onlineProducts",directId));deleted=true;}catch{}
+ try{
+  const snap=await getDocs(query(collection(db,"onlineProducts"),where("ownerUid","==",uid)));
+  const matches=snap.docs.filter(d=>{const data=d.data()||{};return data.sourceProductId===productId||d.id===directId;});
+  for(const m of matches){
+   if(m.id!==directId||!deleted){try{await deleteDoc(doc(db,"onlineProducts",m.id));deleted=true;}catch{}}
+  }
+ }catch{}
+ return deleted;
+}
 async function syncOnlineListings(uid,enabled,district){
  if(!enabled)return;
  if(!district)throw new Error(t("selectBusinessDistrict"));
@@ -3705,6 +4110,7 @@ function loadUserData(){
  unsubscribeSales=onSnapshot(qs,snap=>{
   salesData=snap.docs.map(d=>({id:d.id,...d.data()}));
   renderSalesSummary(salesData);
+  renderSalesHistory(salesData);
   refreshWalletLedgers();
   if(typeof renderDashboardInsights==="function")renderDashboardInsights();
   scheduleMirrorFirestoreSnapshotToWorkspace();
@@ -3763,7 +4169,12 @@ function renderTotals(){
   }
   if(button.classList.contains("sell-btn")){if((+p.stock||0)<=0)return alert(t("stockEnded"));openSellModal(p,"cash");return}
   if(button.classList.contains("due-sale-btn")){if((+p.stock||0)<=0)return alert(t("stockEnded"));openSellModal(p,"due");return}
-  if(button.classList.contains("del-btn")&&await showConfirmDialog(t("deleteProductPrompt"),{danger:true})){await deleteDoc(doc(db,"products",id))}
+  if(button.classList.contains("del-btn")&&await showConfirmDialog(t("deleteProductPrompt"),{danger:true})){
+   await deleteDoc(doc(db,"products",id));
+   await deleteOnlineListing(currentUser.uid,id);
+   if(activePageId==="online-products"){const df=$("online-district-filter");loadOnlineProducts(df?.value||"all");}
+   showToast(language==="en"?"Product deleted and synced.":"পণ্য মুছে ফেলা হয়েছে এবং অনলাইন তালিকা সিঙ্ক হয়েছে।","success");
+  }
   if(button.classList.contains("stock-btn")){
    const quantity=await showPromptDialog(t("stockPrompt"),"",{title:t("addStock")});
    if(quantity===null)return;
@@ -4158,20 +4569,76 @@ $("sell-payment-form")?.addEventListener("submit",async e=>{
  }
 });
 
-function renderProductPages(){
- renderCards("all-products",productsData.filter(p=>!isElectronicsProduct(p)));
- renderCards("electronics-products",productsData.filter(isElectronicsProduct));
+function renderProductPages(searchQuery=activeGlobalSearchQuery){
+ const q=String(searchQuery||"").trim().toLowerCase();
+ const matchProduct=p=>!q||`${p.name||""} ${p.category||""} ${p.barcode||""}`.toLowerCase().includes(q);
+ renderCards("all-products",productsData.filter(p=>!isElectronicsProduct(p)&&matchProduct(p)),q);
+ renderCards("electronics-products",productsData.filter(p=>isElectronicsProduct(p)&&matchProduct(p)),q);
 }
 function isElectronicsProduct(product){
  if(product.productType==="electronics")return true;
  if(product.productType==="general")return false;
  return /electronics|ইলেকট্রনিক্স|electronic|টিভি|মোবাইল|ফ্রিজ|ইলেকট্রিক/i.test(`${product.category||""} ${product.name||""}`);
 }
-function renderCards(id,list){
+function renderCards(id,list,queryText=""){
  const box=$(id);if(!box)return;
- if(!list.length){box.innerHTML=`<p class="center">${t("noData")}</p>`;return}
+ if(!list.length){
+  if(queryText){
+   box.innerHTML=`<div class="center" style="padding:18px 8px"><p style="margin:0 0 8px">${escapeHtml(t("searchNoMatch").replace("{q}",queryText))}</p><button type="button" class="small-btn clear-global-search-btn">${escapeHtml(t("clearSearchBtn"))}</button></div>`;
+  }else{
+   box.innerHTML=`<p class="center">${t("noData")}</p>`;
+  }
+  return;
+ }
  box.innerHTML=`<table class="data-table"><thead><tr><th>${t("image")}</th><th>${t("name")}</th><th>${t("category")}</th><th>${t("stock")}</th><th>${t("buyPrice")}</th><th>${t("sellPrice")}</th><th>${t("action")}</th></tr></thead><tbody></tbody></table>`;
  const tb=box.querySelector("tbody");list.forEach(p=>tb.appendChild(productRow(p)));
+}
+function renderSalesHistory(list=salesData,searchQuery=activeGlobalSearchQuery){
+ const box=$("sales-history-list");if(!box)return;
+ const q=String(searchQuery||"").trim().toLowerCase();
+ const sorted=[...(list||[])].sort((a,b)=>{
+  const ta=Date.parse(a.date||a.createdAt||0)||0;
+  const tb=Date.parse(b.date||b.createdAt||0)||0;
+  return tb-ta;
+ });
+ const filtered=q?sorted.filter(s=>`${s.productName||""} ${s.paymentMethod||""} ${s.customerPhone||""} ${s.trxId||""}`.toLowerCase().includes(q)):sorted;
+ if(!filtered.length){
+  box.innerHTML=q
+   ?`<div class="center" style="padding:14px 8px"><p style="margin:0 0 8px">${escapeHtml(t("searchNoMatch").replace("{q}",q))}</p><button type="button" class="small-btn clear-global-search-btn">${escapeHtml(t("clearSearchBtn"))}</button></div>`
+   :`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("name")}</th><th>${t("quantity")}</th><th>${t("paymentMethod")}</th><th>${t("sellPrice")}</th><th>${t("action")}</th></tr></thead><tbody><tr><td colspan="6" class="center">${escapeHtml(t("noSalesYet"))}</td></tr></tbody></table>`;
+  return;
+ }
+ box.innerHTML=`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("name")}</th><th>${t("quantity")}</th><th>${t("paymentMethod")}</th><th>${t("sellPrice")}</th><th>${language==="en"?"Profit":"লাভ"}</th><th>${t("action")}</th></tr></thead><tbody>${filtered.slice(0,100).map(s=>`<tr><td><span class="due-cust-sub">${escapeHtml(formatDate(s.date||s.createdAt||""))}</span></td><td><strong>${escapeHtml(s.productName||"")}</strong>${s.customerPhone?`<span class="due-cust-sub">${escapeHtml(s.customerPhone)}</span>`:""}</td><td>${escapeHtml(s.quantity||1)}</td><td>${renderPaymentBadgeHtml(s.paymentMethod||"cash")}</td><td>৳${escapeHtml(s.sellPrice||0)}</td><td>৳${escapeHtml(s.profit||0)}</td><td><button type="button" class="small-btn danger sales-reverse-btn" data-sale-id="${escapeHtml(s.id)}"><i class="fa-solid fa-rotate-left"></i> ${escapeHtml(t("reverseSaleBtn"))}</button></td></tr>`).join("")}</tbody></table>`;
+}
+async function reverseProductSale(saleId){
+ if(!requireLogin()||!saleId)return;
+ const sale=(salesData||[]).find(s=>s.id===saleId);
+ if(!sale)return;
+ const msg=language==="en"
+  ?`Delete/reverse sale of "${sale.productName}" (x${sale.quantity||1}, ৳${sale.sellPrice||0})? Stock will be restored.`
+  :`"${sale.productName}" (x${sale.quantity||1}, ৳${sale.sellPrice||0}) বিক্রিটি মুছে রিভার্স করবেন? স্টক ফেরত যোগ হবে।`;
+ if(!(await showConfirmDialog(msg,{danger:true})))return;
+ try{
+  const qty=Math.max(0,Number(sale.quantity)||0);
+  if(sale.productId&&qty>0){
+   const prod=(productsData||[]).find(p=>p.id===sale.productId);
+   if(prod){
+    const nextStock=(+prod.stock||0)+qty;
+    await updateDoc(doc(db,"products",prod.id),{stock:nextStock});
+    if(onlineEnabled){try{await publishOnlineProduct({...prod,stock:nextStock})}catch{}}
+   }
+  }
+  await deleteDoc(doc(db,"sales",sale.id));
+  const linkedColls=["dueLedger","bkashTransactions","nagadTransactions"];
+  for(const coll of linkedColls){
+   const localArr=coll==="dueLedger"?(moduleData.due||[]):(coll==="bkashTransactions"?(moduleData.bkash||[]):(moduleData.nagad||[]));
+   const matches=localArr.filter(item=>item&&item.sourceColl==="sales"&&item.sourceId===sale.id);
+   for(const m of matches){
+    try{await deleteDoc(doc(db,coll,m.id))}catch{}
+   }
+  }
+  showToast(language==="en"?"Sale reversed and stock restored.":"বিক্রি রিভার্স হয়েছে এবং স্টক ফেরত যোগ হয়েছে।","success");
+ }catch(err){alert(t("actionFailed")+err.message)}
 }
 function updateCategoryPages(){renderProductPages()}
 
@@ -4180,59 +4647,107 @@ function clearModuleListeners(){
  unsubscribeProducts=unsubscribeSales=unsubscribeDue=unsubscribeBkash=unsubscribeNagad=unsubscribeSchoolQuestions=unsubscribeSchoolDocuments=unsubscribeComputer=unsubscribeSchoolStudents=unsubscribePrintOrders=null;
 }
 
-async function saveCollection(name,data){if(!requireLogin())return false;try{const ref=await addDoc(collection(db,name),{...data,uid:currentUser.uid,createdAt:new Date().toISOString()});return ref?.id||true}catch(e){alert(t("saveError")+e.message);return false}}
+async function saveCollection(name,data){
+ if(!requireLogin())return false;
+ try{
+  const ref=await addDoc(collection(db,name),{...data,uid:currentUser.uid,createdAt:new Date().toISOString()});
+  return ref?.id||true;
+ }catch(e){
+  showToast(t("saveError")+(e?.message||"Permission error"),"error",5500);
+  return false;
+ }
+}
+function setFormSaving(form,on){
+ const btn=form?.querySelector('button[type="submit"],button.btn-primary');
+ if(!btn)return;
+ btn.disabled=on;
+ const span=btn.querySelector("span");
+ if(!span)return;
+ if(on){
+  if(!btn.dataset.prevLabel)btn.dataset.prevLabel=span.textContent;
+  span.textContent=language==="en"?"Saving...":"সেভ হচ্ছে...";
+ }else if(btn.dataset.prevLabel){
+  span.textContent=btn.dataset.prevLabel;
+  delete btn.dataset.prevLabel;
+ }
+}
+async function recordServicePayment({paymentMethod,total,advance,customerName,phone,note,sourceColl,sourceId}){
+ const paidNow=advance>0?advance:(paymentMethod==="due"?0:total);
+ if((paymentMethod==="bkash"||paymentMethod==="nagad")&&paidNow>0){
+  try{await recordWalletPayment({method:paymentMethod,customerName,phone,amount:paidNow,note,sourceColl,sourceId})}catch{}
+ }
+ const remaining=Math.max(0,Math.round((total-paidNow)*100)/100);
+ if(remaining>0){
+  try{await recordDueEntry({customerName,phone,amount:remaining,note,sourceColl,sourceId})}catch{}
+ }
+}
 
 $("computer-form").addEventListener("submit",async e=>{
  e.preventDefault();
  const pageBased=isPageBasedComputerService($("cs-name").value);
  const paymentMethod=normalizePaymentMethod($("cs-payment")?.value||"cash");
- const price=+$("cs-price").value||0;
+ const price=Math.max(0,+$("cs-price").value||0);
  const name=$("cs-name").value,details=$("cs-details").value;
- const savedId=await saveCollection("computerServices",{name,type:pageBased?$("cs-color").value:"",qty:pageBased?(+$("cs-qty").value||1):1,details,price,paymentMethod});
- if(!savedId)return;
- if(paymentMethod==="bkash"||paymentMethod==="nagad"){
-  try{await recordWalletPayment({method:paymentMethod,customerName:name,phone:"",amount:price,note:details||name,sourceColl:"computerServices",sourceId:typeof savedId==="string"?savedId:""})}catch{}
- }else if(paymentMethod==="due"&&price>0){
-  try{await recordDueEntry({customerName:String(details||name||"").trim()||name,phone:"",amount:price,note:details?`${name} · ${details}`:name})}catch{}
- }
- e.target.reset();updateComputerPrice();
+ const advance=Math.min(Math.max(0,+$("cs-advance")?.value||0),price);
+ const status=["pending","done","delivered"].includes($("cs-status")?.value)?$("cs-status").value:"pending";
+ const dueAmount=Math.max(0,Math.round((price-advance)*100)/100);
+ setFormSaving(e.target,true);
+ try{
+  const savedId=await saveCollection("computerServices",{name,type:pageBased?$("cs-color").value:"",qty:pageBased?(+$("cs-qty").value||1):1,details,price,advance,dueAmount,status,paymentMethod});
+  if(!savedId)return;
+  await recordServicePayment({paymentMethod,total:price,advance,customerName:String(details||name||"").trim()||name,phone:"",note:details?`${name} · ${details}`:name,sourceColl:"computerServices",sourceId:typeof savedId==="string"?savedId:""});
+  e.target.reset();
+  if($("cs-advance"))$("cs-advance").value="0";
+  if($("cs-status"))$("cs-status").value="pending";
+  updateComputerPrice();
+  showToast(language==="en"?"Computer service saved!":"কম্পিউটার সার্ভিস সফলভাবে সেভ হয়েছে।","success",3200);
+ }finally{setFormSaving(e.target,false);}
 });
 $("school-form").addEventListener("submit",async e=>{
  e.preventDefault();
  if(!requireLogin())return;
  const answers={};
  document.querySelectorAll("#school-custom-fields [data-question-id]").forEach(input=>{answers[input.dataset.questionId]=input.value.trim()});
- const schoolName=$("school-name").value.trim(),name=$("student-name").value.trim(),phone=cleanPhone($("student-phone").value),className=$("student-class").value,fee=+$("student-fee").value||0;
+ const schoolName=$("school-name").value.trim(),name=$("student-name").value.trim(),phone=cleanPhone($("student-phone").value),className=$("student-class").value,fee=Math.max(0,+$("student-fee").value||0);
  const paymentMethod=normalizePaymentMethod($("school-payment")?.value||"cash");
+ const advance=Math.min(Math.max(0,+$("student-advance")?.value||0),fee);
+ const status=["pending","done","delivered"].includes($("student-status")?.value)?$("student-status").value:"pending";
+ const dueAmount=Math.max(0,Math.round((fee-advance)*100)/100);
+ setFormSaving(e.target,true);
  try{
-  const added=await addDoc(collection(db,"schoolStudents"),{uid:currentUser.uid,schoolName,name,phone,className,fee,paymentMethod,answers,createdAt:new Date().toISOString()});
-  if((paymentMethod==="bkash"||paymentMethod==="nagad")&&fee>0){
-   try{await recordWalletPayment({method:paymentMethod,customerName:name,phone,amount:fee,note:`${schoolName}${className?` (${className})`:""}`,sourceColl:"schoolStudents",sourceId:added?.id||""})}catch{}
-  }else if(paymentMethod==="due"&&fee>0){
-   try{await recordDueEntry({customerName:name,phone,amount:fee,note:`${schoolName}${className?` (${className})`:""}`})}catch{}
-  }
+  const added=await addDoc(collection(db,"schoolStudents"),{uid:currentUser.uid,schoolName,name,phone,className,fee,advance,dueAmount,status,paymentMethod,answers,createdAt:new Date().toISOString()});
+  await recordServicePayment({paymentMethod,total:fee,advance,customerName:name,phone,note:`${schoolName}${className?` (${className})`:""}`,sourceColl:"schoolStudents",sourceId:added?.id||""});
   e.target.reset();
- }catch(error){alert(t("saveError")+error.message)}
+  if($("student-advance"))$("student-advance").value="0";
+  if($("student-status"))$("student-status").value="pending";
+  showToast(language==="en"?"Student record saved!":"শিক্ষার্থীর তথ্য সফলভাবে সেভ হয়েছে।","success",3200);
+ }catch(error){showToast(t("saveError")+(error?.message||"Permission error"),"error",5500)}
+ finally{setFormSaving(e.target,false);}
 });
 $("school-question-form").addEventListener("submit",async e=>{
  e.preventDefault();if(!requireLogin())return;
  const question=$("school-question-input").value.trim();if(!question)return;
  try{await addDoc(collection(db,"schoolFormQuestions"),{uid:currentUser.uid,question,createdAt:new Date().toISOString()});e.target.reset()}
- catch(error){alert(t("saveError")+error.message)}
+ catch(error){showToast(t("saveError")+(error?.message||"Error"),"error",5000)}
 });
 $("school-custom-fields").addEventListener("input",e=>{if(e.target.matches("[data-question-id]"))e.target.required=false});
 $("print-form").addEventListener("submit",async e=>{
  e.preventDefault();
  const paymentMethod=normalizePaymentMethod($("print-payment")?.value||"cash");
- const name=$("print-name").value,phone=cleanPhone($("print-phone").value),type=$("print-type").value,qty=+$("print-qty").value||1,price=+$("print-price").value||0;
- const savedId=await saveCollection("printOrders",{name,phone,type,qty,price,paymentMethod});
- if(!savedId)return;
- if(paymentMethod==="bkash"||paymentMethod==="nagad"){
-  try{await recordWalletPayment({method:paymentMethod,customerName:name,phone,amount:price,note:type||"Print",sourceColl:"printOrders",sourceId:typeof savedId==="string"?savedId:""})}catch{}
- }else if(paymentMethod==="due"&&price>0){
-  try{await recordDueEntry({customerName:name,phone,amount:price,note:type||"Print"})}catch{}
- }
- e.target.reset();
+ const name=$("print-name").value,phone=cleanPhone($("print-phone").value),type=$("print-type").value,qty=Math.max(0,+$("print-qty").value||1),price=Math.max(0,+$("print-price").value||0);
+ const advance=Math.min(Math.max(0,+$("print-advance")?.value||0),price);
+ const status=["pending","done","delivered"].includes($("print-status")?.value)?$("print-status").value:"pending";
+ const dueAmount=Math.max(0,Math.round((price-advance)*100)/100);
+ setFormSaving(e.target,true);
+ try{
+  const savedId=await saveCollection("printOrders",{name,phone,type,qty,price,advance,dueAmount,status,paymentMethod});
+  if(!savedId)return;
+  await recordServicePayment({paymentMethod,total:price,advance,customerName:name,phone,note:type||"Print",sourceColl:"printOrders",sourceId:typeof savedId==="string"?savedId:""});
+  e.target.reset();
+  if($("print-advance"))$("print-advance").value="0";
+  if($("print-status"))$("print-status").value="pending";
+  showToast(language==="en"?"Print order saved!":"কার্ড/ফটো প্রিন্ট অর্ডার সফলভাবে সেভ হয়েছে।","success",3200);
+ }finally{setFormSaving(e.target,false);}
 });
 
 ["bkash","nagad"].forEach(prefix=>{
@@ -4340,9 +4855,9 @@ $("due-form").addEventListener("submit",async e=>{
 });
 
 function loadAllModules(){
- unsubscribeComputer=listenAndRender("computerServices","computer-list",["name","details","type","qty","price","paymentMethod"]);
+ unsubscribeComputer=listenAndRender("computerServices","computer-list",["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"]);
  unsubscribeSchoolStudents=listenAndRender("schoolStudents","school-list",["schoolName","name","phone","className","fee"]);
- unsubscribePrintOrders=listenAndRender("printOrders","print-list",["name","phone","type","qty","price","paymentMethod"]);
+ unsubscribePrintOrders=listenAndRender("printOrders","print-list",["name","phone","type","qty","price","advance","dueAmount","status","paymentMethod"]);
  if(unsubscribeBkash)unsubscribeBkash(); if(unsubscribeNagad)unsubscribeNagad(); if(unsubscribeDue)unsubscribeDue();
  if(unsubscribeSchoolQuestions)unsubscribeSchoolQuestions();if(unsubscribeSchoolDocuments)unsubscribeSchoolDocuments();
  unsubscribeSchoolQuestions=onSnapshot(query(collection(db,"schoolFormQuestions"),where("uid","==",currentUser.uid)),snapshot=>{
@@ -4357,10 +4872,10 @@ function listenAndRender(coll,id,fields){
  const q=query(collection(db,coll),where("uid","==",currentUser.uid));return onSnapshot(q,s=>{moduleData[coll]=s.docs.map(d=>({id:d.id,...d.data()}));if(coll==="schoolStudents")renderSchoolStudents();else renderGeneric(id,moduleData[coll],coll,fields);if(coll==="computerServices"||coll==="printOrders"||coll==="schoolStudents")refreshWalletLedgers();});
 }
 function renderCachedModules(){
- if(moduleData.computerServices)renderGeneric("computer-list",moduleData.computerServices,"computerServices",["name","details","type","qty","price","paymentMethod"]);
+ if(moduleData.computerServices)renderGeneric("computer-list",moduleData.computerServices,"computerServices",["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"]);
  if(moduleData.schoolStudents)renderSchoolStudents();
  if(moduleData.schoolQuestions){renderSchoolQuestions();renderSchoolFormFields()}
- if(moduleData.printOrders)renderGeneric("print-list",moduleData.printOrders,"printOrders",["name","phone","type","qty","price","paymentMethod"]);
+ if(moduleData.printOrders)renderGeneric("print-list",moduleData.printOrders,"printOrders",["name","phone","type","qty","price","advance","dueAmount","status","paymentMethod"]);
  refreshWalletLedgers();
  if(moduleData.due)renderDue(moduleData.due);
 }
@@ -4377,14 +4892,45 @@ function renderSchoolQuestions(){
 }
 function renderSchoolStudents(){
  const questions=moduleData.schoolQuestions||[],students=moduleData.schoolStudents||[],box=$("school-list");
- if(!students.length){box.innerHTML=`<p class="center">${t("noRecords")}</p>`;return}
- const fields=[["schoolName",t("schoolName")],["name",t("studentName")],["phone",t("phone")],["className",t("class")],["fee",t("fee")],...questions.map(q=>[q.id,q.question])];
- box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(([,label])=>`<th>${escapeHtml(label)}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody>${students.map(student=>`<tr>${fields.map(([key])=>`<td>${escapeHtml(student.answers?.[key]??student[key]??"")}</td>`).join("")}<td><button class="small-btn danger" data-coll="schoolStudents" data-id="${escapeHtml(student.id)}">${t("delete")}</button></td></tr>`).join("")}</tbody></table>`;
+ const fields=[["schoolName",t("schoolName")],["name",t("studentName")],["phone",t("phone")],["className",t("class")],["fee",t("fee")],["advance",t("advanceAmount")],["dueAmount",t("dueAmount")],["status",t("orderStatus")],...questions.map(q=>[q.id,q.question])];
+ if(!students.length){box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(([,lbl])=>`<th>${escapeHtml(lbl)}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody><tr><td colspan="${fields.length+1}" class="center">${escapeHtml(t("noRecords"))} · <span class="hint">${escapeHtml(t("emptyActionsHint"))}</span></td></tr></tbody></table>`;return}
+ box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(([,lbl])=>`<th>${escapeHtml(lbl)}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody>${students.map(student=>{
+  const fee=Math.max(0,+student.fee||0);
+  const adv=Math.max(0,+student.advance||0);
+  const due=student.dueAmount!=null?Math.max(0,+student.dueAmount||0):Math.max(0,fee-adv);
+  return `<tr>
+   <td>${escapeHtml(student.schoolName||"")}</td>
+   <td>${escapeHtml(student.name||"")}</td>
+   <td>${escapeHtml(student.phone||"")}</td>
+   <td>${escapeHtml(student.className||"")}</td>
+   <td>৳${fee}</td>
+   <td>৳${adv}</td>
+   <td><strong style="color:${due>0?"#dc2626":"#16a34a"}">৳${due}</strong></td>
+   <td>${renderStatusSelectHtml("schoolStudents",student.id,student.status)}</td>
+   ${questions.map(q=>`<td>${escapeHtml(student.answers?.[q.id]||"")}</td>`).join("")}
+   <td><div class="due-row-actions">
+    <button type="button" class="small-btn primary-soft record-edit-btn" data-edit-coll="schoolStudents" data-edit-id="${escapeHtml(student.id)}"><i class="fa-solid fa-pen"></i> ${escapeHtml(t("editRecordBtn"))}</button>
+    <button type="button" class="small-btn primary receipt-print-btn" data-receipt-coll="schoolStudents" data-receipt-id="${escapeHtml(student.id)}"><i class="fa-solid fa-print"></i> ${escapeHtml(t("printReceipt"))}</button>
+    <button type="button" class="small-btn btn-secondary receipt-download-btn" data-receipt-coll="schoolStudents" data-receipt-id="${escapeHtml(student.id)}"><i class="fa-solid fa-download"></i> ${language==="en"?"Receipt":"রসিদ"}</button>
+    <button type="button" class="small-btn danger" data-coll="schoolStudents" data-id="${escapeHtml(student.id)}">${t("delete")}</button>
+   </div></td>
+  </tr>`;
+ }).join("")}</tbody></table>`;
 }
 function renderGeneric(id,a,coll,fields){
- const box=$(id);if(!a.length){box.innerHTML=`<p class="center">${t("noRecords")}</p>`;return}
- box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(f=>`<th>${label(f,coll)}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody>${a.map(x=>`<tr>${fields.map(f=>f==="paymentMethod"?`<td>${renderPaymentBadgeHtml(x.paymentMethod||"cash")}</td>`:`<td>${escapeHtml(coll==="computerServices"&&f==="type"?(x.type==="color"?t("color"):x.type==="bw"?t("bw"):x.type==="non"?t("non"):x[f]??""):x[f]??"")}</td>`).join("")}<td><button class="small-btn danger" data-coll="${escapeHtml(coll)}" data-id="${escapeHtml(x.id)}">${t("delete")}</button></td></tr>`).join("")}</tbody></table>`;
+ const box=$(id);if(!box)return;
+ const isServiceCol=["computerServices","printOrders"].includes(coll);
+ if(!a.length){box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(f=>`<th>${escapeHtml(label(f,coll))}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody><tr><td colspan="${fields.length+1}" class="center">${escapeHtml(t("noRecords"))} · <span class="hint">${escapeHtml(t("emptyActionsHint"))}</span></td></tr></tbody></table>`;return}
+ box.innerHTML=`<table class="data-table"><thead><tr>${fields.map(f=>`<th>${escapeHtml(label(f,coll))}</th>`).join("")}<th>${t("action")}</th></tr></thead><tbody>${a.map(x=>{
+  const due=x.dueAmount!=null?Math.max(0,+x.dueAmount||0):Math.max(0,(Number(x.price??x.fee)||0)-(Number(x.advance)||0));
+  return `<tr>${fields.map(f=>f==="paymentMethod"?`<td>${renderPaymentBadgeHtml(x.paymentMethod||"cash")}</td>`:f==="status"?`<td>${renderStatusSelectHtml(coll,x.id,x.status)}</td>`:f==="dueAmount"?`<td><strong style="color:${due>0?"#dc2626":"#16a34a"}">৳${due}</strong></td>`:`<td>${escapeHtml(coll==="computerServices"&&f==="type"?(x.type==="color"?t("color"):x.type==="bw"?t("bw"):x.type==="non"?t("non"):x[f]??""):x[f]??"")}</td>`).join("")}<td><div class="due-row-actions">
+   <button type="button" class="small-btn primary-soft record-edit-btn" data-edit-coll="${escapeHtml(coll)}" data-edit-id="${escapeHtml(x.id)}"><i class="fa-solid fa-pen"></i> ${escapeHtml(t("editRecordBtn"))}</button>
+   ${isServiceCol?`<button type="button" class="small-btn primary receipt-print-btn" data-receipt-coll="${escapeHtml(coll)}" data-receipt-id="${escapeHtml(x.id)}"><i class="fa-solid fa-print"></i> ${escapeHtml(t("printReceipt"))}</button><button type="button" class="small-btn btn-secondary receipt-download-btn" data-receipt-coll="${escapeHtml(coll)}" data-receipt-id="${escapeHtml(x.id)}"><i class="fa-solid fa-download"></i> ${language==="en"?"Receipt":"রসিদ"}</button>`:""}
+   <button type="button" class="small-btn danger" data-coll="${escapeHtml(coll)}" data-id="${escapeHtml(x.id)}">${t("delete")}</button>
+  </div></td></tr>`;
+ }).join("")}</tbody></table>`;
 }
+
 function walletSourceLabel(src){
  return src==="sales"?t("walletSrcSale"):src==="computerServices"?t("walletSrcComputer"):src==="printOrders"?t("walletSrcPrint"):src==="dueLedger"?t("walletSrcDue"):src==="schoolStudents"?t("walletSrcSchool"):src==="schoolDocuments"?t("walletSrcDocument"):t("walletSrcAgent");
 }
@@ -4611,10 +5157,13 @@ function renderAgent(id,_unused,coll){
  if(metaEl){
   metaEl.textContent=allTx.length?t("walletShowingCount").replace("{count}",String(filtered.length)).replace("{amount}",String(Math.round(filteredAmt*100)/100)):"";
  }
- if(!filtered.length){box.innerHTML=`<p class="center">${t("noTransactions")}</p>`;return}
+ if(!filtered.length){
+  box.innerHTML=`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("walletSourceLabel")}</th><th>${t("name")}</th><th>${t("phone")}</th><th>${t("type")}</th><th>${t("walletFlowCol")}</th><th>${t("walletBalanceCol")}</th><th>${t("note")}</th><th>${t("action")}</th></tr></thead><tbody><tr><td colspan="9" class="center">${escapeHtml(t("noTransactions"))} · <span class="hint">${escapeHtml(t("emptyActionsHint"))}</span></td></tr></tbody></table>`;
+  return;
+ }
  box.innerHTML=`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("walletSourceLabel")}</th><th>${t("name")}</th><th>${t("phone")}</th><th>${t("type")}</th><th>${t("walletFlowCol")}</th><th>${t("walletBalanceCol")}</th><th>${t("note")}</th><th>${t("action")}</th></tr></thead><tbody>${filtered.map(x=>{
   const actionCell=x._isDirect
-   ?`<button class="small-btn danger" data-coll="${coll}" data-id="${x.id}">${t("delete")}</button>`
+   ?`<div class="due-row-actions"><button type="button" class="small-btn primary-soft record-edit-btn" data-edit-coll="${escapeHtml(coll)}" data-edit-id="${escapeHtml(x.id)}"><i class="fa-solid fa-pen"></i> ${escapeHtml(t("editRecordBtn"))}</button><button type="button" class="small-btn danger" data-coll="${escapeHtml(coll)}" data-id="${escapeHtml(x.id)}">${t("delete")}</button></div>`
    :`<span class="agent-source-badge">${escapeHtml(t("walletLinkedTag"))}</span>`;
   const flowCls=x._delta>=0?"delta-in":"delta-out";
   const flowTxt=(x._delta>=0?"+৳":"-৳")+Math.abs(x._delta||x.amount||0);
@@ -4701,8 +5250,12 @@ function parseMfsSmsText(rawSms,defaultProvider="bkash"){
  if(!txt||txt.length<8)return null;
  const lower=txt.toLowerCase();
  let provider=defaultProvider==="nagad"?"nagad":"bkash";
- if(/nagad|নগদ|txnid|16167/i.test(txt)&&!/bkash|বিকাশ|trxid|16247/i.test(txt))provider="nagad";
- else if(/bkash|বিকাশ|trxid|16247/i.test(txt)&&!/nagad|নগদ|txnid|16167/i.test(txt))provider="bkash";
+ const hasNagadBrand=/\bnagad\b|নগদ|16167/i.test(txt);
+ const hasBkashBrand=/\bbkash\b|বিকাশ|16247/i.test(txt);
+ if(hasNagadBrand&&!hasBkashBrand)provider="nagad";
+ else if(hasBkashBrand&&!hasNagadBrand)provider="bkash";
+ // Both/neither brand mentioned: trust the box the SMS was pasted into.
+ // "TrxID"/"TxnId" spelling alone must not reroute (Nagad SMS may say TrxID).
  let txType="";
  if(/bill\s*pay|pay\s*bill|bill\s*payment|utility\s*bill|বিল\s*পে|mobile\s*recharge|flexiload|মোবাইল\s*রিচার্জ/i.test(txt))txType="bill-pay";
  else if(/cash[\s-]*in|ক্যাশ\s*ইন/i.test(txt))txType="cash-in";
@@ -4727,8 +5280,10 @@ function parseMfsSmsText(rawSms,defaultProvider="bkash"){
  const customerPhone=phoneMatches.find(p=>p!==boundOwn)||phoneMatches[0]||"";
  const knownName=customerPhone?lookupKnownCustomerName(customerPhone):"";
  const acctMatch=txt.match(/(?:a\/c|account|biller|to)\s*[:#-]?\s*([A-Za-z0-9 ._-]{2,40})/i);
- const labelName=txType==="bill-pay"&&acctMatch&&!/^01\d{9}$/.test(acctMatch[1].trim())
-  ?`Bill: ${acctMatch[1].trim()}`
+ const acctClean=acctMatch?acctMatch[1].replace(/\b(trx\s*id|txn\s*id|transaction\s*id|ref|fee|comm|commission|balance|bal)\b.*$/i,"").trim():"";
+ const acctIsPhone=/^(?:\+?88)?01[3-9]\d{8}\b/.test(acctClean.replace(/[\s-]/g,""));
+ const labelName=txType==="bill-pay"&&acctClean&&!acctIsPhone&&/[A-Za-z\u0980-\u09FF]/.test(acctClean)
+  ?`Bill: ${acctClean}`
   :(knownName||customerPhone||`${provider==="nagad"?"Nagad":"bKash"} Auto`);
  const noteParts=[];
  if(boundOwn)noteParts.push(`Agent: ${boundOwn}`);
@@ -4739,7 +5294,7 @@ function parseMfsSmsText(rawSms,defaultProvider="bkash"){
 }
 function parseMfsSmsBatch(rawText,defaultProvider="bkash"){
  const blocks=String(rawText||"")
-  .split(/\n{2,}|(?=(?:You have received|Cash[\s-]*In|Cash[\s-]*Out|Send Money|Bill Pay|Pay Bill|Payment of|Payment Tk|Money Received|Mobile Recharge|B2B|ক্যাশ\s*ইন|ক্যাশ\s*আউট|সেন্ড\s*মানি|বিল\s*পে))/i)
+  .split(/\n{2,}|(?<=\n)(?=(?:nagad\b|bkash\b|নগদ|বিকাশ|You have received|Cash[\s-]*In|Cash[\s-]*Out|Send Money|Bill Pay|Pay Bill|Payment of|Payment Tk|Money Received|Mobile Recharge|B2B|ক্যাশ\s*ইন|ক্যাশ\s*আউট|সেন্ড\s*মানি|বিল\s*পে))/i)
   .flatMap(blk=>{
    const trimmed=blk.trim();
    if(!trimmed)return[];
@@ -4763,6 +5318,8 @@ function walletExistingTrxSet(provider){
  const list=provider==="nagad"?(moduleData.nagad||[]):(moduleData.bkash||[]);
  const set=new Set();
  list.forEach(item=>{
+  const sid=String(item.sourceId||"").trim();
+  if(item.sourceColl==="smsPaste"&&/^[A-Z0-9]{5,24}$/i.test(sid))set.add(sid.toUpperCase());
   const m=String(item.note||"").match(/TrxID:\s*([A-Z0-9]{5,24})/i);
   if(m)set.add(m[1].toUpperCase());
  });
@@ -5132,9 +5689,13 @@ async function importPastedWalletSms(prefix,{silentEmpty=false}={}){
  const parsed=parseMfsSmsBatch(raw,prefix);
  const statusEl=$(prefix+"-verify-status");
  if(!parsed.length){
-  if(!silentEmpty&&statusEl)statusEl.textContent=language==="en"
-   ?"Could not detect valid bKash/Nagad SMS transaction text. Check that Tk amount and type (Cash In, Cash Out, Payment, Send Money, Bill Pay) are included."
-   :"সঠিক বিকাশ/নগদ SMS পাওয়া যায়নি। SMS-এ Tk/টাকা পরিমাণ ও ধরন (Cash In, Cash Out, Payment, Send Money, Bill Pay) আছে কিনা দেখুন।";
+  const invalidErr=language==="en"
+   ?"Could not detect valid bKash/Nagad SMS transaction text. Check that Tk amount and type (Cash In, Cash Out, Payment, Send Money, Bill Pay) are included — nothing was added."
+   :"সঠিক বিকাশ/নগদ SMS পাওয়া যায়নি। SMS-এ টাকার পরিমাণ ও ধরন (Cash In, Cash Out, Payment, Send Money, Bill Pay) আছে কিনা দেখুন — কোনো এন্ট্রি যোগ হয়নি।";
+  if(!silentEmpty){
+   if(statusEl){statusEl.style.color="#dc2626";statusEl.textContent=invalidErr;}
+   showToast(invalidErr,"error",4500);
+  }
   return;
  }
  const seenBkash=walletExistingTrxSet("bkash"),seenNagad=walletExistingTrxSet("nagad");
@@ -5161,8 +5722,9 @@ async function importPastedWalletSms(prefix,{silentEmpty=false}={}){
  const msg=language==="en"
   ?`Auto-added ${added} transaction(s)${routeNote}${skipped?`, skipped ${skipped} duplicate TrxID`:""}.`
   :`${added}টি লেনদেন অটো যোগ হয়েছে${routeNote}${skipped?` (${skipped}টি ডুপ্লিকেট TrxID বাদ দেওয়া হয়েছে)`:""}।`;
- if(statusEl)statusEl.textContent=msg;
- if(added>0)showToast(msg,"success");
+ if(statusEl){statusEl.style.color=added>0?"#15803d":"#b45309";statusEl.textContent=msg;}
+ if(added>0)showToast(msg,"success",3800);
+ else if(skipped>0)showToast(msg,"warning",3800);
 }
 let walletPollTick=0;
 setInterval(()=>{
@@ -5475,7 +6037,7 @@ function renderDueStatementModalContent(accKey){
    <td><span class="due-status-pill ${isPay?"is-paid":"is-due"}">${escapeHtml(lbl)}</span></td>
    <td class="due-amt-due">${e._creditAmount>0?"৳"+e._creditAmount:"—"}</td>
    <td class="due-amt-paid">${e._paidAmount>0?"৳"+e._paidAmount:"—"}</td>
-   <td><strong>৳${e._runningBalance??0}</strong></td>
+   <td><strong>${(e._advanceAmount>0)?(language==="en"?`Advance ৳${e._advanceAmount}`:`অগ্রিম ৳${e._advanceAmount}`):`৳${e._runningBalance??0}`}</strong></td>
    <td>${renderPaymentBadgeHtml(isPay?(e.paymentMethod||"cash"):"due")}</td>
    <td>${escapeHtml(e.note||"")}</td>
    <td><div class="due-row-actions">
@@ -5680,7 +6242,9 @@ $("due-pay-form")?.addEventListener("submit",async e=>{
  const paymentMethod=normalizePaymentMethod($("due-pay-method")?.value||"cash");
  const note=String($("due-pay-note")?.value||"").trim();
  const dateRaw=$("due-pay-date")?.value||"";
- const paidAt=dateRaw&&!Number.isNaN(Date.parse(dateRaw))?new Date(dateRaw).toISOString():new Date().toISOString();
+ const nowDate=new Date();
+ const isCurrentMin=dateRaw===toLocalDateTimeValue(nowDate);
+ const paidAt=isCurrentMin?nowDate.toISOString():(dateRaw&&!Number.isNaN(Date.parse(dateRaw))?new Date(dateRaw).toISOString():nowDate.toISOString());
  if(!name||!(amount>0)){showToast(t("invalidAmount"),"warning");return}
  const receiptNo=window.SeraDueLedger?.generateReceiptNo?window.SeraDueLedger.generateReceiptNo("payment",paidAt):`PAY-${Date.now()}`;
  const btn=$("due-pay-submit-btn");if(btn)btn.disabled=true;
@@ -5799,7 +6363,97 @@ document.addEventListener("click",async e=>{
  }catch(err){alert(t("actionFailed")+err.message)}
 });
 
-function label(x,coll){if(coll==="computerServices"&&x==="type")return t("printType");return({name:t("name"),schoolName:t("schoolName"),phone:t("phone"),details:t("details"),price:t("price"),className:t("className"),fee:t("fee"),type:t("type"),qty:t("orderQuantity"),paymentMethod:t("paymentMethod")}[x]||x)}
+function label(x,coll){if(coll==="computerServices"&&x==="type")return t("printType");return({name:t("name"),schoolName:t("schoolName"),phone:t("phone"),details:t("details"),price:t("price"),className:t("className"),fee:t("fee"),type:t("type"),qty:t("orderQuantity"),advance:t("advanceAmount"),dueAmount:t("dueAmount"),status:t("orderStatus"),paymentMethod:t("paymentMethod")}[x]||x)}
+function serviceStatusLabel(v){return v==="done"?t("statusDone"):v==="delivered"?t("statusDelivered"):t("statusPending")}
+function buildServiceReceiptHtml(coll,id){
+ const item=getRecordArrayByColl(coll).find(x=>x.id===id);
+ if(!item)return"";
+ const total=Math.max(0,+item.price||+item.fee||0);
+ const adv=Math.max(0,+item.advance||0);
+ const due=item.dueAmount!=null?Math.max(0,+item.dueAmount||0):Math.max(0,total-adv);
+ const stat=serviceStatusLabel(item.status||"pending");
+ const title=coll==="computerServices"?t("computer"):coll==="schoolStudents"?t("school"):t("print");
+ const shopName=($("business-name")?.value||"").trim()||t("appTitle");
+ const shopPhone=($("business-phone")?.value||"").trim();
+ const shopAddr=($("business-address")?.value||"").trim();
+ const metaLine=[shopPhone?`মোবাইল: ${shopPhone}`:"",shopAddr].filter(Boolean).join(" · ");
+ return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>${escapeHtml(t("printReceipt"))} - ${escapeHtml(item.name||"Receipt")}</title><style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;padding:24px;color:#0f172a;max-width:600px;margin:0 auto;}h2{margin:0 0 4px;color:#1d4ed8;font-size:20px;}p{margin:4px 0;font-size:13px;color:#475569;}table{width:100%;border-collapse:collapse;margin:16px 0;}th,td{padding:9px 12px;border:1px solid #cbd5e1;text-align:left;font-size:13px;}th{background:#f1f5f9;color:#334155;width:36%;}.badge{padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;display:inline-block;background:#e2e8f0;color:#1e293b;}</style></head><body>
+ <h2>${escapeHtml(shopName)}</h2>
+ ${metaLine?`<p>${escapeHtml(metaLine)}</p>`:""}
+ <p><b>${escapeHtml(title)}</b> · ডিজিটাল রসিদ / চালান</p>
+ <p><b>${escapeHtml(t("date"))}:</b> ${escapeHtml(formatDate(item.createdAt||new Date().toISOString()))}</p>
+ <table>
+ <tr><th>${escapeHtml(t("name"))}</th><td><b>${escapeHtml(item.name||"N/A")}</b></td></tr>
+ ${item.schoolName?`<tr><th>${escapeHtml(t("schoolName"))}</th><td>${escapeHtml(item.schoolName)}</td></tr>`:""}
+ ${item.className?`<tr><th>${escapeHtml(t("class"))}</th><td>${escapeHtml(item.className)}</td></tr>`:""}
+ <tr><th>${escapeHtml(t("phone"))}</th><td>${escapeHtml(item.phone||"—")}</td></tr>
+ <tr><th>${escapeHtml(t("details"))}</th><td>${escapeHtml(item.details||item.type||item.schoolName||"—")}</td></tr>
+ <tr><th>${escapeHtml(t("price"))}</th><td><b>৳${total.toFixed(2)}</b></td></tr>
+ <tr><th>${escapeHtml(t("advanceAmount"))}</th><td>৳${adv.toFixed(2)}</td></tr>
+ <tr><th>${escapeHtml(t("dueAmount"))}</th><td><span style="color:${due>0?"#dc2626":"#16a34a"};font-weight:700">৳${due.toFixed(2)}</span></td></tr>
+ <tr><th>${escapeHtml(t("orderStatus"))}</th><td><span class="badge">${escapeHtml(stat)}</span></td></tr>
+ <tr><th>${escapeHtml(t("paymentMethod"))}</th><td>${escapeHtml(item.paymentMethod||"cash")}</td></tr>
+ </table>
+ <p style="margin-top:28px;text-align:center;font-size:12px;color:#64748b;">ধন্যবাদ! পুনরায় আসার আমন্ত্রণ।</p>
+ </body></html>`;
+}
+function printServiceReceipt(coll,id){
+ const html=buildServiceReceiptHtml(coll,id);
+ if(!html)return;
+ const iframe=document.createElement("iframe");
+ iframe.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+ document.body.appendChild(iframe);
+ const docRef=iframe.contentWindow?.document;
+ if(!docRef){iframe.remove();return;}
+ docRef.open();
+ docRef.write(html);
+ docRef.close();
+ setTimeout(()=>{
+  try{iframe.contentWindow?.focus();iframe.contentWindow?.print();}catch{}
+  setTimeout(()=>{try{iframe.remove()}catch{}},3000);
+ },180);
+}
+function downloadServiceReceipt(coll,id){
+ const html=buildServiceReceiptHtml(coll,id);
+ if(!html)return;
+ const fileName=`receipt-${coll}-${String(id||"item").slice(0,12)}.html`;
+ const blob=new Blob([html],{type:"text/html;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=fileName;a.style.display="none";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);
+ showToast(language==="en"?`Receipt downloaded: ${fileName}`:`রসিদ ডাউনলোড হয়েছে: ${fileName}`,"success",3200);
+}
+document.addEventListener("click",e=>{
+ const printBtn=e.target.closest(".receipt-print-btn");
+ if(printBtn){printServiceReceipt(printBtn.dataset.receiptColl,printBtn.dataset.receiptId);return;}
+ const dlBtn=e.target.closest(".receipt-download-btn");
+ if(dlBtn){downloadServiceReceipt(dlBtn.dataset.receiptColl,dlBtn.dataset.receiptId);}
+});
+document.addEventListener("change",async e=>{
+ const sel=e.target.closest(".service-status-select");
+ if(!sel)return;
+ const coll=sel.dataset.coll||"",id=sel.dataset.id||"",val=sel.value||"pending";
+ if(!coll||!id||!requireLogin())return;
+ const prevVal=sel.dataset.prevVal||"pending";
+ sel.disabled=true;
+ try{
+  await updateDoc(doc(db,coll,id),{status:val});
+  sel.dataset.prevVal=val;
+  showToast(language==="en"?`Status updated: ${serviceStatusLabel(val)}`:`অবস্থা আপডেট হয়েছে: ${serviceStatusLabel(val)}`,"success",2600);
+ }catch(err){
+  sel.value=prevVal;
+  showToast(t("actionFailed")+(err?.message||"Error"),"error",4500);
+ }finally{
+  sel.disabled=false;
+ }
+});
+function renderStatusSelectHtml(coll,id,currentStatus){
+ const st=["pending","done","delivered"].includes(currentStatus)?currentStatus:"pending";
+ return `<select class="service-status-select" data-coll="${escapeHtml(coll)}" data-id="${escapeHtml(id)}" data-prev-val="${st}" aria-label="${escapeHtml(t("orderStatus"))}" style="min-height:30px;padding:3px 6px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px"><option value="pending"${st==="pending"?" selected":""}>${escapeHtml(t("statusPending"))}</option><option value="done"${st==="done"?" selected":""}>${escapeHtml(t("statusDone"))}</option><option value="delivered"${st==="delivered"?" selected":""}>${escapeHtml(t("statusDelivered"))}</option></select>`;
+}
+
 function isPageBasedComputerService(name){return /Printing|Photocopy|Typing and Printing|All Print/.test(name)}
 function updateComputerPrice(){
  const pageBased=isPageBasedComputerService($("cs-name").value),colorSelect=$("cs-color"),quantityInput=$("cs-qty"),priceInput=$("cs-price");
@@ -6195,11 +6849,15 @@ function showPage(page){
   });
   targetPageEl.classList.add("active");
  }
+ window.scrollTo({top:0,behavior:"instant"});
+ const mainContentEl=document.querySelector(".main-content");
+ if(mainContentEl)mainContentEl.scrollTop=0;
  activePageId=page;
  if(currentEntryStage==="app")syncEntryUrl("app",page);
  if(page==="online-products"){const df=$("online-district-filter");if(df){if(!df.value)df.value="all";loadOnlineProducts(df.value);}}
  if(page==="bkash"||page==="nagad")syncWalletWebhookLink({forceSync:false});
  if(page==="product-photos"&&lastScannedBarcode)showProductPhotoSearch(lastScannedBarcode);
+ if(page==="studio-hub"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
  if(page==="cloud")loadCloudStorage();
  if(page==="ai-agent"){initJarvisView();updateJarvisLiveBar();}
  if(page==="settings")loadAccountSecurity();
@@ -6210,9 +6868,33 @@ const initialLocInfo=parseBranchAndPageFromLocation();
 showPage(initialLocInfo.page&&$("page-"+initialLocInfo.page)?initialLocInfo.page:"dashboard");
 setTimeout(()=>{if(!authInitialSettled)return;dismissBootLoader();},350);
 
-$("search-input").addEventListener("input",e=>{
- const q=e.target.value.toLowerCase().trim();if(!q){renderDashboardTable(productsData);return}
- renderDashboardTable(productsData.filter(p=>(p.name+" "+p.category).toLowerCase().includes(q)));
+function applyGlobalSearch(rawQuery){
+ activeGlobalSearchQuery=String(rawQuery||"").trim();
+ const q=activeGlobalSearchQuery.toLowerCase();
+ if(!q){
+  renderDashboardTable(productsData);
+  renderProductPages("");
+  renderSalesHistory(salesData,"");
+  return;
+ }
+ const filteredProducts=productsData.filter(p=>`${p.name||""} ${p.category||""} ${p.barcode||""}`.toLowerCase().includes(q));
+ if(!filteredProducts.length&&tableBody){
+  tableBody.innerHTML=`<tr><td colspan="7" class="center">${escapeHtml(t("searchNoMatch").replace("{q}",activeGlobalSearchQuery))} <button type="button" class="small-btn clear-global-search-btn">${escapeHtml(t("clearSearchBtn"))}</button></td></tr>`;
+ }else{
+  renderDashboardTable(filteredProducts);
+ }
+ renderProductPages(q);
+ renderSalesHistory(salesData,q);
+}
+$("search-input").addEventListener("input",e=>applyGlobalSearch(e.target.value));
+$("search-input").addEventListener("keydown",e=>{
+ if(e.key==="Enter"){
+  e.preventDefault();
+  applyGlobalSearch(e.target.value);
+  if(activePageId!=="dashboard"&&activePageId!=="products"&&activePageId!=="electronics"){
+   showPage("products");
+  }
+ }
 });
 
 function formatPdfNumber(value){
@@ -7595,7 +8277,7 @@ async function executeSingleWorkspaceAction(action){
     if(period==="month")return dt.getFullYear()===ty&&dt.getMonth()===tm;
     return dt.getFullYear()===ty&&dt.getMonth()===tm&&dt.getDate()===td;
    };
-   const filteredSales=salesData.filter(s=>inPeriod(s.createdAt));
+   const filteredSales=salesData.filter(s=>inPeriod(s.date||s.createdAt));
    const salesTotal=filteredSales.reduce((s,x)=>s+(+x.sellPrice||0),0);
    const profitTotal=filteredSales.reduce((s,x)=>s+(+x.profit||0),0);
    const compTotal=(moduleData.computerServices||[]).filter(c=>inPeriod(c.createdAt)).reduce((s,x)=>s+(+x.price||0),0);
@@ -8402,9 +9084,13 @@ function buildJarvisContext(){
  const totalDue=getDueLedgerTotalOutstanding();
  const now=new Date(),ty=now.getFullYear(),tm=now.getMonth(),td=now.getDate();
  const isTodayIso=iso=>{const d=new Date(iso||0);return !Number.isNaN(d.getTime())&&d.getFullYear()===ty&&d.getMonth()===tm&&d.getDate()===td};
- const todaySalesList=salesData.filter(s=>isTodayIso(s.createdAt));
+ const isMonthIso=iso=>{const d=new Date(iso||0);return !Number.isNaN(d.getTime())&&d.getFullYear()===ty&&d.getMonth()===tm};
+ const todaySalesList=salesData.filter(s=>isTodayIso(s.date||s.createdAt));
+ const monthSalesList=salesData.filter(s=>isMonthIso(s.date||s.createdAt));
  const todaySales=todaySalesList.reduce((sum,s)=>sum+(+s.sellPrice||0),0);
  const todayProfit=todaySalesList.reduce((sum,s)=>sum+(+s.profit||0),0);
+ const monthSales=monthSalesList.reduce((sum,s)=>sum+(+s.sellPrice||0),0);
+ const monthProfit=monthSalesList.reduce((sum,s)=>sum+(+s.profit||0),0);
  const totalSales=salesData.reduce((sum,s)=>sum+(+s.sellPrice||0),0);
  const totalProfit=salesData.reduce((sum,s)=>sum+(+s.profit||0),0);
  const cashSalesTotal=salesData.filter(s=>normalizePaymentMethod(s.paymentMethod||"cash")==="cash").reduce((sum,s)=>sum+(+s.sellPrice||0),0);
@@ -8429,8 +9115,12 @@ function buildJarvisContext(){
   totalStock:productsData.reduce((sum,p)=>sum+(+p.stock||0),0),
   lowStockProducts:lowStock,
   salesCount:salesData.length,
+  todaySalesCount:todaySalesList.length,
   todaySales,
   todayProfit,
+  monthSalesCount:monthSalesList.length,
+  monthSales,
+  monthProfit,
   totalSales,
   cashSalesTotal,
   bkashSalesTotal,
@@ -8527,7 +9217,17 @@ function renderJarvisMessages(){
      });
      if(srcWrap.childNodes.length)item.appendChild(srcWrap);
     }
-    appendActionResultsBox(item,msg.actionResults);
+    if(Array.isArray(msg.actionResults)&&msg.actionResults.length){
+     const normalizedReply=String(msg.text||"").trim();
+     const distinctResults=msg.actionResults.filter(r=>{
+      const hasExtras=Boolean(r?.actionUrl||r?.copyText||r?.shareText||r?.downloadContent);
+      const rTxt=String(r?.text||"").trim();
+      if(hasExtras)return true;
+      if(!rTxt)return false;
+      return !normalizedReply||(!normalizedReply.includes(rTxt)&&normalizedReply!==rTxt);
+     });
+     if(distinctResults.length)appendActionResultsBox(item,distinctResults);
+    }
     box.appendChild(item);
    });
    box.scrollTop=box.scrollHeight;
@@ -8845,7 +9545,7 @@ function tryLocalJarvisFallback(message,ctx={}){
 
  // 4. Profit-loss / Sales / Business Summary
  if(/(profit|loss|summary|revenue|sales?|লাভ|ক্ষতি|সারসংক্ষেপ|হিসাব|আয়|রিপোর্ট|বিক্রি|সেল|lav\s*khoti|hisab|bikri)/i.test(norm)&&!/প্রিন্ট|ফটোকপি|বিকাশ|নগদ|bkash|bikash|nagad|nogod|print|photocopy|fhotocopy|বাকি|baki|bakir|due|যোগ\s*করো|বিক্রি\s*করো|sell\s+|likho|lekho|কিভাবে|কীভাবে|উপায়|টিপস|আইডিয়া|বাড়াবো|কেন|how\s+to|tips|advice|why/i.test(norm)){
-  const period=/month|মাস|mas/i.test(norm)?"month":(/all|সর্বমোট|সব|মোট|sob|mot/i.test(norm)?"all":"today");
+  const period=/আজ|today|ajke|aj\b/i.test(norm)?"today":(/month|মাস|mas|এই\s*মাস/i.test(norm)?"month":(/all|সর্বমোট|সব|মোট|total|sob|mot/i.test(norm)?"all":"today"));
   return {reply:"",actions:[{name:"getBusinessSummary",args:{period}}],label:isEnLang?"Local Co-Pilot":"লোকাল কো-পাইলট"};
  }
 
@@ -10990,13 +11690,6 @@ document.querySelectorAll("#dash-chart-range-tabs .dash-range-btn").forEach(btn=
  });
 });
 
-$("top-cloud-btn")?.addEventListener("click",()=>{
- if(isPageAllowedInShop("cloud",currentShopType||"studio"))showPage("cloud");
- else{
-  showPage("settings");
-  $("settings-apk-builder-section")?.scrollIntoView({behavior:"smooth",block:"center"});
- }
-});
 $("dash-cloud-btn")?.addEventListener("click",()=>{
  if(isPageAllowedInShop("cloud",currentShopType||"studio"))showPage("cloud");
  else showPage("bkash");
@@ -11099,9 +11792,13 @@ function renderAdminIncomeChart(data){
  const buckets=aggregateAdminChartBuckets(adChartRange,data);
  const W=640,H=215,padL=44,padR=20,padT=18,padB=32;
  const plotW=W-padL-padR,plotH=H-padT-padB;
- const rawMax=Math.max(10000,...buckets.map(b=>Math.max(b.income,b.expense)));
- const stepVal=Math.pow(10,Math.floor(Math.log10(rawMax)));
- const niceMax=Math.ceil(rawMax/stepVal)*stepVal;
+ const dataMax=Math.max(0,...buckets.map(b=>Math.max(b.income,b.expense)));
+ if(dataMax<=0){
+  svg.innerHTML=`<text x="${(W/2).toFixed(1)}" y="${(H/2).toFixed(1)}" class="ad-chart-axis" text-anchor="middle" style="font-size:14px">${language==="en"?"No transaction data yet":"কোনো লেনদেনের তথ্য নেই"}</text>`;
+  return;
+ }
+ const stepVal=Math.pow(10,Math.floor(Math.log10(dataMax)));
+ const niceMax=Math.ceil((dataMax*1.12)/stepVal)*stepVal;
  const yPos=v=>padT+plotH-(Math.max(0,v)/niceMax)*plotH;
  const xPos=i=>padL+(buckets.length>1?(i/(buckets.length-1))*plotW:plotW/2);
  const smoothCurve=pts=>{
@@ -11242,12 +11939,24 @@ function renderAdminCosmicDashboard(data){
  const bellTotal=lowStockCount+flagCount+secAlerts+(Number(sub.expiredCount)||0);
  if($("ad-bell-count"))$("ad-bell-count").textContent=String(bellTotal);
 
- const loadPct=Math.min(94,Math.max(18,Math.round(24+(c.totalFiles||0)*0.4+(sys.activeRequests||0)*3)));
- const memPct=Math.min(92,Math.max(24,Math.round(36+((c.usedBytes||0)/(1024*1024*100)))));
- if($("ad-sys-load-bar"))$("ad-sys-load-bar").style.width=`${loadPct}%`;
- if($("ad-sys-load-val"))$("ad-sys-load-val").textContent=`${loadPct}%`;
- if($("ad-sys-mem-bar"))$("ad-sys-mem-bar").style.width=`${memPct}%`;
- if($("ad-sys-mem-val"))$("ad-sys-mem-val").textContent=`${memPct}%`;
+ const realMetrics=sys.metrics&&typeof sys.metrics==="object"?sys.metrics:null;
+ const loadRow=$("ad-sys-load-row"),memRow=$("ad-sys-mem-row");
+ if(realMetrics&&typeof realMetrics.cpuPct==="number"){
+  const loadPct=Math.min(100,Math.max(0,Math.round(realMetrics.cpuPct)));
+  if(loadRow)loadRow.hidden=false;
+  if($("ad-sys-load-bar"))$("ad-sys-load-bar").style.width=`${loadPct}%`;
+  if($("ad-sys-load-val"))$("ad-sys-load-val").textContent=`${loadPct}%`;
+ }else{
+  if(loadRow)loadRow.hidden=true;
+ }
+ if(realMetrics&&typeof realMetrics.memPct==="number"){
+  const memPct=Math.min(100,Math.max(0,Math.round(realMetrics.memPct)));
+  if(memRow)memRow.hidden=false;
+  if($("ad-sys-mem-bar"))$("ad-sys-mem-bar").style.width=`${memPct}%`;
+  if($("ad-sys-mem-val"))$("ad-sys-mem-val").textContent=`${memPct}%`;
+ }else{
+  if(memRow)memRow.hidden=true;
+ }
 
  renderAdminIncomeChart(d);
 

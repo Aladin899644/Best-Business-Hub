@@ -2,8 +2,9 @@
   var extRe = /(?:chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\//i;
   window.addEventListener("error", function (ev) {
     var src = String((ev && ev.filename) || "");
+    var msg = String((ev && ev.message) || "");
     var stack = String((ev && ev.error && ev.error.stack) || "");
-    if (extRe.test(src) || extRe.test(stack)) {
+    if (extRe.test(src) || extRe.test(stack) || extRe.test(msg)) {
       ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
     }

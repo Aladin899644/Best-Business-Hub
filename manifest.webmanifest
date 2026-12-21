@@ -7,33 +7,33 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#f5f7fb",
-  "theme_color": "#111a2e",
+  "background_color": "#07194b",
+  "theme_color": "#07194b",
   "categories": ["business", "finance", "productivity"],
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "app-icon-192.png",
+      "src": "/app-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "app-icon-512.png",
+      "src": "/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "app-icon-maskable-512.png",
+      "src": "/app-icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "app-icon.svg",
+      "src": "/app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -44,15 +44,15 @@
       "name": "JARVIS AI সহায়ক",
       "short_name": "JARVIS AI",
       "description": "সরাসরি JARVIS ভয়েস ও টেক্সট কমান্ড সেন্টার খুলুন",
-      "url": "./?jarvis=1#ai-agent",
-      "icons": [{ "src": "app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "/?jarvis=1#ai-agent",
+      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "বাকি খাতা",
       "short_name": "বাকি খাতা",
       "description": "কাস্টমারের বাকি হিসাব দেখুন",
-      "url": "./#due",
-      "icons": [{ "src": "app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "/#due",
+      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

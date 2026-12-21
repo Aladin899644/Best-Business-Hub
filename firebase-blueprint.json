@@ -48,6 +48,9 @@
         "qty": { "type": "number" },
         "details": { "type": "string", "maxLength": 500 },
         "price": { "type": "number" },
+        "advance": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "done", "delivered"] },
         "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
       },
@@ -64,6 +67,9 @@
         "phone": { "type": "string", "maxLength": 32 },
         "className": { "type": "string", "maxLength": 80 },
         "fee": { "type": "number" },
+        "advance": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "done", "delivered"] },
         "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
         "answers": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
@@ -111,6 +117,9 @@
         "type": { "type": "string", "maxLength": 120 },
         "qty": { "type": "number" },
         "price": { "type": "number" },
+        "advance": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "done", "delivered"] },
         "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "due"] },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
       },

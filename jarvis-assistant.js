@@ -4,7 +4,7 @@
   // ── Persistent State ────────────────────────────────────────────────────────
   let bridge = null;
   let hudState = "idle";
-  let muted = false;
+  let muted = true;
   let isSpeakingNow = false;
   let speechSeqId = 0;
   let currentAudio = null;
@@ -108,6 +108,7 @@
   let metricsTimer = null;
   const netSamples = new Array(60).fill(0);
   let lastMetrics = { cpuPct: 0, memPct: 0, diskPct: 0, loadAvg: 0, netKbs: 0, uptimeSec: 0, procCount: 0, platform: "LINUX", cores: 1 };
+  let metricsLoaded = false;
   let reactorSpin = 0;
   let hudPhase = 0;
   let blinkPhase = 1;
@@ -459,7 +460,23 @@
     ctx.fillText(label, cx, cy + r * 0.72);
   }
 
+  function setTelemetryVisibility(visible) {
+    const sysPanel = document.querySelector('.m58-panel[data-panel="systems"]');
+    const netPanel = document.querySelector('.m58-panel[data-panel="network"]');
+    if (sysPanel) sysPanel.hidden = !visible;
+    if (netPanel) netPanel.hidden = !visible;
+    ["m58-row-uptime", "m58-row-temp", "m58-row-proc", "m58-row-net"].forEach((id) => {
+      const row = $(id)?.closest(".m58-data-row");
+      if (row) row.hidden = !visible;
+    });
+  }
+
   function refreshAllGauges() {
+    if (!metricsLoaded) {
+      setTelemetryVisibility(false);
+      return;
+    }
+    setTelemetryVisibility(true);
     drawRingGauge($("m58-gauge-cpu"), lastMetrics.cpuPct, "CPU", `${Math.round(lastMetrics.cpuPct)}%`);
     drawRingGauge($("m58-gauge-mem"), lastMetrics.memPct, "MEM", `${Math.round(lastMetrics.memPct)}%`);
     const loadPct = Math.min(100, (lastMetrics.loadAvg / Math.max(1, lastMetrics.cores || 1)) * 100);
@@ -516,8 +533,16 @@
     try {
       const headers = typeof bridge?.getAuthHeaders === "function" ? await bridge.getAuthHeaders() : {};
       const res = await fetch("/api/system/metrics", { cache: "no-store", headers });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!metricsLoaded) setTelemetryVisibility(false);
+        return;
+      }
       const m = await res.json();
+      if (!m || typeof m !== "object" || typeof m.cpuPct !== "number") {
+        if (!metricsLoaded) setTelemetryVisibility(false);
+        return;
+      }
+      metricsLoaded = true;
       lastMetrics = m;
       netSamples.push(Number(m.netKbs) || 0);
       if (netSamples.length > 60) netSamples.shift();
@@ -529,14 +554,18 @@
       if ($("m58-net-code")) $("m58-net-code").textContent = netLabel;
       if ($("m58-row-net")) $("m58-row-net").textContent = netLabel;
       if ($("m58-row-temp")) $("m58-row-temp").textContent = `${m.loadAvg} (${m.cores}C)`;
-      if ($("m58-row-proc")) $("m58-row-proc").textContent = m.procCount ? String(m.procCount) : "--";
+      if ($("m58-row-proc")) $("m58-row-proc").textContent = m.procCount ? String(m.procCount) : "";
+      const procRow = $("m58-row-proc")?.closest(".m58-data-row");
+      if (procRow) procRow.hidden = !m.procCount;
       if ($("m58-row-os")) $("m58-row-os").textContent = m.platform || "LINUX";
 
       const up = Number(m.uptimeSec) || 0;
       const hrs = Math.floor(up / 3600);
       const mins = Math.floor((up % 3600) / 60);
       if ($("m58-row-uptime")) $("m58-row-uptime").textContent = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
-    } catch {}
+    } catch {
+      if (!metricsLoaded) setTelemetryVisibility(false);
+    }
   }
 
   // ── 3D Projection Math & Centerpiece Renderers (Reactor3D + HoloAvatar) ─────
@@ -947,18 +976,20 @@
     const voiceLabel = String(ttsVoice || "PRADEEP").split("-").pop().replace("Neural", "").toUpperCase();
     if ($("m58-row-voice")) $("m58-row-voice").textContent = voiceLabel;
 
+    const isListening = Boolean(!muted && (recognition || wakeRecognition));
     const stripMic = $("m58-strip-mic");
     const muteBtn = $("m58-mute-btn");
     const muteLbl = $("m58-mute-label");
     if (stripMic) {
-      stripMic.textContent = muted ? "MIC · MUTED" : "MIC · LIVE";
-      stripMic.className = muted ? "is-red" : "is-green";
+      stripMic.textContent = isListening ? "MIC · LIVE" : (muted ? "MIC · OFF" : "MIC · READY");
+      stripMic.className = isListening ? "is-green" : "is-red";
     }
     if (muteBtn) {
-      muteBtn.classList.toggle("is-live", !muted);
-      muteBtn.classList.toggle("is-muted", muted);
+      muteBtn.classList.toggle("is-live", isListening);
+      muteBtn.classList.toggle("is-muted", !isListening);
+      muteBtn.setAttribute("aria-pressed", isListening ? "true" : "false");
     }
-    if (muteLbl) muteLbl.textContent = muted ? "MIC MUTED" : "MIC ACTIVE";
+    if (muteLbl) muteLbl.textContent = isListening ? "MIC LIVE" : (muted ? "MIC OFF" : "MIC READY");
   }
 
   // ── Audio Chime, TTS & Microphone Reactive Loop ─────────────────────────────
@@ -1275,13 +1306,14 @@
       $("jarvis-mic-btn")?.classList.remove("is-recording");
       activeVoiceButton?.classList.remove("is-recording");
       stopAudioReactiveMic();
+      muted = true;
+      syncStatusStripAndIdentity();
       const spoken = finalTranscript.trim();
       if (spoken) {
         if (activeVoiceTargetInput) activeVoiceTargetInput.value = "";
         bridge?.sendMessage?.(spoken, { forceVoice: true });
       } else {
-        setState(alwaysOnEnabled ? "standby" : "idle");
-        if (alwaysOnEnabled) window.setTimeout(() => ensureWakeListener(), 220);
+        setState(alwaysOnEnabled && !muted ? "standby" : "idle");
       }
     };
 
@@ -1290,10 +1322,12 @@
       $("jarvis-mic-btn")?.classList.remove("is-recording");
       activeVoiceButton?.classList.remove("is-recording");
       stopAudioReactiveMic();
-      setState(alwaysOnEnabled ? "standby" : "idle");
+      muted = true;
+      syncStatusStripAndIdentity();
+      setState("idle");
     };
 
-    try { rec.start(); } catch { recognition = null; }
+    try { rec.start(); syncStatusStripAndIdentity(); } catch { recognition = null; muted = true; syncStatusStripAndIdentity(); }
   }
 
   // ── Wake Word / Always-On Standby ───────────────────────────────────────────
@@ -1951,9 +1985,11 @@
       if (muted) {
         if (recognition) { try { recognition.stop(); } catch {} }
         pauseWakeListener();
+      } else {
+        toggleVoiceCapture();
       }
       syncStatusStripAndIdentity();
-      setState(alwaysOnEnabled ? "standby" : "idle");
+      setState(alwaysOnEnabled && !muted ? "standby" : "idle");
     });
 
     $("m58-interrupt-btn")?.addEventListener("click", () => {
@@ -2151,12 +2187,8 @@
     if (!metricsTimer) metricsTimer = window.setInterval(pollSystemMetrics, 3500);
     window.requestAnimationFrame(renderHudFrame);
 
-    if (alwaysOnEnabled) {
-      setState("standby");
-      document.addEventListener("pointerdown", () => { if (alwaysOnEnabled) ensureWakeListener(); }, { once: true });
-    } else {
-      setState("idle");
-    }
+    setState("idle");
+    syncStatusStripAndIdentity();
 
     if (bridge?.getUser?.()) {
       window.setTimeout(() => { loadRemotePairing(false).catch(() => {}); }, 1200);

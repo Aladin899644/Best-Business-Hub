@@ -1,0 +1,349 @@
+import { FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
+import { loadImage } from "./canvasService";
+
+const LOCAL_BUNDLED_MODEL_URL = "/mediapipe/selfie_segmenter.tflite";
+const LOCAL_MODEL_PROXY_URL = "/api/hub/bg-model";
+const REMOTE_MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+
+const GSTATIC_WASM_BASE = "https://www.gstatic.com/mediapipe/tasks-vision/1.5.0";
+
+// Native input size of selfie_segmenter.tflite is 256x256 -> avoids wasted CPU downscaling in WASM
+const DETECT_MAX_SIDE = 256;
+// 1024px output is still >2x full BD passport 300 DPI (413x531 px) while cutting PNG encode time by ~60%
+const OUTPUT_MAX_SIDE = 1024;
+
+let cachedSegmenter: ImageSegmenter | null = null;
+let cachedModelBytes: Uint8Array | null = null;
+let loadingPromise: Promise<ImageSegmenter> | null = null;
+
+// Cache last segmentation mask so re-applying edge softness takes <15 ms without re-running AI
+let lastMaskCache: {
+  key: string;
+  maskW: number;
+  maskH: number;
+  probs: Float32Array;
+  srcCanvas: HTMLCanvasElement;
+} | null = null;
+
+function makeImageKey(dataUrl: string): string {
+  const len = dataUrl.length;
+  return `${len}:${dataUrl.slice(0, 64)}:${dataUrl.slice(Math.max(0, len - 64))}`;
+}
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+  onLateResolve?: (val: T) => void
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(message));
+    }, ms);
+
+    promise.then(
+      (val) => {
+        if (settled) {
+          onLateResolve?.(val);
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function fetchBytesWithTimeout(url: string, timeoutMs: number): Promise<Uint8Array> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength < 10000) throw new Error("মডেল ফাইল অসম্পূর্ণ।");
+    return new Uint8Array(buf);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function getModelBytes(): Promise<Uint8Array> {
+  if (cachedModelBytes) return cachedModelBytes;
+
+  for (const url of [LOCAL_BUNDLED_MODEL_URL, LOCAL_MODEL_PROXY_URL, REMOTE_MODEL_URL]) {
+    try {
+      const bytes = await fetchBytesWithTimeout(url, url.startsWith("/") ? 6000 : 10000);
+      cachedModelBytes = bytes;
+      return bytes;
+    } catch {
+      // Try next source
+    }
+  }
+  throw new Error("AI মডেল প্রস্তুত করা যায়নি। পেজটি রিলোড করে আবার চেষ্টা করুন।");
+}
+
+async function createCpuSegmenter(
+  wasmBase: string,
+  modelBytes: Uint8Array,
+  timeoutMs: number
+): Promise<ImageSegmenter> {
+  const vision = await withTimeout(
+    FilesetResolver.forVisionTasks(wasmBase),
+    6000,
+    "AI রানটাইম প্রস্তুত করতে সময় বেশি লেগেছে।"
+  );
+
+  const createPromise = ImageSegmenter.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetBuffer: modelBytes.slice(),
+      delegate: "CPU"
+    },
+    runningMode: "IMAGE",
+    outputCategoryMask: false,
+    outputConfidenceMasks: true
+  });
+
+  return withTimeout(
+    createPromise,
+    timeoutMs,
+    "AI ইঞ্জিন চালু হতে সময় বেশি লেগেছে।",
+    (lateSeg) => {
+      try {
+        lateSeg.close();
+      } catch {
+        // Ignore cleanup errors for late instances
+      }
+    }
+  );
+}
+
+async function getSegmenter(): Promise<ImageSegmenter> {
+  if (cachedSegmenter) return cachedSegmenter;
+  if (loadingPromise) return loadingPromise;
+
+  loadingPromise = (async () => {
+    try {
+      const modelBytes = await getModelBytes();
+      const localWasmBase = `${window.location.origin}/mediapipe/wasm`;
+
+      try {
+        const seg = await createCpuSegmenter(localWasmBase, modelBytes, 15000);
+        cachedSegmenter = seg;
+        return seg;
+      } catch (localErr) {
+        console.warn("[bg-removal] Local WASM failed, trying official Google CDN:", localErr);
+        try {
+          const seg = await createCpuSegmenter(GSTATIC_WASM_BASE, modelBytes, 15000);
+          cachedSegmenter = seg;
+          return seg;
+        } catch (cdnErr) {
+          console.error("[bg-removal] Both WASM sources failed:", cdnErr);
+          throw new Error(
+            "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। পেজটি রিলোড করে আবার চেষ্টা করুন।"
+          );
+        }
+      }
+    } finally {
+      loadingPromise = null;
+    }
+  })();
+
+  return loadingPromise;
+}
+
+/**
+ * Silently warms up the free browser-side AI segmenter in the background when Photo Studio BD opens.
+ */
+export function preloadFreeAiBgRemover(): void {
+  if (cachedSegmenter || loadingPromise) return;
+  void getSegmenter().catch(() => {
+    // Silent background preload; errors surface honestly only on click
+  });
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function shouldInvertMask(maskData: Float32Array, width: number, height: number): boolean {
+  if (width < 8 || height < 8) return false;
+  const samplePatchAvg = (x0: number, y0: number, w: number, h: number): number => {
+    let sum = 0;
+    let count = 0;
+    for (let y = y0; y < Math.min(height, y0 + h); y += 1) {
+      for (let x = x0; x < Math.min(width, x0 + w); x += 1) {
+        sum += maskData[y * width + x];
+        count += 1;
+      }
+    }
+    return count > 0 ? sum / count : 0;
+  };
+
+  const p = Math.max(2, Math.floor(Math.min(width, height) * 0.08));
+  const corners =
+    (samplePatchAvg(0, 0, p, p) +
+      samplePatchAvg(width - p, 0, p, p) +
+      samplePatchAvg(0, height - p, p, p) +
+      samplePatchAvg(width - p, height - p, p, p)) /
+    4;
+  const center = samplePatchAvg(
+    Math.floor(width * 0.35),
+    Math.floor(height * 0.3),
+    Math.floor(width * 0.3),
+    Math.floor(height * 0.4)
+  );
+
+  return corners > center + 0.15;
+}
+
+function compositeCutout(
+  srcCanvas: HTMLCanvasElement,
+  maskW: number,
+  maskH: number,
+  probs: Float32Array,
+  edgeSoftness: number
+): string {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = maskW;
+  maskCanvas.height = maskH;
+  const maskCtx = maskCanvas.getContext("2d");
+  if (!maskCtx) throw new Error("মাস্ক ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+
+  const maskImgData = maskCtx.createImageData(maskW, maskH);
+  const md = maskImgData.data;
+
+  const spread = 0.08 + (edgeSoftness / 100) * 0.28;
+  const edge0 = Math.max(0.05, 0.5 - spread);
+  const edge1 = Math.min(0.95, 0.5 + spread);
+
+  for (let i = 0; i < probs.length; i += 1) {
+    const alpha = Math.round(smoothstep(edge0, edge1, probs[i]) * 255);
+    const px = i * 4;
+    md[px] = 255;
+    md[px + 1] = 255;
+    md[px + 2] = 255;
+    md[px + 3] = alpha;
+  }
+  maskCtx.putImageData(maskImgData, 0, 0);
+
+  // Soft-blur on the tiny 256px mask canvas (<2 ms) instead of the huge full-res canvas (1-4 s!)
+  const blurRadius = Math.max(0.4, (edgeSoftness / 100) * 1.3);
+  const blurredMask = document.createElement("canvas");
+  blurredMask.width = maskW;
+  blurredMask.height = maskH;
+  const bmCtx = blurredMask.getContext("2d");
+  if (!bmCtx) throw new Error("মাস্ক ব্লার তৈরি ব্যর্থ হয়েছে।");
+  bmCtx.filter = `blur(${blurRadius.toFixed(2)}px)`;
+  bmCtx.drawImage(maskCanvas, 0, 0);
+  bmCtx.filter = "none";
+
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const outCtx = outCanvas.getContext("2d");
+  if (!outCtx) throw new Error("আউটপুট ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+
+  outCtx.drawImage(srcCanvas, 0, 0, w, h);
+  outCtx.imageSmoothingEnabled = true;
+  outCtx.imageSmoothingQuality = "high";
+  outCtx.globalCompositeOperation = "destination-in";
+  outCtx.drawImage(blurredMask, 0, 0, w, h);
+  outCtx.globalCompositeOperation = "source-over";
+
+  return outCanvas.toDataURL("image/png");
+}
+
+/**
+ * Fast, 100% Free Client-Side AI Background Removal using Google MediaPipe Selfie Segmenter.
+ * Zero API key, zero server cost, zero credits.
+ */
+export async function removeBackgroundFreeAI(
+  imageDataUrl: string,
+  options?: {
+    edgeSoftness?: number; // 0..100 (default 45)
+    onProgress?: (label: string) => void;
+  }
+): Promise<string> {
+  const onProgress = options?.onProgress;
+  const edgeSoftness = Math.max(10, Math.min(90, options?.edgeSoftness ?? 45));
+  const key = makeImageKey(imageDataUrl);
+
+  // Instant re-composite when adjusting edge softness on the same photo (<15 ms!)
+  if (lastMaskCache && lastMaskCache.key === key) {
+    onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
+    return compositeCutout(
+      lastMaskCache.srcCanvas,
+      lastMaskCache.maskW,
+      lastMaskCache.maskH,
+      lastMaskCache.probs,
+      edgeSoftness
+    );
+  }
+
+  onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
+
+  // Load segmenter and image in parallel for maximum speed
+  const [segmenter, img] = await Promise.all([getSegmenter(), loadImage(imageDataUrl)]);
+
+  const scale = Math.min(1, OUTPUT_MAX_SIDE / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const srcCtx = srcCanvas.getContext("2d");
+  if (!srcCtx) throw new Error("ক্যানভাস তৈরি করা যায়নি।");
+  srcCtx.drawImage(img, 0, 0, w, h);
+
+  // Feed compact 256px canvas matching selfie_segmenter's native input resolution
+  const dScale = Math.min(1, DETECT_MAX_SIDE / Math.max(w, h));
+  const dw = Math.max(1, Math.round(w * dScale));
+  const dh = Math.max(1, Math.round(h * dScale));
+  const detectCanvas = document.createElement("canvas");
+  detectCanvas.width = dw;
+  detectCanvas.height = dh;
+  const detectCtx = detectCanvas.getContext("2d");
+  if (!detectCtx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  detectCtx.drawImage(srcCanvas, 0, 0, dw, dh);
+
+  const result = segmenter.segment(detectCanvas);
+  const masks = result.confidenceMasks;
+  if (!masks || masks.length === 0) {
+    result.close();
+    throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
+  }
+
+  const personMask = masks.length >= 2 ? masks[1] : masks[0];
+  const maskW = personMask.width;
+  const maskH = personMask.height;
+  const rawMask = personMask.getAsFloat32Array();
+  const invert = shouldInvertMask(rawMask, maskW, maskH);
+
+  // Copy into own Float32Array before closing the WASM result
+  const probs = new Float32Array(rawMask.length);
+  for (let i = 0; i < rawMask.length; i += 1) {
+    probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
+  }
+  result.close();
+
+  lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
+
+  return compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
+}

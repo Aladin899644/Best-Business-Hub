@@ -1,0 +1,1558 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckSquare,
+  Download,
+  FileDown,
+  FlipHorizontal2,
+  FolderOpen,
+  History,
+  Layers,
+  Loader2,
+  Plus,
+  Printer,
+  Receipt,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  Save,
+  Search,
+  Sliders,
+  Sparkles,
+  Trash2,
+  Undo2,
+  Upload,
+  UserCheck,
+  X
+} from "lucide-react";
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import {
+  computeSheetCapacity,
+  createPrintSheet,
+  exportJPEG,
+  exportPNG,
+  exportSheetAsPDF,
+  getPresetDimensionsMm,
+  mmToPx,
+  readFileAsDataUrl,
+  renderPassportCanvas,
+  triggerBlobDownload,
+  triggerDownload
+} from "@/services/canvasService";
+import {
+  idbDeleteProject,
+  idbGetAllProjects,
+  idbSaveProject,
+  lsGetJson,
+  lsSetJson
+} from "@/services/storageService";
+import type {
+  PhotoEditSettings,
+  PhotoPresetId,
+  PhotoUnit,
+  PrintHistoryEntry,
+  PrintSheetFormat,
+  StudioProjectRecord
+} from "@/types";
+
+const PASSPORT_PRESETS: { id: PhotoPresetId; label: string; sub: string }[] = [
+  { id: "passport-bd", label: "বাংলাদেশ পাসপোর্ট", sub: "35×45 mm" },
+  { id: "passport", label: "স্ট্যান্ডার্ড পাসপোর্ট", sub: "38×48 mm" },
+  { id: "visa", label: "Visa Photo", sub: "50×50 mm" },
+  { id: "job", label: "চাকরির আবেদন", sub: "38×48 mm" },
+  { id: "student", label: "Student Photo", sub: "30×35 mm" }
+];
+
+const STAMP_PRESETS: { id: PhotoPresetId; label: string; sub: string }[] = [
+  { id: "stamp", label: "স্ট্যাম্প সাইজ", sub: "20×25 mm" },
+  { id: "stamp-small", label: "ছোট ছবি", sub: "18×22 mm" },
+  { id: "stamp-30", label: "৩০×৩০", sub: "30×30 mm" },
+  { id: "stamp-50", label: "৫০×৫০", sub: "50×50 mm" }
+];
+
+const ALL_PRESET_LABELS: Record<PhotoPresetId, string> = {
+  "passport-bd": "বাংলাদেশ পাসপোর্ট (35×45mm)",
+  passport: "পাসপোর্ট (38×48mm)",
+  visa: "Visa Photo (50×50mm)",
+  job: "চাকরির আবেদন (38×48mm)",
+  student: "Student Photo (30×35mm)",
+  stamp: "স্ট্যাম্প (20×25mm)",
+  "stamp-small": "ছোট ছবি (18×22mm)",
+  "stamp-30": "৩০×৩০ mm",
+  "stamp-50": "৫০×৫০ mm",
+  custom: "কাস্টম সাইজ"
+};
+
+const SHEET_OPTIONS: { id: PrintSheetFormat; label: string; sub: string }[] = [
+  { id: "single", label: "একক ছবি", sub: "Single" },
+  { id: "4x6", label: "4R / 4×6\"", sub: "152×102mm" },
+  { id: "5x7", label: "5×7 ইঞ্চি", sub: "178×127mm" },
+  { id: "a5", label: "A5 শিট", sub: "148×210mm" },
+  { id: "a4", label: "A4 শিট", sub: "210×297mm" },
+  { id: "a3", label: "A3 শিট", sub: "297×420mm" }
+];
+
+const BG_COLORS = [
+  { label: "সাদা", hex: "#ffffff" },
+  { label: "স্কাই ব্লু", hex: "#bfe3ff" },
+  { label: "নীল", hex: "#3b82f6" },
+  { label: "গাঢ় নীল", hex: "#1e3a8a" },
+  { label: "লাল", hex: "#dc2626" },
+  { label: "হালকা ধূসর", hex: "#e2e8f0" }
+];
+
+const PRINT_HISTORY_KEY = "sera-hub:photo-print-history:v1";
+
+function mmToUnit(mm: number, unit: PhotoUnit): number {
+  if (unit === "cm") return Number((mm / 10).toFixed(2));
+  if (unit === "in") return Number((mm / 25.4).toFixed(2));
+  return Number(mm.toFixed(1));
+}
+
+function unitToMm(val: number, unit: PhotoUnit): number {
+  if (unit === "cm") return val * 10;
+  if (unit === "in") return val * 25.4;
+  return val;
+}
+
+async function makeThumbnail(dataUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      const max = 140;
+      const scale = Math.min(max / img.width, max / img.height, 1);
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+interface BatchItem {
+  id: string;
+  name: string;
+  dataUrl: string;
+}
+
+export default function PhotoStudioBDModule() {
+  const sourceUrl = useWorkspaceStore((s) => s.photoSourceDataUrl);
+  const sourceName = useWorkspaceStore((s) => s.photoSourceName);
+  const setPhotoSource = useWorkspaceStore((s) => s.setPhotoSource);
+  const settings = useWorkspaceStore((s) => s.photoSettings);
+  const updateSettingsRaw = useWorkspaceStore((s) => s.updatePhotoSettings);
+  const resetSettingsRaw = useWorkspaceStore((s) => s.resetPhotoSettings);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
+
+  const previewRef = useRef<HTMLCanvasElement>(null);
+  const sheetPreviewRef = useRef<HTMLCanvasElement>(null);
+
+  const [controlTab, setControlTab] = useState<"size" | "edit" | "sheet">("size");
+  const [bottomTab, setBottomTab] = useState<"gallery" | "history">("gallery");
+  const [rendering, setRendering] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+
+  // Free browser-side AI background removal state
+  const [aiBgBusy, setAiBgBusy] = useState(false);
+  const [aiBgStatus, setAiBgStatus] = useState("");
+  const [aiBgError, setAiBgError] = useState("");
+  const [aiEdgeSoftness, setAiEdgeSoftness] = useState(45);
+  const [originalBackupUrl, setOriginalBackupUrl] = useState<string | null>(null);
+  const [aiCutoutPngUrl, setAiCutoutPngUrl] = useState<string | null>(null);
+
+  // Undo / Redo stacks
+  const [past, setPast] = useState<PhotoEditSettings[]>([]);
+  const [future, setFuture] = useState<PhotoEditSettings[]>([]);
+
+  // Batch queue
+  const [batchQueue, setBatchQueue] = useState<BatchItem[]>([]);
+
+  // Customer info & projects
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [projectNote, setProjectNote] = useState("");
+  const [projects, setProjects] = useState<StudioProjectRecord[]>([]);
+  const [gallerySearch, setGallerySearch] = useState("");
+
+  // Print history / billing
+  const [printHistory, setPrintHistory] = useState<PrintHistoryEntry[]>(() =>
+    lsGetJson<PrintHistoryEntry[]>(PRINT_HISTORY_KEY, [])
+  );
+  const [unitPrice, setUnitPrice] = useState(20);
+
+  const unit: PhotoUnit = settings.unit ?? "mm";
+  const dims = getPresetDimensionsMm(settings);
+  const outW = mmToPx(dims.widthMm, settings.dpi);
+  const outH = mmToPx(dims.heightMm, settings.dpi);
+  const capacity = useMemo(() => computeSheetCapacity(settings), [settings]);
+  const estimatedBill = useMemo(
+    () => Math.max(0, (settings.printSheet === "single" ? 1 : settings.copies) * (unitPrice || 0)),
+    [settings.copies, settings.printSheet, unitPrice]
+  );
+
+  const updateSettings = useCallback(
+    (patch: Partial<PhotoEditSettings>) => {
+      setPast((prev) => [...prev.slice(-19), settings]);
+      setFuture([]);
+      updateSettingsRaw(patch);
+    },
+    [settings, updateSettingsRaw]
+  );
+
+  const handleUndo = () => {
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    setPast((p) => p.slice(0, -1));
+    setFuture((f) => [settings, ...f.slice(0, 19)]);
+    updateSettingsRaw(prev);
+  };
+
+  const handleRedo = () => {
+    if (!future.length) return;
+    const next = future[0];
+    setFuture((f) => f.slice(1));
+    setPast((p) => [...p.slice(-19), settings]);
+    updateSettingsRaw(next);
+  };
+
+  const handleReset = () => {
+    setPast((prev) => [...prev.slice(-19), settings]);
+    setFuture([]);
+    resetSettingsRaw();
+  };
+
+  // Load saved IndexedDB projects
+  const refreshProjects = useCallback(async () => {
+    const list = await idbGetAllProjects<StudioProjectRecord>();
+    const valid = list
+      .filter((item) => item && item.id && item.imageDataUrl)
+      .sort((a, b) => new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime());
+    setProjects(valid);
+  }, []);
+
+  useEffect(() => {
+    void refreshProjects();
+  }, [refreshProjects]);
+
+  // Silently warm up free AI background remover immediately so clicking remove cuts out fast
+  useEffect(() => {
+    void import("@/services/bgRemovalService")
+      .then((mod) => mod.preloadFreeAiBgRemover())
+      .catch(() => {});
+  }, []);
+
+  // Persist print history
+  useEffect(() => {
+    lsSetJson(PRINT_HISTORY_KEY, printHistory);
+  }, [printHistory]);
+
+  // Live preview render
+  useEffect(() => {
+    let active = true;
+    if (!sourceUrl) return;
+    setRendering(true);
+
+    void renderPassportCanvas(sourceUrl, settings)
+      .then(async (photoCanvas) => {
+        if (!active) return;
+        const p = previewRef.current;
+        if (p) {
+          p.width = photoCanvas.width;
+          p.height = photoCanvas.height;
+          p.getContext("2d")?.drawImage(photoCanvas, 0, 0);
+        }
+        const sheet = await createPrintSheet(photoCanvas, settings);
+        if (!active) return;
+        const sp = sheetPreviewRef.current;
+        if (sp) {
+          sp.width = sheet.width;
+          sp.height = sheet.height;
+          sp.getContext("2d")?.drawImage(sheet, 0, 0);
+        }
+      })
+      .catch((err) => {
+        if (active) pushToast("error", (err as Error).message);
+      })
+      .finally(() => {
+        if (active) setRendering(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sourceUrl, settings, pushToast]);
+
+  const handleUploadFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const picked = Array.from(files);
+    try {
+      const loaded: BatchItem[] = [];
+      for (const file of picked) {
+        const url = await readFileAsDataUrl(file);
+        loaded.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name,
+          dataUrl: url
+        });
+      }
+      setPhotoSource(loaded[0].dataUrl, loaded[0].name);
+      setOriginalBackupUrl(null);
+      setAiCutoutPngUrl(null);
+      setAiBgStatus("");
+      setBatchQueue((prev) => {
+        if (loaded.length === 1 && prev.length === 0) return loaded;
+        return [...prev, ...loaded];
+      });
+      pushToast(
+        "success",
+        loaded.length > 1
+          ? `${loaded.length}টি ছবি ব্যাচ কিউতে যোগ হয়েছে।`
+          : "ছবিটি Photo Studio BD-তে লোড হয়েছে।"
+      );
+    } catch (err) {
+      pushToast("error", (err as Error).message);
+    }
+  };
+
+  const handleFreeAiBgRemove = async () => {
+    const targetInput = originalBackupUrl || sourceUrl;
+    if (!targetInput) {
+      pushToast("warning", "প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    setAiBgBusy(true);
+    setAiBgError("");
+    setAiBgStatus("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
+    try {
+      const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
+      if (!originalBackupUrl) {
+        setOriginalBackupUrl(sourceUrl);
+      }
+      const cutoutPng = await removeBackgroundFreeAI(targetInput, {
+        edgeSoftness: aiEdgeSoftness,
+        onProgress: (label) => setAiBgStatus(label)
+      });
+      setAiCutoutPngUrl(cutoutPng);
+      setPhotoSource(cutoutPng, sourceName || "cutout.png");
+      // Turn off simulated flood-fill so the crisp AI transparent cutout shines behind any chosen color
+      updateSettingsRaw({ simulatedBgReplace: false });
+      setAiBgStatus("ব্যাকগ্রাউন্ড সফলভাবে সরানো হয়েছে!");
+      pushToast("success", "ফ্রি AI দিয়ে ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে! এখন যেকোনো রঙ বাছাই করুন।");
+    } catch (err) {
+      const msg = (err as Error).message || "AI ব্যাকগ্রাউন্ড রিমুভ করা যায়নি।";
+      setAiBgStatus("");
+      setAiBgError(msg);
+      pushToast("error", msg);
+    } finally {
+      setAiBgBusy(false);
+    }
+  };
+
+  const handleRestoreOriginal = () => {
+    if (!originalBackupUrl) return;
+    setPhotoSource(originalBackupUrl, sourceName);
+    setAiCutoutPngUrl(null);
+    setOriginalBackupUrl(null);
+    setAiBgStatus("");
+    setAiBgError("");
+    pushToast("info", "আসল ছবি পুনরায় লোড করা হয়েছে।");
+  };
+
+  const handleDimensionChange = (axis: "w" | "h", rawVal: number) => {
+    const mmVal = Math.max(10, Math.min(axis === "w" ? 297 : 420, unitToMm(rawVal || 0, unit)));
+    if (settings.lockAspect ?? true) {
+      const ratio = dims.widthMm / Math.max(1, dims.heightMm);
+      if (axis === "w") {
+        updateSettings({
+          preset: "custom",
+          customWidthMm: Number(mmVal.toFixed(1)),
+          customHeightMm: Number(Math.max(10, Math.min(420, mmVal / ratio)).toFixed(1))
+        });
+      } else {
+        updateSettings({
+          preset: "custom",
+          customHeightMm: Number(mmVal.toFixed(1)),
+          customWidthMm: Number(Math.max(10, Math.min(297, mmVal * ratio)).toFixed(1))
+        });
+      }
+    } else {
+      updateSettings({
+        preset: "custom",
+        ...(axis === "w"
+          ? { customWidthMm: Number(mmVal.toFixed(1)) }
+          : { customHeightMm: Number(mmVal.toFixed(1)) })
+      });
+    }
+  };
+
+  const handleExport = async (format: "png" | "jpeg" | "pdf", asSheet: boolean) => {
+    if (!sourceUrl) return;
+    try {
+      const photo = await renderPassportCanvas(sourceUrl, settings);
+      const target = asSheet ? await createPrintSheet(photo, settings) : photo;
+      const baseName = asSheet
+        ? `sheet-${settings.printSheet}-${settings.preset}`
+        : `photo-${settings.preset}-${dims.widthMm}x${dims.heightMm}mm`;
+
+      if (format === "pdf") {
+        await exportSheetAsPDF(target, asSheet ? settings.printSheet : "single", baseName);
+        pushToast("success", "PDF প্রিন্ট শিট ডাউনলোড হয়েছে।");
+      } else if (format === "png") {
+        exportPNG(target, baseName);
+        pushToast("success", `${asSheet ? "প্রিন্ট শিট" : "একক ছবি"} PNG ডাউনলোড হয়েছে।`);
+      } else {
+        exportJPEG(target, baseName, settings.exportQuality ?? 0.94);
+        pushToast("success", `${asSheet ? "প্রিন্ট শিট" : "একক ছবি"} JPG ডাউনলোড হয়েছে।`);
+      }
+    } catch (err) {
+      pushToast("error", (err as Error).message);
+    }
+  };
+
+  const handleBatchExport = async (mode: "zip-free-jpg" | "combined-pdf") => {
+    if (batchQueue.length === 0) return;
+    setBatchBusy(true);
+    try {
+      const canvases: HTMLCanvasElement[] = [];
+      for (const item of batchQueue) {
+        const c = await renderPassportCanvas(item.dataUrl, settings);
+        canvases.push(c);
+        if (mode === "zip-free-jpg") {
+          const cleanName = item.name.replace(/\.[^.]+$/, "") || "photo";
+          exportJPEG(c, `${cleanName}-${settings.preset}`, settings.exportQuality ?? 0.94);
+        }
+      }
+      if (mode === "combined-pdf") {
+        const targetSheet = settings.printSheet === "single" ? "a4" : settings.printSheet;
+        const sheet = await createPrintSheet(canvases[0], { ...settings, printSheet: targetSheet }, canvases);
+        await exportSheetAsPDF(sheet, targetSheet, `batch-${targetSheet}-${Date.now()}`);
+      }
+      pushToast(
+        "success",
+        mode === "combined-pdf"
+          ? `${batchQueue.length}টি ছবির একত্রিত PDF প্রিন্ট শিট ডাউনলোড হয়েছে।`
+          : `${batchQueue.length}টি ছবি ব্যাচ প্রসেস করে ডাউনলোড শুরু হয়েছে।`
+      );
+    } catch (err) {
+      pushToast("error", (err as Error).message);
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const handleSaveProject = async () => {
+    if (!sourceUrl) {
+      pushToast("warning", "প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    const thumb = await makeThumbnail(sourceUrl);
+    const rec: StudioProjectRecord = {
+      id: `proj-${Date.now()}`,
+      customerName: customerName.trim() || "সাধারণ কাস্টমার",
+      customerPhone: customerPhone.trim(),
+      note: projectNote.trim(),
+      sourceName: sourceName || "photo.jpg",
+      thumbnailDataUrl: thumb,
+      imageDataUrl: sourceUrl,
+      settings: { ...settings },
+      savedAt: new Date().toISOString()
+    };
+    await idbSaveProject(rec.id, rec);
+    await refreshProjects();
+    pushToast("success", `"${rec.customerName}" এর প্রজেক্ট সংরক্ষিত হয়েছে।`);
+  };
+
+  const handleRestoreProject = (proj: StudioProjectRecord) => {
+    setPhotoSource(proj.imageDataUrl, proj.sourceName);
+    setPast((prev) => [...prev.slice(-19), settings]);
+    updateSettingsRaw(proj.settings);
+    setCustomerName(proj.customerName);
+    setCustomerPhone(proj.customerPhone);
+    setProjectNote(proj.note);
+    pushToast("info", `"${proj.customerName}" এর কাজ পুনরায় লোড হয়েছে।`);
+  };
+
+  const handleDeleteProject = async (id: string) => {
+    await idbDeleteProject(id);
+    await refreshProjects();
+    pushToast("info", "প্রজেক্ট মুছে ফেলা হয়েছে।");
+  };
+
+  const handleRecordPrintBill = () => {
+    const qty = settings.printSheet === "single" ? 1 : Math.max(1, settings.copies);
+    const entry: PrintHistoryEntry = {
+      id: `bill-${Date.now()}`,
+      customerName: customerName.trim() || "সাধারণ কাস্টমার",
+      presetLabel: ALL_PRESET_LABELS[settings.preset] || settings.preset,
+      sheetLabel: SHEET_OPTIONS.find((s) => s.id === settings.printSheet)?.label || settings.printSheet,
+      copies: qty,
+      unitPrice: Number(unitPrice) || 0,
+      totalAmount: qty * (Number(unitPrice) || 0),
+      createdAt: new Date().toISOString()
+    };
+    setPrintHistory((prev) => [entry, ...prev]);
+    pushToast("success", `প্রিন্ট হিসাব যুক্ত হয়েছে: ${qty} কপি — ৳${entry.totalAmount}`);
+  };
+
+  const handleExportHistoryCsv = () => {
+    const header = "Date,Customer,Size,Sheet,Copies,Rate,Total\n";
+    const rows = printHistory
+      .map(
+        (h) =>
+          `"${new Date(h.createdAt).toLocaleString()}","${h.customerName.replace(/"/g, '""')}","${h.presetLabel}","${h.sheetLabel}",${h.copies},${h.unitPrice},${h.totalAmount}`
+      )
+      .join("\n");
+    triggerBlobDownload(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }), "photo-studio-print-history.csv");
+  };
+
+  const filteredProjects = useMemo(() => {
+    const q = gallerySearch.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) =>
+        p.customerName.toLowerCase().includes(q) ||
+        p.customerPhone.toLowerCase().includes(q) ||
+        p.note.toLowerCase().includes(q) ||
+        p.sourceName.toLowerCase().includes(q)
+    );
+  }, [projects, gallerySearch]);
+
+  const totalBills = printHistory.length;
+  const totalCopies = printHistory.reduce((acc, r) => acc + r.copies, 0);
+  const totalIncome = printHistory.reduce((acc, r) => acc + r.totalAmount, 0);
+
+  return (
+    <div className="space-y-5">
+      {/* Top Toolbar */}
+      <div className="no-print flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-[#f8fafc] sm:text-2xl">
+            Photo Studio BD — পাসপোর্ট, স্ট্যাম্প ও প্রিন্ট শিট
+          </h1>
+          <p className="mt-0.5 text-xs text-[#94a3b8] sm:text-sm">
+            ৩৫×৪৫ মিমি পাসপোর্ট, ভিসা, স্ট্যাম্প, ব্যাচ প্রসেস, কাটিং মার্ক, PDF শিট, কাস্টমার গ্যালারি ও প্রিন্ট হিসাব।
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#10b981] px-3.5 py-2 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white">
+            <Upload className="h-3.5 w-3.5" />
+            <span>ছবি আপলোড (একাধিক)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                void handleUploadFiles(e.target.files);
+                e.currentTarget.value = "";
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={past.length === 0}
+            onClick={handleUndo}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263445] bg-[#17212d] text-[#cbd5e1] disabled:opacity-40 hover:border-[#10b981]/50"
+            title="Undo (আগের কাজ)"
+            aria-label="Undo"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={future.length === 0}
+            onClick={handleRedo}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263445] bg-[#17212d] text-[#cbd5e1] disabled:opacity-40 hover:border-[#10b981]/50"
+            title="Redo (পরের কাজ)"
+            aria-label="Redo"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSaveProject()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#10b981]/40 bg-[#10b981]/10 px-3 py-2 text-xs font-medium text-[#10b981] hover:bg-[#10b981]/20"
+          >
+            <Save className="h-3.5 w-3.5" />
+            প্রজেক্ট সেভ
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-2 text-xs text-[#cbd5e1] hover:border-[#10b981]/50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            রিসেট
+          </button>
+        </div>
+      </div>
+
+      {/* Main Studio Grid */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* LEFT: Tabbed Controls */}
+        <section className="no-print space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-4">
+          {/* Control Tabs */}
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111827] p-1">
+            {[
+              { id: "size" as const, label: "সাইজ", icon: CheckSquare },
+              { id: "edit" as const, label: "এডিট", icon: Sliders },
+              { id: "sheet" as const, label: "প্রিন্ট শিট", icon: Layers }
+            ].map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setControlTab(t.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                    controlTab === t.id
+                      ? "bg-[#10b981] text-[#0b1117]"
+                      : "text-[#94a3b8] hover:text-[#f8fafc]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* TAB 1: SIZE & PRESETS */}
+          {controlTab === "size" && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="mb-2 text-xs font-semibold text-[#10b981]">১. Passport Photo প্রিসেট</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {PASSPORT_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => updateSettings({ preset: p.id })}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        settings.preset === p.id
+                          ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
+                          : "border-[#263445] bg-[#111827] text-[#cbd5e1] hover:border-[#3b4f67]"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{p.label}</div>
+                      <div className="text-[10px] opacity-80">{p.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#263445] pt-3">
+                <h2 className="mb-2 text-xs font-semibold text-[#10b981]">২. Stamp ও কাস্টম সাইজ</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {STAMP_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => updateSettings({ preset: p.id })}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        settings.preset === p.id
+                          ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
+                          : "border-[#263445] bg-[#111827] text-[#cbd5e1] hover:border-[#3b4f67]"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{p.label}</div>
+                      <div className="text-[10px] opacity-80">{p.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-t border-[#263445] pt-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-[#f8fafc]">কাস্টম প্রস্থ × উচ্চতা</h2>
+                  <div className="flex items-center gap-1">
+                    {(["mm", "cm", "in"] as PhotoUnit[]).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => updateSettings({ unit: u })}
+                        className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          unit === u
+                            ? "bg-[#10b981] text-[#0b1117]"
+                            : "border border-[#263445] bg-[#111827] text-[#94a3b8]"
+                        }`}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[11px] text-[#94a3b8]">
+                    প্রস্থ ({unit})
+                    <input
+                      type="number"
+                      step={unit === "mm" ? 1 : 0.1}
+                      value={mmToUnit(dims.widthMm, unit)}
+                      onChange={(e) => handleDimensionChange("w", Number(e.target.value))}
+                      className="mt-1 h-8 w-full rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] tabular-nums"
+                    />
+                  </label>
+                  <label className="text-[11px] text-[#94a3b8]">
+                    উচ্চতা ({unit})
+                    <input
+                      type="number"
+                      step={unit === "mm" ? 1 : 0.1}
+                      value={mmToUnit(dims.heightMm, unit)}
+                      onChange={(e) => handleDimensionChange("h", Number(e.target.value))}
+                      className="mt-1 h-8 w-full rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                  <span>অনুপাত বজায় রাখুন (Aspect Ratio)</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.lockAspect ?? true}
+                    onChange={(e) => updateSettings({ lockAspect: e.target.checked })}
+                    className="accent-[#10b981]"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between rounded-lg bg-[#111827] px-3 py-2 text-[11px] text-[#94a3b8] tabular-nums">
+                  <span>{outW}×{outH} px ({dims.widthMm}×{dims.heightMm}mm)</span>
+                  <select
+                    value={settings.dpi}
+                    onChange={(e) => updateSettings({ dpi: Number(e.target.value) })}
+                    className="rounded border border-[#263445] bg-[#17212d] px-2 py-0.5 text-[11px] text-[#f8fafc]"
+                  >
+                    <option value={150}>150 DPI</option>
+                    <option value={300}>300 DPI</option>
+                    <option value={600}>600 DPI</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: EDITING & BACKGROUND */}
+          {controlTab === "edit" && (
+            <div className="space-y-4">
+              {/* 100% Free AI Background Removal */}
+              <div className="space-y-2.5 rounded-xl border border-[#10b981]/35 bg-[#10b981]/10 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#10b981]">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>ফ্রি AI ব্যাকগ্রাউন্ড রিমুভ</span>
+                  </div>
+                  <span className="rounded bg-[#10b981]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#10b981]">
+                    ১০০% ফ্রি
+                  </span>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#cbd5e1]">
+                  সরাসরি আপনার ব্রাউজারেই AI দিয়ে মানুষের ব্যাকগ্রাউন্ড রিমুভ হয় — কোনো ক্রেডিট বা API কী লাগে না।
+                </p>
+
+                <div>
+                  <div className="flex justify-between text-[10px] text-[#cbd5e1] tabular-nums">
+                    <span>এজ স্মুথনেস (চুল/কিনারা)</span>
+                    <span>{aiEdgeSoftness}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={90}
+                    value={aiEdgeSoftness}
+                    onChange={(e) => setAiEdgeSoftness(Number(e.target.value))}
+                    className="w-full accent-[#10b981]"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!sourceUrl || aiBgBusy}
+                    onClick={() => void handleFreeAiBgRemove()}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#10b981] px-3 py-2 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white disabled:opacity-50"
+                  >
+                    {aiBgBusy ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>কাজ চলছে...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{aiCutoutPngUrl ? "আবার রিমুভ করুন" : "AI ব্যাকগ্রাউন্ড রিমুভ"}</span>
+                      </>
+                    )}
+                  </button>
+                  {originalBackupUrl && (
+                    <button
+                      type="button"
+                      disabled={aiBgBusy}
+                      onClick={handleRestoreOriginal}
+                      className="rounded-lg border border-[#263445] bg-[#111827] px-2.5 py-2 text-[11px] font-medium text-[#cbd5e1] hover:text-[#f8fafc]"
+                    >
+                      আসল ছবি
+                    </button>
+                  )}
+                </div>
+
+                {aiBgStatus && (
+                  <p className="text-[10px] font-medium text-[#a7f3d0]">{aiBgStatus}</p>
+                )}
+                {aiBgError && (
+                  <p className="text-[10px] font-medium text-rose-400">{aiBgError}</p>
+                )}
+
+                {aiCutoutPngUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerDownload(
+                        aiCutoutPngUrl,
+                        `cutout-transparent-${(sourceName || "photo").replace(/\.[^.]+$/, "")}.png`
+                      )
+                    }
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#111827] py-1.5 text-[11px] font-medium text-[#f8fafc] hover:border-[#10b981]/50"
+                  >
+                    <Download className="h-3 w-3 text-[#10b981]" />
+                    স্বচ্ছ PNG (Transparent) ডাউনলোড
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#f8fafc]">
+                  <span>ব্যাকগ্রাউন্ড রঙ (White / Sky Blue / Red)</span>
+                  <label className="inline-flex items-center gap-1.5 text-[10px] font-normal text-[#94a3b8]">
+                    <span>কালার ফিল</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.simulatedBgReplace}
+                      onChange={(e) => updateSettings({ simulatedBgReplace: e.target.checked })}
+                      className="accent-[#10b981]"
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {BG_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() =>
+                        updateSettings({
+                          bgColor: c.hex,
+                          ...(aiCutoutPngUrl ? { simulatedBgReplace: false } : {})
+                        })
+                      }
+                      title={c.label}
+                      className={`h-7 w-7 rounded-md border-2 transition ${
+                        settings.bgColor === c.hex ? "scale-105 border-[#10b981]" : "border-[#263445]"
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={settings.bgColor}
+                    onChange={(e) =>
+                      updateSettings({
+                        bgColor: e.target.value,
+                        ...(aiCutoutPngUrl ? { simulatedBgReplace: false } : {})
+                      })
+                    }
+                    className="h-7 w-8 cursor-pointer rounded border border-[#263445] bg-transparent"
+                  />
+                </div>
+                {settings.simulatedBgReplace && (
+                  <div className="mt-2">
+                    <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
+                      <span>সহনশীলতা (Tolerance)</span>
+                      <span>{settings.bgTolerance}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={80}
+                      value={settings.bgTolerance}
+                      onChange={(e) => updateSettings({ bgTolerance: Number(e.target.value) })}
+                      className="w-full accent-[#10b981]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2 border-t border-[#263445] pt-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ autoFit: !settings.autoFit })}
+                    className={`flex-1 rounded-lg border py-1.5 text-xs font-medium ${
+                      settings.autoFit
+                        ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
+                        : "border-[#263445] bg-[#111827] text-[#cbd5e1]"
+                    }`}
+                  >
+                    Auto Fit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ rotate: (settings.rotate + 270) % 360 })}
+                    className="inline-flex h-8 w-9 items-center justify-center rounded-lg border border-[#263445] bg-[#111827] text-[#cbd5e1]"
+                    title="৯০° বামে ঘোরান"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ rotate: (settings.rotate + 90) % 360 })}
+                    className="inline-flex h-8 w-9 items-center justify-center rounded-lg border border-[#263445] bg-[#111827] text-[#cbd5e1]"
+                    title="৯০° ডানে ঘোরান"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ flipHorizontal: !settings.flipHorizontal })}
+                    className={`inline-flex h-8 w-9 items-center justify-center rounded-lg border bg-[#111827] ${
+                      settings.flipHorizontal ? "border-[#10b981] text-[#10b981]" : "border-[#263445] text-[#cbd5e1]"
+                    }`}
+                    title="উল্টান"
+                  >
+                    <FlipHorizontal2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {[
+                  { key: "zoom" as const, label: "জুম (Zoom)", min: 50, max: 240, val: settings.zoom, unit: "%" },
+                  { key: "offsetX" as const, label: "ফেস অবস্থান (X)", min: -45, max: 45, val: settings.offsetX, unit: "%" },
+                  { key: "offsetY" as const, label: "ফেস অবস্থান (Y)", min: -45, max: 45, val: settings.offsetY, unit: "%" },
+                  { key: "fineRotate" as const, label: "সূক্ষ্ম সোজা করা", min: -15, max: 15, val: settings.fineRotate ?? 0, unit: "°" },
+                  { key: "brightness" as const, label: "ব্রাইটনেস", min: 50, max: 160, val: settings.brightness, unit: "%" },
+                  { key: "contrast" as const, label: "কন্ট্রাস্ট", min: 50, max: 160, val: settings.contrast, unit: "%" },
+                  { key: "saturation" as const, label: "কালার কারেকশন (Saturation)", min: 0, max: 180, val: settings.saturation ?? 100, unit: "%" },
+                  { key: "warmth" as const, label: "ফটো রিটাচ / ওয়ার্মথ", min: 0, max: 35, val: settings.warmth ?? 0, unit: "%" }
+                ].map((sl) => (
+                  <div key={sl.key}>
+                    <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
+                      <span>{sl.label}</span>
+                      <span>{sl.val}{sl.unit}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={sl.min}
+                      max={sl.max}
+                      value={sl.val}
+                      onChange={(e) => updateSettings({ [sl.key]: Number(e.target.value) })}
+                      className="w-full accent-[#10b981]"
+                    />
+                  </div>
+                ))}
+
+                <div className="space-y-2 border-t border-[#263445] pt-2">
+                  <label className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                    <span>ফেস গাইডলাইন (ওভাল)</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.showFaceGuide ?? false}
+                      onChange={(e) => updateSettings({ showFaceGuide: e.target.checked })}
+                      className="accent-[#10b981]"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                    <span>ছবির বর্ডার</span>
+                    <div className="flex items-center gap-2">
+                      {settings.border && (
+                        <input
+                          type="color"
+                          value={settings.borderColor}
+                          onChange={(e) => updateSettings({ borderColor: e.target.value })}
+                          className="h-5 w-6 cursor-pointer rounded border border-[#263445] bg-transparent"
+                        />
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={settings.border}
+                        onChange={(e) => updateSettings({ border: e.target.checked })}
+                        className="accent-[#10b981]"
+                      />
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: PRINT SHEET */}
+          {controlTab === "sheet" && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="mb-2 text-xs font-semibold text-[#10b981]">প্রিন্ট পেপার সাইজ</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {SHEET_OPTIONS.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => updateSettings({ printSheet: s.id })}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        settings.printSheet === s.id
+                          ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
+                          : "border-[#263445] bg-[#111827] text-[#cbd5e1]"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{s.label}</div>
+                      <div className="text-[10px] opacity-80">{s.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {settings.printSheet !== "single" && (
+                <div className="space-y-3 border-t border-[#263445] pt-3">
+                  <div className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                    <span>মোট ধারণক্ষমতা: {capacity.cols}×{capacity.rows} = {capacity.maxFit} কপি</span>
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ copies: capacity.maxFit })}
+                      className="rounded bg-[#10b981]/15 px-2 py-0.5 text-[11px] font-medium text-[#10b981] hover:bg-[#10b981]/25"
+                    >
+                      সর্বোচ্চ পূর্ণ করুন
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
+                      <span>ছবির সংখ্যা (Photo Quantity)</span>
+                      <span>{Math.min(settings.copies, capacity.maxFit)} কপি</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={Math.max(1, capacity.maxFit)}
+                      value={Math.min(settings.copies, Math.max(1, capacity.maxFit))}
+                      onChange={(e) => updateSettings({ copies: Number(e.target.value) })}
+                      className="w-full accent-[#10b981]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
+                      <span>ছবির মাঝখানের ফাঁকা (Gap)</span>
+                      <span>{settings.gapMm ?? 3} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={12}
+                      step={0.5}
+                      value={settings.gapMm ?? 3}
+                      onChange={(e) => updateSettings({ gapMm: Number(e.target.value) })}
+                      className="w-full accent-[#10b981]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
+                      <span>পেজ মার্জিন (Margin)</span>
+                      <span>{settings.marginMm ?? 6} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2}
+                      max={20}
+                      step={1}
+                      value={settings.marginMm ?? 6}
+                      onChange={(e) => updateSettings({ marginMm: Number(e.target.value) })}
+                      className="w-full accent-[#10b981]"
+                    />
+                  </div>
+
+                  <label className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                    <span>Auto Photo Arrange (মাঝে সাজান)</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.autoArrange ?? true}
+                      onChange={(e) => updateSettings({ autoArrange: e.target.checked })}
+                      className="accent-[#10b981]"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                    <span>কাটিং মার্ক (Cutting Marks)</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.cuttingMarks ?? true}
+                      onChange={(e) => updateSettings({ cuttingMarks: e.target.checked })}
+                      className="accent-[#10b981]"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="border-t border-[#263445] pt-3">
+                <div className="flex items-center justify-between text-xs text-[#cbd5e1]">
+                  <span>JPG এক্সপোর্ট কোয়ালিটি</span>
+                  <select
+                    value={settings.exportQuality ?? 0.94}
+                    onChange={(e) => updateSettings({ exportQuality: Number(e.target.value) })}
+                    className="rounded border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]"
+                  >
+                    <option value={0.85}>স্ট্যান্ডার্ড (85%)</option>
+                    <option value={0.94}>হাই কোয়ালিটি (94%)</option>
+                    <option value={1}>সর্বোচ্চ রেজুলেশন (100%)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Customer Metadata Strip */}
+          <div className="space-y-2 border-t border-[#263445] pt-3">
+            <h3 className="text-[11px] font-semibold text-[#94a3b8]">কাস্টমার ও হিসাব তথ্য</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="কাস্টমারের নাম"
+                className="h-8 rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] placeholder-[#64748b]"
+              />
+              <input
+                type="text"
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="মোবাইল নম্বর"
+                className="h-8 rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] placeholder-[#64748b]"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="flex flex-1 items-center gap-1.5 rounded-lg border border-[#263445] bg-[#111827] px-2.5 py-1 text-[11px] text-[#94a3b8]">
+                <span>দর/কপি ৳</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(Number(e.target.value))}
+                  className="w-full bg-transparent text-xs font-semibold text-[#f8fafc] focus:outline-none tabular-nums"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleRecordPrintBill}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#10b981]/15 px-2.5 text-[11px] font-semibold text-[#10b981] hover:bg-[#10b981]/25"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                হিসাব (৳{estimatedBill})
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT: Live Previews + Batch + Export */}
+        <section className="space-y-4 lg:col-span-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* Single Crop Preview */}
+            <div className="no-print flex flex-col items-center justify-center rounded-2xl border border-[#263445] bg-[#111827] p-5">
+              <div className="mb-3 flex w-full items-center justify-between text-xs text-[#94a3b8]">
+                <span>একক প্রিভিউ ({dims.widthMm}×{dims.heightMm}mm)</span>
+                {sourceName && <span className="max-w-[140px] truncate">{sourceName}</span>}
+              </div>
+
+              {sourceUrl ? (
+                <div className="relative inline-flex max-w-full items-center justify-center">
+                  <canvas
+                    ref={previewRef}
+                    className="max-h-72 max-w-full rounded-lg border border-[#263445] bg-white shadow-lg"
+                  />
+                  {settings.showFaceGuide && (
+                    <div
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <div className="h-[68%] w-[62%] rounded-full border-2 border-dashed border-[#10b981]/80" />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <label className="flex h-64 w-full cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#263445] bg-[#0b1117] text-center hover:border-[#10b981]/50">
+                  <Upload className="h-7 w-7 text-[#10b981]" />
+                  <span className="mt-2 text-xs font-medium text-[#f8fafc]">পাসপোর্ট বা স্ট্যাম্প ছবি আপলোড করুন</span>
+                  <span className="mt-1 text-[10px] text-[#64748b]">একাধিক ছবিও একসাথে নির্বাচন করা যাবে</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      void handleUploadFiles(e.target.files);
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                </label>
+              )}
+
+              <div className="mt-4 flex w-full flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={!sourceUrl || aiBgBusy}
+                  onClick={() => void handleFreeAiBgRemove()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#10b981]/50 bg-[#10b981]/15 py-2 text-xs font-semibold text-[#10b981] transition hover:bg-[#10b981] hover:text-[#0b1117] disabled:opacity-50"
+                >
+                  {aiBgBusy ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>{aiBgStatus || "রিমুভ হচ্ছে..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>ফ্রি AI ব্যাকগ্রাউন্ড রিমুভ</span>
+                    </>
+                  )}
+                </button>
+                <div className="flex w-full gap-2">
+                  <button
+                    type="button"
+                    disabled={!sourceUrl || rendering}
+                    onClick={() => void handleExport("png", false)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#10b981] py-2 text-xs font-semibold text-[#0b1117] disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    একক PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!sourceUrl || rendering}
+                    onClick={() => void handleExport("jpeg", false)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    একক JPG
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Print Sheet Preview */}
+            <div className="print-only-sheet flex flex-col items-center justify-center rounded-2xl border border-[#263445] bg-[#111827] p-5">
+              <div className="no-print mb-3 flex w-full items-center justify-between text-xs text-[#94a3b8]">
+                <span>
+                  প্রিন্ট শিট ({SHEET_OPTIONS.find((s) => s.id === settings.printSheet)?.label})
+                </span>
+                <span className="tabular-nums">{settings.dpi} DPI</span>
+              </div>
+
+              {sourceUrl ? (
+                <canvas
+                  ref={sheetPreviewRef}
+                  className="max-h-72 max-w-full rounded-lg border border-[#263445] bg-white shadow-lg"
+                />
+              ) : (
+                <div className="flex h-64 w-full items-center justify-center rounded-xl border border-dashed border-[#263445] bg-[#0b1117] px-4 text-center text-xs text-[#64748b]">
+                  ছবি আপলোড করলে এখানে কাটিং মার্কসহ প্রিন্ট শিট দেখা যাবে
+                </div>
+              )}
+
+              <div className="no-print mt-4 grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+                <button
+                  type="button"
+                  disabled={!sourceUrl || rendering}
+                  onClick={() => void handleExport("png", true)}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-[11px] font-medium text-[#f8fafc] disabled:opacity-50"
+                >
+                  <Download className="h-3 w-3" />
+                  PNG
+                </button>
+                <button
+                  type="button"
+                  disabled={!sourceUrl || rendering}
+                  onClick={() => void handleExport("jpeg", true)}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#10b981] py-2 text-[11px] font-semibold text-[#0b1117] disabled:opacity-50"
+                >
+                  <Download className="h-3 w-3" />
+                  JPG
+                </button>
+                <button
+                  type="button"
+                  disabled={!sourceUrl || rendering}
+                  onClick={() => void handleExport("pdf", true)}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#10b981]/50 bg-[#10b981]/10 py-2 text-[11px] font-semibold text-[#10b981] disabled:opacity-50"
+                >
+                  <FileDown className="h-3 w-3" />
+                  PDF শিট
+                </button>
+                <button
+                  type="button"
+                  disabled={!sourceUrl}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-[11px] font-medium text-[#f8fafc] disabled:opacity-50"
+                >
+                  <Printer className="h-3 w-3" />
+                  প্রিন্ট
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Batch Processing Queue */}
+          {batchQueue.length > 0 && (
+            <div className="no-print rounded-2xl border border-[#263445] bg-[#17212d] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#f8fafc]">
+                  ব্যাচ প্রসেস কিউ ({batchQueue.length}টি ছবি)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={batchBusy}
+                    onClick={() => void handleBatchExport("zip-free-jpg")}
+                    className="rounded-lg border border-[#263445] bg-[#111827] px-3 py-1.5 text-[11px] font-medium text-[#f8fafc] hover:border-[#10b981]/50 disabled:opacity-50"
+                  >
+                    {batchBusy ? "প্রসেসিং..." : "সব JPG ডাউনলোড"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={batchBusy}
+                    onClick={() => void handleBatchExport("combined-pdf")}
+                    className="rounded-lg bg-[#10b981] px-3 py-1.5 text-[11px] font-semibold text-[#0b1117] disabled:opacity-50"
+                  >
+                    সবগুলো ১টি PDF শিটে
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBatchQueue([])}
+                    className="rounded-lg border border-[#263445] px-2.5 py-1.5 text-[11px] text-[#94a3b8] hover:text-[#ef4444]"
+                  >
+                    ক্লিয়ার
+                  </button>
+                </div>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {batchQueue.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`relative shrink-0 overflow-hidden rounded-lg border ${
+                      sourceUrl === item.dataUrl ? "border-[#10b981]" : "border-[#263445]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPhotoSource(item.dataUrl, item.name)}
+                      className="block"
+                      title={item.name}
+                    >
+                      <img src={item.dataUrl} alt={item.name} className="h-14 w-12 object-cover" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBatchQueue((prev) => prev.filter((x) => x.id !== item.id))}
+                      className="absolute right-0.5 top-0.5 rounded-full bg-[#0b1117]/80 p-0.5 text-[#f8fafc] hover:text-[#ef4444]"
+                      aria-label="সরান"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Tabbed Manager: Recent Projects / Customer Gallery & Print History */}
+          <div className="no-print rounded-2xl border border-[#263445] bg-[#17212d] p-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#263445] pb-3">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBottomTab("gallery")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    bottomTab === "gallery"
+                      ? "bg-[#10b981]/15 text-[#10b981]"
+                      : "text-[#94a3b8] hover:text-[#f8fafc]"
+                  }`}
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  রিসেন্ট প্রজেক্ট ও কাস্টমার গ্যালারি ({projects.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBottomTab("history")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    bottomTab === "history"
+                      ? "bg-[#10b981]/15 text-[#10b981]"
+                      : "text-[#94a3b8] hover:text-[#f8fafc]"
+                  }`}
+                >
+                  <History className="h-3.5 w-3.5" />
+                  প্রিন্ট হিসাব ({printHistory.length})
+                </button>
+              </div>
+
+              {bottomTab === "gallery" ? (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#94a3b8]" />
+                  <input
+                    type="text"
+                    value={gallerySearch}
+                    onChange={(e) => setGallerySearch(e.target.value)}
+                    placeholder="কাস্টমার খুঁজুন..."
+                    className="h-7 w-44 rounded-lg border border-[#263445] bg-[#111827] pl-8 pr-2 text-xs text-[#f8fafc]"
+                  />
+                </div>
+              ) : (
+                printHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportHistoryCsv}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#263445] bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-[#cbd5e1] hover:border-[#10b981]/50"
+                  >
+                    <Download className="h-3 w-3" />
+                    CSV এক্সপোর্ট
+                  </button>
+                )
+              )}
+            </div>
+
+            {bottomTab === "gallery" && (
+              <div>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={projectNote}
+                    onChange={(e) => setProjectNote(e.target.value)}
+                    placeholder="প্রজেক্ট নোট (ঐচ্ছিক, যেমন: পাসপোর্ট + ৪ কপি স্ট্যাম্প)"
+                    className="h-8 flex-1 rounded-lg border border-[#263445] bg-[#111827] px-3 text-xs text-[#f8fafc] placeholder-[#64748b]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveProject()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#10b981] px-3 text-xs font-semibold text-[#0b1117]"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" />
+                    কাস্টমার গ্যালারিতে সেভ
+                  </button>
+                </div>
+
+                {filteredProjects.length === 0 ? (
+                  <div className="rounded-xl bg-[#111827] py-8 text-center text-xs text-[#64748b]">
+                    এখনও কোনো প্রজেক্ট সেভ করা হয়নি। ছবি এডিট করে &ldquo;প্রজেক্ট সেভ&rdquo; বাটনে ক্লিক করলে এখানে থাকবে।
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                    {filteredProjects.map((proj) => (
+                      <div
+                        key={proj.id}
+                        className="flex gap-3 rounded-xl border border-[#263445] bg-[#111827] p-2.5"
+                      >
+                        <img
+                          src={proj.thumbnailDataUrl}
+                          alt={proj.customerName}
+                          className="h-16 w-14 shrink-0 rounded-lg border border-[#263445] object-cover"
+                        />
+                        <div className="flex min-w-0 flex-1 flex-col justify-between">
+                          <div>
+                            <div className="truncate text-xs font-semibold text-[#f8fafc]">
+                              {proj.customerName}
+                            </div>
+                            <div className="truncate text-[10px] text-[#94a3b8]">
+                              {proj.customerPhone || ALL_PRESET_LABELS[proj.settings.preset]}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRestoreProject(proj)}
+                              className="rounded bg-[#10b981]/15 px-2 py-0.5 text-[10px] font-semibold text-[#10b981] hover:bg-[#10b981]/25"
+                            >
+                              খুলুন
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteProject(proj.id)}
+                              className="rounded p-1 text-[#64748b] hover:text-[#ef4444]"
+                              aria-label="মুছে ফেলুন"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {bottomTab === "history" && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-[#111827] p-3">
+                    <div className="text-[10px] text-[#94a3b8]">মোট কাজ</div>
+                    <div className="text-base font-bold text-[#f8fafc] tabular-nums">{totalBills}</div>
+                  </div>
+                  <div className="rounded-xl bg-[#111827] p-3">
+                    <div className="text-[10px] text-[#94a3b8]">মোট কপি</div>
+                    <div className="text-base font-bold text-[#f8fafc] tabular-nums">{totalCopies}</div>
+                  </div>
+                  <div className="rounded-xl bg-[#111827] p-3">
+                    <div className="text-[10px] text-[#94a3b8]">মোট আয়</div>
+                    <div className="text-base font-bold text-[#10b981] tabular-nums">৳{totalIncome}</div>
+                  </div>
+                </div>
+
+                {printHistory.length === 0 ? (
+                  <div className="rounded-xl bg-[#111827] py-8 text-center text-xs text-[#64748b]">
+                    এখনও কোনো প্রিন্ট হিসাব নেই। বাম পাশের &ldquo;হিসাব&rdquo; বাটনে ক্লিক করে কপি ও টাকার হিসাব রাখুন।
+                  </div>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto rounded-xl border border-[#263445]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-[#111827] text-[11px] text-[#94a3b8]">
+                        <tr>
+                          <th className="px-3 py-2">কাস্টমার</th>
+                          <th className="px-3 py-2">সাইজ / শিট</th>
+                          <th className="px-3 py-2 text-right">কপি</th>
+                          <th className="px-3 py-2 text-right">টাকা</th>
+                          <th className="px-2 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#263445]/60 bg-[#0b1117]/40 text-[#cbd5e1]">
+                        {printHistory.map((row) => (
+                          <tr key={row.id}>
+                            <td className="px-3 py-2 font-medium text-[#f8fafc]">
+                              <div className="flex items-center gap-1.5">
+                                <Receipt className="h-3 w-3 shrink-0 text-[#10b981]" />
+                                <span className="truncate">{row.customerName}</span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2 text-[11px] text-[#94a3b8]">
+                              {row.presetLabel} • {row.sheetLabel}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">{row.copies}</td>
+                            <td className="px-3 py-2 text-right font-semibold text-[#10b981] tabular-nums">
+                              ৳{row.totalAmount}
+                            </td>
+                            <td className="px-2 py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setPrintHistory((prev) => prev.filter((x) => x.id !== row.id))}
+                                className="text-[#64748b] hover:text-[#ef4444]"
+                                aria-label="মুছে ফেলুন"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
