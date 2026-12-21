@@ -400,25 +400,29 @@ export function clearEnclosedPockets(
 /**
  * Clear background-colour pockets the model kept with HIGH alpha.
  *
- * Live zoom checks 2026-12-21: teal/red triangles between arm and
- * torso survived the final MODNet-refined result, and a first
- * colour-aware pass (saturated teal/red, alpha < 0.92) only shrank
- * them. Sampling the actual photo showed why: pocket pixels are
- * MUTED teal (e.g. rgb 60,102,99 / 49,77,75 — saturation ~30-45,
- * green 65-130), below the old saturation/green thresholds, and
- * MODNet alpha inside the pocket can exceed 0.92. This pass:
- *  - widened teal/cyan + red/pink ranges covering muted pocket
- *    colours, still excluding skin (r>g>b, moderate r-b) and the
- *    dark shirt (green < 62);
- *  - no alpha cap: border flood and enclosed components clear
- *    background-coloured pixels at ANY alpha, while confident
- *    non-background-coloured foreground is a barrier;
- *  - enclosed components must be small (< 4% of frame) and near
- *    low-alpha background (within ~4% of the smaller dimension),
- *    so a teal garment interior far from the matte edge survives;
- *  - morphological dilation: clearing grows a few px into adjacent
- *    weakly background-coloured pixels (muted fringe ring), never
- *    into skin-like pixels.
+ * Live history 2026-12-21: teal/red triangles between arm and torso
+ * survived MODNet refinement (small, cosmetic). A widened colour
+ * pass with border flood through background-coloured pixels at ANY
+ * alpha cleared the triangles but ALSO erased most of the dark-green
+ * shirt torso and ate into the arms: sampling the photo shows lit
+ * shirt pixels (e.g. rgb 57,92,92) are nearly identical in colour
+ * to muted pocket teal (60,102,99), so colour alone cannot separate
+ * shirt from pocket — only topology and size can. This rebalanced
+ * pass therefore:
+ *  - NEVER floods through high-alpha pixels: border reachability
+ *    only travels through alpha < 0.65, and border-reachable strong
+ *    pixels clear only below alpha 0.85 (edge remnants);
+ *  - enclosed strong components clear only when SMALL (<= 1% of
+ *    frame, bbox <= 12% of frame), close to low-alpha background
+ *    (a real share of members within 3px of it), and not touching
+ *    the border — a shirt torso is one large component or large
+ *    fragments far from the matte edge and survives;
+ *  - hard total budget: at most 1.6% of frame pixels clear in this
+ *    pass (smallest components first), so even a pathological
+ *    fragmented garment can never be mostly erased;
+ *  - warm skin/arm pixels (r > g > b) are never strong or weak;
+ *    dilation grows at most 2px into weak TEAL only (no pink/red
+ *    dilation, which ate arms/cheek), inside the same budget.
  * Runs on the final alpha of every mask source (compositeAlpha).
  */
 export function clearColorPockets(
@@ -431,55 +435,30 @@ export function clearColorPockets(
   const n = width * height;
   if (n === 0 || alpha.length !== n || rgba.length < n * 4) return out;
   const strong = new Uint8Array(n);
-  const weak = new Uint8Array(n);
+  const weakTeal = new Uint8Array(n);
   for (let i = 0; i < n; i += 1) {
     const px = i * 4;
     const r = rgba[px];
     const g = rgba[px + 1];
     const b = rgba[px + 2];
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
-    const skinLike = r > g && g > b && r - b >= 30 && r - b <= 140 && sat <= 115;
-    if (skinLike) continue;
+    // Warm skin/arm/face: never background-coloured here. Red/pink
+    // shop colours have b > g, skin has g > b, so this is safe.
+    if (r > g && g > b && r - b >= 18) continue;
     const teal = g > r + 18 && b > r + 12 && g >= 62 && sat >= 24 && b >= g - 12;
-    const red = r > g + 38 && r - b > 45 && sat > 45;
+    const red = r > g + 38 && b > g && r - b > 45 && sat > 45;
     const pink = r > g + 25 && b > g + 8 && sat > 35;
     if (teal || red || pink) strong[i] = 1;
-    const weakTeal = g > r + 10 && b > r + 6 && g >= 55 && sat >= 16 && b >= g - 18;
-    const weakPink = r > g + 16 && b > g + 2 && sat > 24;
-    const weakRed = r > g + 30 && r - b > 38 && sat > 36;
-    if (weakTeal || weakPink || weakRed) weak[i] = 1;
+    if (g > r + 10 && b > r + 6 && g >= 55 && sat >= 16 && b >= g - 18) weakTeal[i] = 1;
   }
+  const budget = Math.floor(n * 0.016);
+  let spent = 0;
   const cleared = new Uint8Array(n);
-  // Border flood through low-alpha or strong background-coloured
-  // pixels at any alpha.
-  const reachable = new Uint8Array(n);
   const stack = new Int32Array(n);
-  let sp = 0;
-  const push = (idx: number) => {
-    if (!reachable[idx] && (alpha[idx] < 0.65 || strong[idx])) {
-      reachable[idx] = 1;
-      stack[sp++] = idx;
-    }
-  };
-  for (let x = 0; x < width; x += 1) { push(x); push((height - 1) * width + x); }
-  for (let y = 0; y < height; y += 1) { push(y * width); push(y * width + width - 1); }
-  while (sp > 0) {
-    const idx = stack[--sp];
-    const x = idx % width;
-    const y = (idx / width) | 0;
-    if (x > 0) push(idx - 1);
-    if (x < width - 1) push(idx + 1);
-    if (y > 0) push(idx - width);
-    if (y < height - 1) push(idx + width);
-  }
-  for (let i = 0; i < n; i += 1) {
-    if (reachable[i] && strong[i] && alpha[i] >= 0.35) cleared[i] = 1;
-  }
-  // Distance (capped BFS) to low-alpha background, to protect
-  // garment interiors far from the matte edge.
-  const maxDist = Math.max(12, Math.round(Math.min(width, height) * 0.04));
+  // Distance (capped BFS) to low-alpha background.
+  const maxDist = Math.max(8, Math.round(Math.min(width, height) * 0.02));
   const dist = new Int32Array(n).fill(-1);
-  sp = 0;
+  let sp = 0;
   for (let i = 0; i < n; i += 1) {
     if (alpha[i] < 0.35) { dist[i] = 0; stack[sp++] = i; }
   }
@@ -495,50 +474,100 @@ export function clearColorPockets(
       if (j >= 0 && dist[j] === -1) { dist[j] = dist[idx] + 1; stack[sp++] = j; }
     }
   }
-  // Fully enclosed strong components near the matte edge.
+  // Border-reachable edge remnants: flood ONLY through low alpha
+  // (alpha barrier — never through confident foreground, so the
+  // flood cannot leak into the torso), clear strong pixels that
+  // are themselves below alpha 0.85.
+  const reachable = new Uint8Array(n);
+  sp = 0;
+  const push = (idx: number) => {
+    if (!reachable[idx] && alpha[idx] < 0.65) {
+      reachable[idx] = 1;
+      stack[sp++] = idx;
+    }
+  };
+  for (let x = 0; x < width; x += 1) { push(x); push((height - 1) * width + x); }
+  for (let y = 0; y < height; y += 1) { push(y * width); push(y * width + width - 1); }
+  while (sp > 0) {
+    const idx = stack[--sp];
+    const x = idx % width;
+    const y = (idx / width) | 0;
+    if (x > 0) push(idx - 1);
+    if (x < width - 1) push(idx + 1);
+    if (y > 0) push(idx - width);
+    if (y < height - 1) push(idx + width);
+  }
+  for (let i = 0; i < n && spent < budget; i += 1) {
+    if (reachable[i] && strong[i] && alpha[i] >= 0.35 && alpha[i] < 0.85) {
+      cleared[i] = 1;
+      spent += 1;
+    }
+  }
+  // Enclosed strong components: collect candidates, clear smallest
+  // first within budget. Large components (torso/garment) never clear.
+  interface Cand { members: number[] }
+  const cands: Cand[] = [];
   const label = new Int32Array(n).fill(-1);
   for (let start = 0; start < n; start += 1) {
-    if (!strong[start] || label[start] !== -1) continue;
+    if (!strong[start] || alpha[start] < 0.35 || label[start] !== -1) continue;
     const members: number[] = [];
     let touchesBorder = false;
-    let nearEdge = false;
+    let nearCount = 0;
+    let minX = width; let maxX = 0; let minY = height; let maxY = 0;
     sp = 0;
     stack[sp++] = start;
     label[start] = start;
     while (sp > 0) {
       const idx = stack[--sp];
       members.push(idx);
-      if (dist[idx] >= 0) nearEdge = true;
+      if (dist[idx] >= 0 && dist[idx] <= 3) nearCount += 1;
       const x = idx % width;
       const y = (idx / width) | 0;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
       if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesBorder = true;
       const nb = [x > 0 ? idx - 1 : -1, x < width - 1 ? idx + 1 : -1,
         y > 0 ? idx - width : -1, y < height - 1 ? idx + width : -1];
       for (const j of nb) {
-        if (j >= 0 && label[j] === -1 && strong[j]) {
-          label[j] = start;
-          stack[sp++] = j;
-        }
+        if (j < 0 || label[j] !== -1 || !strong[j] || alpha[j] < 0.35) continue;
+        // Colour-gradient barrier: a pocket component must not merge
+        // through a sharp colour step into the shirt torso it sits
+        // against (bright pocket teal vs dark shirt), or the merged
+        // component is huge and nothing clears.
+        const p0 = idx * 4;
+        const p1 = j * 4;
+        const dr = rgba[p0] - rgba[p1];
+        const dg = rgba[p0 + 1] - rgba[p1 + 1];
+        const db = rgba[p0 + 2] - rgba[p1 + 2];
+        if (dr * dr + dg * dg + db * db > 30 * 30) continue;
+        label[j] = start;
+        stack[sp++] = j;
       }
     }
-    if (!touchesBorder && nearEdge && members.length < n * 0.04) {
-      for (const idx of members) {
-        if (alpha[idx] >= 0.35) cleared[idx] = 1;
-      }
-    }
+    const small = members.length <= n * 0.01;
+    const compact = maxX - minX + 1 <= width * 0.12 && maxY - minY + 1 <= height * 0.12;
+    const nearEdge = nearCount >= Math.max(3, members.length * 0.12);
+    if (!touchesBorder && small && compact && nearEdge) cands.push({ members });
   }
-  // Dilation into the muted fringe ring around cleared pockets.
-  const dilatePasses = Math.max(2, Math.round(Math.min(width, height) * 0.004));
-  for (let pass = 0; pass < dilatePasses; pass += 1) {
+  cands.sort((a, b) => a.members.length - b.members.length);
+  for (const cand of cands) {
+    if (spent + cand.members.length > budget) continue;
+    for (const idx of cand.members) cleared[idx] = 1;
+    spent += cand.members.length;
+  }
+  // Dilation at most 2px into weak teal ring, inside budget.
+  for (let pass = 0; pass < 2 && spent < budget; pass += 1) {
     const next = new Uint8Array(cleared);
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const i = y * width + x;
-        if (cleared[i] || !weak[i] || alpha[i] < 0.35) continue;
+        if (cleared[i] || !weakTeal[i] || alpha[i] < 0.35 || spent >= budget) continue;
         if (
           (x > 0 && cleared[i - 1]) || (x < width - 1 && cleared[i + 1]) ||
           (y > 0 && cleared[i - width]) || (y < height - 1 && cleared[i + width])
-        ) next[i] = 1;
+        ) { next[i] = 1; spent += 1; }
       }
     }
     cleared.set(next);

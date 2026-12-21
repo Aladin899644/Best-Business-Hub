@@ -349,18 +349,18 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
 {
   // High-alpha teal/red pockets (MODNet refined mask) cleared;
   // dark-green shirt and skin preserved.
-  const W = 80, H = 80;
+  const W = 120, H = 120;
   const rgba = new Uint8ClampedArray(W * H * 4);
   const alpha = new Float32Array(W * H).fill(0.02);
   const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [32, 140, 135], 0.02); // teal bg
   for (let y = 15; y < 70; y++) for (let x = 25; x < 55; x++) set(x, y, [28, 66, 52], 0.98); // shirt torso
   for (let y = 15; y < 35; y++) for (let x = 32; x < 48; x++) set(x, y, [190, 135, 100], 0.98); // skin face
-  for (let y = 45; y < 62; y++) for (let x = 36; x < 46; x++) set(x, y, [32, 140, 135], 0.9); // enclosed teal pocket, high alpha
-  for (let y = 45; y < 58; y++) for (let x = 58; x < 68; x++) set(x, y, [205, 35, 55], 0.88); // red pocket beside torso
+  for (let y = 45; y < 53; y++) for (let x = 25; x < 33; x++) set(x, y, [32, 140, 135], 0.9); // small teal pocket at torso edge, high alpha
+  for (let y = 45; y < 53; y++) for (let x = 58; x < 66; x++) set(x, y, [205, 35, 55], 0.88); // red pocket beside torso
   const out = refine.clearColorPockets(rgba, alpha, W, H);
-  ok(out[53 * W + 41] < 0.1, "high-alpha enclosed teal pocket cleared in final mask");
-  ok(out[50 * W + 62] < 0.1, "high-alpha red pocket cleared in final mask");
+  ok(out[49 * W + 29] < 0.1, "high-alpha enclosed teal pocket cleared in final mask");
+  ok(out[49 * W + 62] < 0.1, "high-alpha red pocket cleared in final mask");
   ok(out[60 * W + 30] > 0.9, "dark-green shirt preserved by colour pocket clearing");
   ok(out[25 * W + 40] > 0.9, "skin preserved by colour pocket clearing");
 }
@@ -376,15 +376,43 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [60, 102, 99], 0.02);
   for (let y = 20; y < 190; y++) for (let x = 40; x < 160; x++) set(x, y, [24, 48, 44], 0.98); // dark shirt
   for (let y = 25; y < 60; y++) for (let x = 80; x < 120; x++) set(x, y, [190, 135, 100], 0.98); // skin
-  for (let y = 90; y < 120; y++) for (let x = 45; x < 80; x++) set(x, y, [60, 102, 99], 0.97); // muted pocket
-  for (let y = 90; y < 120; y++) for (let x = 80; x < 82; x++) set(x, y, [52, 72, 68], 0.97); // weak ring
+  for (let y = 90; y < 112; y++) for (let x = 40; x < 58; x++) set(x, y, [60, 102, 99], 0.97); // muted pocket at torso edge
+  for (let y = 90; y < 112; y++) for (let x = 58; x < 60; x++) set(x, y, [52, 72, 68], 0.97); // weak ring
   for (let y = 140; y < 175; y++) for (let x = 85; x < 125; x++) set(x, y, [40, 130, 125], 0.98); // teal garment interior
   const out = refine.clearColorPockets(rgba, alpha, W, H);
-  ok(out[105 * W + 65] < 0.1, "muted teal pocket at alpha 0.97 cleared");
-  ok(out[105 * W + 80] < 0.1, "weak fringe ring dilated into clearing");
+  ok(out[100 * W + 49] < 0.1, "muted teal pocket at alpha 0.97 cleared");
+  ok(out[100 * W + 58] < 0.1, "weak fringe ring dilated into clearing");
   ok(out[155 * W + 105] > 0.9, "teal garment interior far from edge preserved");
   ok(out[40 * W + 100] > 0.9, "skin preserved round 3");
   ok(out[180 * W + 50] > 0.9, "dark shirt preserved round 3");
+}
+
+{
+  // Rebalance (live regression): lit dark-green shirt torso whose
+  // colour matches muted pocket teal must survive; only the small
+  // pocket at the matte edge clears; total clearing is budgeted.
+  const W = 200, H = 200;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H).fill(0.02);
+  const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [60, 102, 99], 0.02); // shop bg
+  for (let y = 30; y < 195; y++) for (let x = 55; x < 150; x++) set(x, y, [57, 92, 92], 0.98); // lit shirt torso, pocket-coloured
+  for (let y = 30; y < 195; y += 9) for (let x = 55; x < 150; x++) set(x, y, [26, 50, 48], 0.98); // shirt folds fragment it
+  for (let y = 35; y < 75; y++) for (let x = 85; x < 125; x++) set(x, y, [206, 140, 109], 0.98); // face
+  for (let y = 80; y < 180; y++) for (let x = 38; x < 55; x++) set(x, y, [197, 127, 102], 0.98); // arm skin
+  for (let y = 95; y < 115; y++) for (let x = 150; x < 166; x++) set(x, y, [69, 157, 150], 0.97); // small bright-teal pocket right of torso
+  const out = refine.clearColorPockets(rgba, alpha, W, H);
+  let shirtKept = 0, shirtTotal = 0, clearedTotal = 0;
+  for (let y = 120; y < 190; y++) for (let x = 60; x < 145; x++) {
+    shirtTotal += 1;
+    if (out[y * W + x] > 0.9) shirtKept += 1;
+  }
+  for (let i = 0; i < W * H; i++) if (alpha[i] >= 0.35 && out[i] < alpha[i] * 0.5) clearedTotal += 1;
+  ok(shirtKept / shirtTotal > 0.97, `lit shirt torso preserved (${(100 * shirtKept / shirtTotal).toFixed(1)}%)`);
+  ok(out[105 * W + 158] < 0.1, "small teal pocket beside torso cleared");
+  ok(out[50 * W + 105] > 0.9, "face preserved rebalance");
+  ok(out[130 * W + 46] > 0.9, "arm skin preserved rebalance");
+  ok(clearedTotal <= W * H * 0.016 + 1, `clearing budget capped (${clearedTotal} px)`);
 }
 
 console.log(`tools-photo: ${n} checks passed`);
