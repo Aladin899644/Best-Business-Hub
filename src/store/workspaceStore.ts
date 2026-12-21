@@ -59,6 +59,8 @@ const DEFAULT_AI_STATE: AIStudioState = {
   rotate: 0,
   zoom: 100,
   customPrompt: "",
+  instructions: [],
+  outputSize: "40x50",
   lastError: null,
   lastModelUsed: null,
   verificationCode: null

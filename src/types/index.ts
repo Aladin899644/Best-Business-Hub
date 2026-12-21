@@ -243,6 +243,8 @@ export interface AIStudioState {
   rotate: number;
   zoom: number;
   customPrompt: string;
+  instructions: string[];
+  outputSize: string;
   lastError: string | null;
   lastModelUsed: string | null;
   verificationCode: string | null;

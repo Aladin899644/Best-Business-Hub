@@ -364,6 +364,7 @@ service cloud.firestore {
       return data.keys().hasAll(['uid'])
         && data.keys().hasOnly([
           'uid', 'businessName', 'businessPhone', 'businessAddress',
+          'businessWhatsapp', 'businessHours', 'facebookUrl',
           'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
           'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
           'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
@@ -374,6 +375,9 @@ service cloud.firestore {
         && isOptString(data, 'businessName', 200)
         && isOptString(data, 'businessPhone', 32)
         && isOptString(data, 'businessAddress', 400)
+        && isOptString(data, 'businessWhatsapp', 32)
+        && isOptString(data, 'businessHours', 200)
+        && isOptString(data, 'facebookUrl', 300)
         && isOptString(data, 'businessBkash', 32)
         && (!('businessBkashType' in data) || (data.businessBkashType in ['Personal', 'Merchant', 'Agent']))
         && (!('businessBkashVerified' in data) || (data.businessBkashVerified is bool))
@@ -404,6 +408,7 @@ service cloud.firestore {
             && incoming().uid == existing().uid
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'businessName', 'businessPhone', 'businessAddress',
+              'businessWhatsapp', 'businessHours', 'facebookUrl',
               'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
               'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
               'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
@@ -444,5 +449,39 @@ service cloud.firestore {
         ]);
       allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
     }
+    // 13. Public Shop Profile (customer page, no login; shop info only, no PII beyond what owner publishes)
+    function isValidPublicShopProfile(data) {
+      return data.keys().hasAll(['ownerUid', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerUid', 'businessName', 'businessPhone', 'businessAddress',
+          'businessWhatsapp', 'businessHours', 'facebookUrl',
+          'onlineEnabled', 'onlineDistrict', 'updatedAt'
+        ])
+        && isReqString(data, 'ownerUid', 1, 128)
+        && data.ownerUid == request.auth.uid
+        && isOptString(data, 'businessName', 200)
+        && isOptString(data, 'businessPhone', 32)
+        && isOptString(data, 'businessAddress', 400)
+        && isOptString(data, 'businessWhatsapp', 32)
+        && isOptString(data, 'businessHours', 200)
+        && isOptString(data, 'facebookUrl', 300)
+        && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
+        && isOptString(data, 'onlineDistrict', 64)
+        && isReqString(data, 'updatedAt', 1, 64);
+    }
+
+    match /publicShopProfiles/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if true;
+      allow create: if isValidId(profileId) && profileId == request.auth.uid
+        && isVerifiedUser() && isValidPublicShopProfile(incoming());
+      allow update: if isValidId(profileId) && profileId == request.auth.uid
+        && isVerifiedUser() && isValidPublicShopProfile(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid;
+      allow delete: if isValidId(profileId) && profileId == request.auth.uid
+        && isVerifiedUser() && existing().ownerUid == request.auth.uid;
+    }
+
   }
 }

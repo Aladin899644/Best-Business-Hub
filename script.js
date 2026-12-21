@@ -1850,6 +1850,381 @@ async function loadOnlineProducts(district){
   status.textContent=t("onlineLoadError")+error.message;
  }
 }
+
+// ── Public Customer Page ──────────────────────────────────────────────────
+// Data-driven from businessSettings (mirrored to publicShopProfiles for
+// logged-out visitors) + onlineProducts. No invented shop info/prices.
+const CH = (typeof window !== "undefined" && window.SeraCustomerHelpers) || null;
+let customerProfile = null;
+let customerProductsCache = [];
+const CUSTOMER_SERVICES = [
+  { icon: "fa-camera-retro", title: "স্টুডিও / ছবি প্রিন্ট", desc: "পাসপোর্ট ছবি, স্টুডিও ফটো ও ছবি প্রিন্টের কাজ।" },
+  { icon: "fa-laptop", title: "কম্পিউটার সার্ভিস", desc: "উইন্ডোজ সেটআপ, সফটওয়্যার, মেরামত ও হার্ডওয়্যার আপগ্রেড।" },
+  { icon: "fa-graduation-cap", title: "স্কুল/কলেজ ফর্ম ও ডকুমেন্ট", desc: "ভর্তি ফর্ম, আবেদন ও শিক্ষার্থীদের ডকুমেন্টের কাজ।" },
+  { icon: "fa-print", title: "কার্ড / ফটো প্রিন্ট", desc: "কার্ড, ফটো ও ডকুমেন্ট প্রিন্টের অর্ডার।" },
+  { icon: "fa-money-bill-transfer", title: "বিকাশ এজেন্ট সার্ভিস", desc: "Cash In, Cash Out, Send Money, Payment ও Bill Pay।" },
+  { icon: "fa-mobile-screen", title: "নগদ এজেন্ট সার্ভিস", desc: "Cash In, Cash Out, Send Money, Payment ও Bill Pay।" },
+  { icon: "fa-tv", title: "ইলেকট্রনিক্স / পণ্য", desc: "ইলেকট্রনিক্স ও দোকানের পণ্য — অনলাইন তালিকায় দাম দেখুন।" }
+];
+function isCustomerMode() {
+  try {
+    if (/^\/customer\/?$/i.test(location.pathname || "")) return true;
+    if (/^#customer(\/|$)/i.test(location.hash || "")) return true;
+    const q = new URLSearchParams(location.search || "");
+    return q.get("customer") === "1" || Boolean(q.get("shop"));
+  } catch { return false; }
+}
+function customerShopUidParam() {
+  try {
+    const q = new URLSearchParams(location.search || "");
+    const fromQuery = String(q.get("shop") || "").trim();
+    if (/^[a-zA-Z0-9_-]{1,128}$/.test(fromQuery)) return fromQuery;
+    const hashMatch = String(location.hash || "").match(/^#customer\/([a-zA-Z0-9_-]{1,128})/i);
+    return hashMatch ? hashMatch[1] : "";
+  } catch { return ""; }
+}
+function customerWhatsAppNumber(profile) {
+  if (!CH || !profile) return "";
+  return CH.normalizeBdMobile(profile.businessWhatsapp) || CH.normalizeBdMobile(profile.businessPhone);
+}
+function profileFromSettingsInputs() {
+  return {
+    ownerUid: currentUser?.uid || "",
+    businessName: $("business-name")?.value?.trim() || "",
+    businessPhone: $("business-phone")?.value?.trim() || "",
+    businessAddress: $("business-address")?.value?.trim() || "",
+    businessWhatsapp: $("business-whatsapp")?.value?.trim() || "",
+    businessHours: $("business-hours")?.value?.trim() || "",
+    facebookUrl: $("business-facebook")?.value?.trim() || "",
+    onlineEnabled: Boolean(onlineEnabled),
+    onlineDistrict: onlineDistrict || ""
+  };
+}
+function publicShopProfileData(merged, uid) {
+  const m = merged || {};
+  return {
+    ownerUid: uid,
+    businessName: String(m.businessName || "").slice(0, 200),
+    businessPhone: String(m.businessPhone || "").slice(0, 32),
+    businessAddress: String(m.businessAddress || "").slice(0, 400),
+    businessWhatsapp: String(m.businessWhatsapp || "").slice(0, 32),
+    businessHours: String(m.businessHours || "").slice(0, 200),
+    facebookUrl: CH ? CH.sanitizeFacebookUrl(m.facebookUrl || "") : "",
+    onlineEnabled: Boolean(m.onlineEnabled),
+    onlineDistrict: String(m.onlineDistrict || "").slice(0, 64),
+    updatedAt: new Date().toISOString()
+  };
+}
+async function mirrorPublicShopProfile(merged) {
+  if (!currentUser?.uid) return;
+  const profile = publicShopProfileData(merged, currentUser.uid);
+  try {
+    if (isWorkspaceMode()) {
+      await addDoc(collection(db, "publicShopProfiles"), { id: currentUser.uid, ...profile });
+    } else if (db && fbSetDoc && fbDoc) {
+      await fbSetDoc(fbDoc(db, "publicShopProfiles", currentUser.uid), profile);
+    }
+    window.__seraPublicProfileMirrorError = "";
+  } catch (err) {
+    // Settings themselves saved; public mirror needs updated rules published.
+    console.warn("Public shop profile mirror failed (publish updated firestore.rules):", err?.message || err);
+    window.__seraPublicProfileMirrorError = String(err?.message || err || "");
+  }
+}
+function updateCustomerPageLink(uid) {
+  const input = $("customer-page-link"), openBtn = $("customer-page-open-btn");
+  const targetUid = uid || currentUser?.uid || "";
+  const link = targetUid
+    ? `${location.origin}/customer?shop=${encodeURIComponent(targetUid)}`
+    : `${location.origin}/customer`;
+  if (input) input.value = targetUid ? link : "";
+  if (openBtn) openBtn.href = link;
+}
+function renderCustomerServices(profile) {
+  const grid = $("customer-services-grid");
+  if (!grid) return;
+  grid.replaceChildren();
+  const shopName = profile?.businessName?.trim() || "সেরা বিজনেস হাব";
+  const waNumber = customerWhatsAppNumber(profile);
+  CUSTOMER_SERVICES.forEach(service => {
+    const card = document.createElement("article");
+    card.className = "customer-service-card";
+    const icon = document.createElement("i");
+    icon.className = `fa-solid ${service.icon} customer-service-ic`;
+    icon.setAttribute("aria-hidden", "true");
+    const title = document.createElement("h3");
+    title.textContent = service.title;
+    const desc = document.createElement("p");
+    desc.textContent = service.desc;
+    const price = document.createElement("p");
+    price.className = "customer-service-price";
+    price.textContent = "দাম জানতে কল/WhatsApp করুন";
+    card.append(icon, title, desc, price);
+    if (CH && waNumber) {
+      const btn = document.createElement("a");
+      btn.className = "btn btn-secondary small-btn";
+      btn.href = CH.buildWhatsAppLink(waNumber, CH.serviceOrderMessage(shopName, service.title));
+      btn.target = "_blank";
+      btn.rel = "noopener noreferrer";
+      btn.style.textDecoration = "none";
+      btn.innerHTML = '<i class="fa-brands fa-whatsapp"></i> WhatsApp-এ জিজ্ঞেস করুন';
+      card.appendChild(btn);
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-secondary small-btn";
+      btn.textContent = "অর্ডার / বুকিং করুন";
+      btn.addEventListener("click", () => {
+        const select = $("customer-booking-service");
+        if (select) {
+          const match = [...select.options].find(o => o.value === service.title);
+          if (match) select.value = service.title;
+        }
+        document.getElementById("customer-booking")?.scrollIntoView({ behavior: "smooth" });
+      });
+      card.appendChild(btn);
+    }
+    grid.appendChild(card);
+  });
+}
+function renderCustomerProducts(products, profile) {
+  const grid = $("customer-products-grid"), status = $("customer-products-status");
+  if (!grid || !status) return;
+  grid.replaceChildren();
+  const shopName = profile?.businessName?.trim() || "সেরা বিজনেস হাব";
+  const waNumber = customerWhatsAppNumber(profile);
+  const callHref = CH ? CH.telLink(profile?.businessPhone || "") : "";
+  (products || []).forEach(product => {
+    const card = document.createElement("article");
+    card.className = "online-product-card";
+    const safeImg = sanitizeImageUrl(product.img);
+    if (safeImg) {
+      const image = document.createElement("img");
+      image.className = "online-product-image";
+      image.src = safeImg;
+      image.alt = product.name || "";
+      image.loading = "lazy";
+      card.appendChild(image);
+    }
+    const info = document.createElement("div");
+    info.className = "online-product-info";
+    const name = document.createElement("h3");
+    name.textContent = product.name || "";
+    info.appendChild(name);
+    if (product.category) {
+      const category = document.createElement("p");
+      category.className = "online-product-category";
+      category.textContent = product.category;
+      info.appendChild(category);
+    }
+    if (product.district && product.district !== "all") {
+      const district = document.createElement("p");
+      district.className = "customer-product-district";
+      district.textContent = getOnlineDistrictLabel(product.district) + " জেলা";
+      info.appendChild(district);
+    }
+    const stock = Number(product.stock);
+    if (Number.isFinite(stock)) {
+      const stockEl = document.createElement("p");
+      stockEl.className = "customer-product-stock";
+      stockEl.textContent = stock > 0 ? `স্টকে আছে: ${stock.toLocaleString("bn-BD")}টি` : "স্টক শেষ";
+      info.appendChild(stockEl);
+    }
+    const priceRow = document.createElement("div");
+    priceRow.className = "online-product-price-row";
+    const priceText = document.createElement("strong");
+    priceText.className = "online-product-price";
+    priceText.textContent = CH ? CH.formatPriceBn(product.sellPrice) : "";
+    priceRow.appendChild(priceText);
+    const actions = document.createElement("div");
+    actions.className = "online-card-actions";
+    if (CH && waNumber && stock !== 0) {
+      const orderBtn = document.createElement("a");
+      orderBtn.className = "small-btn customer-cta-whatsapp";
+      orderBtn.href = CH.buildWhatsAppLink(waNumber, CH.productOrderMessage(shopName, product));
+      orderBtn.target = "_blank";
+      orderBtn.rel = "noopener noreferrer";
+      orderBtn.style.cssText = "display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;text-decoration:none;font-weight:700";
+      orderBtn.innerHTML = '<i class="fa-brands fa-whatsapp"></i> অর্ডার করুন';
+      actions.appendChild(orderBtn);
+    } else if (callHref && stock !== 0) {
+      const callBtn = document.createElement("a");
+      callBtn.className = "small-btn btn-secondary";
+      callBtn.href = callHref;
+      callBtn.style.textDecoration = "none";
+      callBtn.innerHTML = '<i class="fa-solid fa-phone"></i> কল করে অর্ডার';
+      actions.appendChild(callBtn);
+    }
+    priceRow.appendChild(actions);
+    info.appendChild(priceRow);
+    card.appendChild(info);
+    grid.appendChild(card);
+  });
+  status.textContent = products?.length
+    ? `${products.length.toLocaleString("bn-BD")}টি পণ্য পাওয়া গেছে।`
+    : "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি। সার্ভিসের জন্য কল বা WhatsApp করুন।";
+}
+function renderCustomerPage(profile, products) {
+  customerProfile = profile || {};
+  if (Array.isArray(products)) customerProductsCache = products;
+  const shopName = String(customerProfile.businessName || "").trim() || "সেরা বিজনেস হাব";
+  document.title = shopName + " | কাস্টমার পেজ";
+  if ($("customer-brand-name")) $("customer-brand-name").textContent = shopName;
+  if ($("customer-shop-name")) $("customer-shop-name").textContent = shopName;
+  if ($("customer-footer-name")) $("customer-footer-name").textContent = shopName;
+  const metaParts = [];
+  if (customerProfile.businessHours) metaParts.push("🕐 " + customerProfile.businessHours);
+  if (customerProfile.businessAddress) metaParts.push("📍 " + customerProfile.businessAddress);
+  const meta = $("customer-hero-meta");
+  if (meta) {
+    meta.textContent = metaParts.join("  ·  ");
+    meta.hidden = metaParts.length === 0;
+  }
+  const callBtn = $("customer-call-btn");
+  const callHref = CH ? CH.telLink(customerProfile.businessPhone || "") : "";
+  if (callBtn) {
+    callBtn.hidden = !callHref;
+    if (callHref) callBtn.href = callHref;
+  }
+  const waBtn = $("customer-whatsapp-btn");
+  const waNumber = customerWhatsAppNumber(customerProfile);
+  if (waBtn) {
+    waBtn.hidden = !(CH && waNumber);
+    if (CH && waNumber) {
+      waBtn.href = CH.buildWhatsAppLink(waNumber, `আসসালামু আলাইকুম ${shopName}, আমি একটি অর্ডার/সার্ভিস সম্পর্কে জানতে চাই।`);
+    }
+  }
+  const note = $("customer-contact-note");
+  if (note) note.hidden = Boolean(callHref || waNumber);
+  renderCustomerServices(customerProfile);
+  renderCustomerProducts(customerProductsCache, customerProfile);
+  const infoSection = $("customer-shop-info");
+  const address = String(customerProfile.businessAddress || "").trim();
+  const hours = String(customerProfile.businessHours || "").trim();
+  const phone = String(customerProfile.businessPhone || "").trim();
+  const facebook = CH ? CH.sanitizeFacebookUrl(customerProfile.facebookUrl || "") : "";
+  const mapHref = CH ? CH.mapSearchLink(address, shopName) : "";
+  const setInfo = (id, value) => {
+    const el = $(id);
+    if (!el) return;
+    el.hidden = !value;
+    const span = el.querySelector("span");
+    if (span) span.textContent = value || "";
+  };
+  setInfo("customer-info-address", address);
+  setInfo("customer-info-hours", hours ? "খোলার সময়: " + hours : "");
+  setInfo("customer-info-phone", phone ? "মোবাইল: " + phone : "");
+  const mapBtn = $("customer-map-btn");
+  if (mapBtn) { mapBtn.hidden = !mapHref; if (mapHref) mapBtn.href = mapHref; }
+  const fbBtn = $("customer-facebook-btn");
+  if (fbBtn) { fbBtn.hidden = !facebook; if (facebook) fbBtn.href = facebook; }
+  if (infoSection) infoSection.hidden = !(address || hours || phone || facebook);
+}
+async function fetchPublicShopProfiles() {
+  const profiles = [];
+  try {
+    const wsDocs = await fetchWorkspaceDocs("publicShopProfiles", "?public=1").catch(() => []);
+    (wsDocs || []).forEach(d => { if (d && (d.ownerUid || d.id)) profiles.push({ ownerUid: d.ownerUid || d.id, ...d }); });
+  } catch {}
+  if (db && fbGetDocs && fbCollection) {
+    try {
+      const snapshot = await fbGetDocs(fbCollection(db, "publicShopProfiles"));
+      snapshot.docs.forEach(item => profiles.push({ ownerUid: item.id, ...item.data() }));
+    } catch {}
+  }
+  const byUid = new Map();
+  profiles.forEach(p => { if (p.ownerUid) byUid.set(p.ownerUid, p); });
+  return [...byUid.values()];
+}
+async function fetchCustomerProducts(ownerUid) {
+  const merged = new Map();
+  try {
+    const wsDocs = await fetchWorkspaceDocs("onlineProducts", "?district=all").catch(() => []);
+    (wsDocs || []).forEach(p => { if (p && p.id) merged.set(p.id, p); });
+  } catch {}
+  if (db && fbGetDocs && fbCollection) {
+    try {
+      const snapshot = await fbGetDocs(fbCollection(db, "onlineProducts"));
+      snapshot.docs.forEach(item => merged.set(item.id, { id: item.id, ...item.data() }));
+    } catch {}
+  }
+  let products = [...merged.values()];
+  if (ownerUid) products = products.filter(p => p.ownerUid === ownerUid);
+  return products;
+}
+async function loadCustomerPage() {
+  const preview = (typeof window !== "undefined" && window.__SERA_CUSTOMER_PREVIEW__) || null;
+  if (preview && preview.profile) {
+    renderCustomerPage(preview.profile, Array.isArray(preview.products) ? preview.products : []);
+    return;
+  }
+  renderCustomerPage(customerProfile || {}, customerProductsCache);
+  const status = $("customer-products-status");
+  if (status) status.textContent = "পণ্য লোড হচ্ছে...";
+  try { await firebaseInitPromise; } catch {}
+  const shopUid = customerShopUidParam();
+  let profile = null;
+  if (currentUser && (!shopUid || shopUid === currentUser.uid)) {
+    profile = profileFromSettingsInputs();
+    if (!profile.businessName && !profile.businessPhone && !profile.businessWhatsapp) profile = null;
+  }
+  if (!profile) {
+    const profiles = await fetchPublicShopProfiles();
+    if (shopUid) profile = profiles.find(p => p.ownerUid === shopUid) || null;
+    else if (currentUser) profile = profiles.find(p => p.ownerUid === currentUser.uid) || null;
+    else {
+      const enabled = profiles.filter(p => p.onlineEnabled);
+      if (enabled.length === 1) profile = enabled[0];
+      else if (profiles.length === 1) profile = profiles[0];
+    }
+  }
+  if (!profile && currentUser) profile = profileFromSettingsInputs();
+  const ownerUid = profile?.ownerUid || shopUid || "";
+  const products = await fetchCustomerProducts(ownerUid);
+  renderCustomerPage(profile || {}, products);
+}
+function showCustomerBookingError(field, message) {
+  const el = $("customer-booking-" + field + "-error");
+  if (el) { el.textContent = message || ""; el.hidden = !message; }
+}
+$("customer-booking-form")?.addEventListener("submit", e => {
+  e.preventDefault();
+  if (!CH) return;
+  const booking = {
+    name: $("customer-booking-name")?.value || "",
+    phone: $("customer-booking-phone")?.value || "",
+    service: $("customer-booking-service")?.value || "",
+    details: $("customer-booking-details")?.value || ""
+  };
+  const result = CH.validateBooking(booking);
+  showCustomerBookingError("name", result.errors.name);
+  showCustomerBookingError("phone", result.errors.phone);
+  showCustomerBookingError("service", result.errors.service);
+  const general = $("customer-booking-error");
+  const waNumber = customerWhatsAppNumber(customerProfile);
+  if (!result.ok) {
+    if (general) { general.textContent = "অনুগ্রহ করে লাল লেখা ঘরগুলো ঠিক করুন।"; general.hidden = false; }
+    return;
+  }
+  if (!waNumber) {
+    if (general) { general.textContent = "দোকানের WhatsApp নম্বর এখনো দেওয়া হয়নি। অনুগ্রহ করে দোকানে কল করুন বা পরে আবার চেষ্টা করুন।"; general.hidden = false; }
+    return;
+  }
+  if (general) general.hidden = true;
+  const shopName = String(customerProfile?.businessName || "").trim() || "সেরা বিজনেস হাব";
+  const link = CH.buildWhatsAppLink(waNumber, CH.bookingMessage(shopName, booking));
+  window.open(link, "_blank", "noopener,noreferrer");
+});
+$("customer-page-copy-btn")?.addEventListener("click", async () => {
+  const input = $("customer-page-link");
+  if (!input?.value) { showToast("আগে লগইন করে সেটিং সেভ করুন।", "warning"); return; }
+  try { await navigator.clipboard.writeText(input.value); showToast("কাস্টমার পেজের লিংক কপি হয়েছে!", "success"); }
+  catch { input.select(); document.execCommand("copy"); showToast("কপি হয়েছে!", "success"); }
+});
+if (typeof window !== "undefined") {
+  window.SeraCustomerPage = { render: renderCustomerPage, load: loadCustomerPage, isCustomerMode };
+}
+
 function updateBarcodeInventoryResult(code){
  const product=findInventoryProduct(code),status=$("barcode-inventory-status"),result=$("barcode-inventory-product"),image=$("barcode-local-image"),editBtn=$("barcode-local-edit-btn");
  status.hidden=false;result.hidden=!product;
@@ -3339,6 +3714,7 @@ if(userPhoto){
 }
 
 function parseBranchAndPageFromLocation(){
+ if(/^\/customer\/?$/i.test(String(location.pathname||"")))return{branch:"",page:"customer"};
  const pathMatch=String(location.pathname||"").match(/^\/(studio|grocery)(?:\/([a-z0-9-]+))?\/?$/i);
  if(pathMatch){
   return{branch:pathMatch[1].toLowerCase(),page:(pathMatch[2]||"dashboard").toLowerCase()};
@@ -3366,7 +3742,8 @@ function syncEntryUrl(stage,page="dashboard"){
   const search=location.search||"";
   if(/[?&](code|state|oobCode|apiKey)=/i.test(search)||location.pathname.startsWith("/__/auth/"))return;
   let nextPath="/login";
-  if(stage==="shop-select")nextPath="/shop-select";
+  if(stage==="customer")nextPath="/customer";
+  else if(stage==="shop-select")nextPath="/shop-select";
   else if(stage==="app"){
    const branch=currentShopType==="grocery"?"grocery":"studio";
    const target=page||activePageId||"dashboard";
@@ -3567,6 +3944,9 @@ function scheduleMirrorFirestoreSnapshotToWorkspace(){
      businessName:$("business-name")?.value||"",
      businessPhone:$("business-phone")?.value||"",
      businessAddress:$("business-address")?.value||"",
+     businessWhatsapp:$("business-whatsapp")?.value||"",
+     businessHours:$("business-hours")?.value||"",
+     facebookUrl:$("business-facebook")?.value||"",
      businessBkash:shopPaymentSettings.bkash||"",
      businessBkashType:shopPaymentSettings.bkashType||"Personal",
      businessNagad:shopPaymentSettings.nagad||"",
@@ -3630,6 +4010,19 @@ const handleAuthState=user=>{
   adminOverviewCache=null;
   googleAliasSyncReady=Promise.resolve();
   document.body.classList.toggle("is-authed",Boolean(user));
+  if(isCustomerMode()){
+   authInitialSettled=true;
+   authMode=user?(user.workspaceAuth?"workspace":"firebase"):"none";
+   setEntryStage("customer");
+   dismissBootLoader();
+   if(user){
+    onlineSettingsReady=loadSettings().catch(()=>{});
+    onlineSettingsReady.then(()=>loadCustomerPage()).catch(()=>loadCustomerPage());
+   }else{
+    loadCustomerPage();
+   }
+   return;
+  }
   if($("mobile-drawer-user-text"))$("mobile-drawer-user-text").textContent=user?(user.displayName||user.email||"ইউজার"):t("login");
   if(user){
     authInitialSettled=true;
@@ -3874,6 +4267,8 @@ async function saveBusinessSettings(data){
  if(lockedShop)value.shopType=lockedShop;
  if(snapshot.empty)await addDoc(collection(db,"businessSettings"),{...value,createdAt:new Date().toISOString()});
  else await updateDoc(snapshot.docs[0].ref,value);
+ await mirrorPublicShopProfile({...(existingData||{}),...value});
+ updateCustomerPageLink(currentUser.uid);
 }
 
 function setProductImagePreview(imgUrl){
@@ -6499,7 +6894,12 @@ $("settings-form").addEventListener("submit",async e=>{
   const enabled=$("online-publish-enabled").checked,district=isAdminMenuVisible()?"all":($("online-publish-district").value||"all");
   const businessBkash=cleanPhone($("business-bkash")?.value||""),businessBkashType=$("business-bkash-type")?.value||"Personal";
   const businessNagad=cleanPhone($("business-nagad")?.value||""),businessNagadType=$("business-nagad-type")?.value||"Personal";
-  const data={businessName:$("business-name").value,businessPhone:cleanPhone($("business-phone").value),businessAddress:$("business-address").value,businessBkash,businessBkashType,businessNagad,businessNagadType,onlineEnabled:enabled,onlineDistrict:district,...(currentShopType?{shopType:currentShopType}:{})};
+  const shopCheck=CH?CH.validateShopSettings({businessWhatsapp:$("business-whatsapp")?.value||"",businessHours:$("business-hours")?.value||"",facebookUrl:$("business-facebook")?.value||""}):{ok:true,errors:{},values:{businessWhatsapp:"",businessHours:"",facebookUrl:""}};
+  if(!shopCheck.ok){
+   const msg=Object.values(shopCheck.errors)[0]||"সেটিং যাচাই করা যায়নি।";
+   settingsStatusKey="";$("settings-status").textContent=msg;alert(msg);return;
+  }
+  const data={businessName:$("business-name").value,businessPhone:cleanPhone($("business-phone").value),businessAddress:$("business-address").value,businessWhatsapp:shopCheck.values.businessWhatsapp,businessHours:shopCheck.values.businessHours,facebookUrl:shopCheck.values.facebookUrl,businessBkash,businessBkashType,businessNagad,businessNagadType,onlineEnabled:enabled,onlineDistrict:district,...(currentShopType?{shopType:currentShopType}:{})};
   await saveBusinessSettings(data);
   shopPaymentSettings={
    ...shopPaymentSettings,
@@ -6553,7 +6953,7 @@ $("delete-all-data-btn").addEventListener("click",async e=>{
   }
   const lockedShop=(currentUser?.uid&&getSavedShopType(currentUser.uid))||dbShopTypeLoaded||currentShopType;
   await saveBusinessSettings({
-   businessName:"",businessPhone:"",businessAddress:"",
+   businessName:"",businessPhone:"",businessAddress:"",businessWhatsapp:"",businessHours:"",facebookUrl:"",
    businessBkash:"",businessBkashType:"Personal",businessBkashVerified:false,businessBkashVerifiedAt:"",
    businessNagad:"",businessNagadType:"Personal",businessNagadVerified:false,businessNagadVerifiedAt:"",
    bkashOpeningBalance:0,bkashCommissionRate:4.1,nagadOpeningBalance:0,nagadCommissionRate:4.1,
@@ -6561,6 +6961,9 @@ $("delete-all-data-btn").addEventListener("click",async e=>{
    ...(lockedShop==="studio"||lockedShop==="grocery"?{shopType:lockedShop}:{})
   });
   $("business-name").value="";$("business-phone").value="";$("business-address").value="";
+  if($("business-whatsapp"))$("business-whatsapp").value="";
+  if($("business-hours"))$("business-hours").value="";
+  if($("business-facebook"))$("business-facebook").value="";
   if($("business-bkash"))$("business-bkash").value="";
   if($("business-bkash-type"))$("business-bkash-type").value="Personal";
   if($("business-nagad"))$("business-nagad").value="";
@@ -6583,6 +6986,9 @@ async function loadSettings(){
  if(!s.empty){
   const x=s.docs[0].data();
   $("business-name").value=x.businessName||"";$("business-phone").value=x.businessPhone||"";$("business-address").value=x.businessAddress||"";
+  if($("business-whatsapp"))$("business-whatsapp").value=x.businessWhatsapp||"";
+  if($("business-hours"))$("business-hours").value=x.businessHours||"";
+  if($("business-facebook"))$("business-facebook").value=x.facebookUrl||"";
   shopPaymentSettings={
    bkash:x.businessBkash||"",
    bkashType:["Personal","Merchant","Agent"].includes(x.businessBkashType)?x.businessBkashType:"Personal",
@@ -6604,6 +7010,9 @@ async function loadSettings(){
   if(dbShopTypeLoaded&&currentUser?.uid)setSavedShopType(currentUser.uid,dbShopTypeLoaded);
  }else{
   $("business-name").value="";$("business-phone").value="";$("business-address").value="";
+  if($("business-whatsapp"))$("business-whatsapp").value="";
+  if($("business-hours"))$("business-hours").value="";
+  if($("business-facebook"))$("business-facebook").value="";
   shopPaymentSettings={bkash:"",bkashType:"Personal",bkashVerified:false,bkashVerifiedAt:"",nagad:"",nagadType:"Personal",nagadVerified:false,nagadVerifiedAt:""};
   walletAccountingSettings={bkashOpening:0,bkashCommRate:4.1,nagadOpening:0,nagadCommRate:4.1};
   onlineEnabled=false;onlineDistrict="all";
@@ -6620,6 +7029,7 @@ async function loadSettings(){
  $("online-publish-enabled").checked=onlineEnabled;
  $("online-publish-district").value="all";
  $("online-publish-district").disabled=!onlineEnabled;
+ updateCustomerPageLink(currentUser?.uid||"");
  settingsStatusKey="settingsSavedForUser";$("settings-status").textContent=t(settingsStatusKey);
  renderWalletVerificationState();
  refreshWalletLedgers();
@@ -6865,7 +7275,12 @@ function showPage(page){
  if(page==="help"&&typeof renderHelpCenter==="function")renderHelpCenter();
 }
 const initialLocInfo=parseBranchAndPageFromLocation();
-showPage(initialLocInfo.page&&$("page-"+initialLocInfo.page)?initialLocInfo.page:"dashboard");
+if(isCustomerMode()){
+ setEntryStage("customer");
+ loadCustomerPage();
+}else{
+ showPage(initialLocInfo.page&&$("page-"+initialLocInfo.page)?initialLocInfo.page:"dashboard");
+}
 setTimeout(()=>{if(!authInitialSettled)return;dismissBootLoader();},350);
 
 function applyGlobalSearch(rawQuery){
@@ -8205,7 +8620,7 @@ async function executeSingleWorkspaceAction(action){
    const nextOnline=typeof args.onlineEnabled==="boolean"?args.onlineEnabled:onlineEnabled;
    const resolvedDist=args.onlineDistrict?resolveDistrictValue(args.onlineDistrict):onlineDistrict;
    if(nextOnline&&!resolvedDist)throw new Error(t("selectBusinessDistrict"));
-   await saveBusinessSettings({businessName:bName,businessPhone:bPhone,businessAddress:bAddr,businessBkash:bBkash,businessBkashType:bBkashType,businessNagad:bNagad,businessNagadType:bNagadType,onlineEnabled:nextOnline,onlineDistrict:resolvedDist});
+   await saveBusinessSettings({businessName:bName,businessPhone:bPhone,businessAddress:bAddr,businessWhatsapp:args.businessWhatsapp!==undefined?String(args.businessWhatsapp):($("business-whatsapp")?.value||""),businessHours:args.businessHours!==undefined?String(args.businessHours):($("business-hours")?.value||""),facebookUrl:args.facebookUrl!==undefined?String(args.facebookUrl):($("business-facebook")?.value||""),businessBkash:bBkash,businessBkashType:bBkashType,businessNagad:bNagad,businessNagadType:bNagadType,onlineEnabled:nextOnline,onlineDistrict:resolvedDist});
    if(nextOnline)await syncOnlineListings(currentUser.uid,true,resolvedDist);
    else if(onlineEnabled)await syncOnlineListings(currentUser.uid,false,"");
    onlineEnabled=nextOnline;onlineDistrict=resolvedDist;

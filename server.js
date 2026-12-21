@@ -286,7 +286,8 @@ const WORKSPACE_COLLECTIONS = new Set([
   "nagadTransactions",
   "dueLedger",
   "businessSettings",
-  "onlineProducts"
+  "onlineProducts",
+  "publicShopProfiles"
 ]);
 const adminSessions = new Map();
 const adminRateLimits = new Map();
@@ -5943,11 +5944,11 @@ app.post("/api/wallet/ack", express.json({ limit: "32kb" }), async (req, res) =>
 function ownsWorkspaceDoc(coll, doc, uid) {
   if (!doc || typeof doc !== "object" || !uid) return false;
   const linked = getLinkedUidsForUid(uid);
-  return coll === "onlineProducts" ? linked.has(doc.ownerUid) : linked.has(doc.uid);
+  return (coll === "onlineProducts" || coll === "publicShopProfiles") ? linked.has(doc.ownerUid) : linked.has(doc.uid);
 }
 
 app.use("/api/workspace", async (req, res, next) => {
-  if (req.method === "OPTIONS" || (req.method === "GET" && req.path === "/docs/onlineProducts" && req.query.district && req.query.mine !== "1")) {
+  if (req.method === "OPTIONS" || (req.method === "GET" && req.path === "/docs/onlineProducts" && req.query.district && req.query.mine !== "1") || (req.method === "GET" && req.path === "/docs/publicShopProfiles" && req.query.public === "1")) {
     return next();
   }
   const subCheck = await checkUserSubscriptionGate(req);
@@ -5986,7 +5987,7 @@ app.post("/api/workspace/sync-snapshot", express.json({ limit: "6mb" }), async (
         const clean = sanitizePlainValue(d);
         clean.id = String(clean.id).slice(0, 120);
         if (isForbiddenKey(clean.id)) return null;
-        if (coll === "onlineProducts") clean.ownerUid = user.uid;
+        if (coll === "onlineProducts" || coll === "publicShopProfiles") clean.ownerUid = user.uid;
         else clean.uid = user.uid;
         if (coll === "businessSettings" && lockedShop) clean.shopType = lockedShop;
         return clean;
@@ -6024,6 +6025,12 @@ app.get("/api/workspace/docs/:coll", async (req, res) => {
     const docs = matched.map(({ stock: _hiddenStock, ...rest }) => rest);
     return res.json({ docs });
   }
+  if (coll === "publicShopProfiles" && req.query.public === "1") {
+    const shop = String(req.query.shop || "");
+    const allProfiles = workspaceDb.publicShopProfiles || [];
+    const docs = shop ? allProfiles.filter((d) => d.ownerUid === shop || d.id === shop) : allProfiles;
+    return res.json({ docs });
+  }
   const user = await userFromRequest(req);
   if (!user || user.uid === "local-workspace") {
     return res.status(401).json({ error: "Please sign in first." });
@@ -6044,7 +6051,7 @@ app.post("/api/workspace/docs/:coll", express.json({ limit: "4mb" }), async (req
   const rawId = typeof body.id === "string" && body.id.trim() ? body.id.trim().slice(0, 120) : crypto.randomUUID();
   const id = isForbiddenKey(rawId) ? crypto.randomUUID() : rawId;
   delete body.id;
-  if (coll === "onlineProducts") {
+  if (coll === "onlineProducts" || coll === "publicShopProfiles") {
     body.ownerUid = user.uid;
   } else {
     body.uid = user.uid;
@@ -6171,7 +6178,7 @@ app.post("/api/workspace/batch", express.json({ limit: "6mb" }), async (req, res
     } else if (op.op === "set" && op.data && typeof op.data === "object") {
       const data = sanitizePlainValue(op.data);
       delete data.id;
-      if (coll === "onlineProducts") data.ownerUid = user.uid;
+      if (coll === "onlineProducts" || coll === "publicShopProfiles") data.ownerUid = user.uid;
       else data.uid = user.uid;
       if (coll === "businessSettings") {
         const existingSettings = list.find((d) => ownsWorkspaceDoc("businessSettings", d, user.uid));

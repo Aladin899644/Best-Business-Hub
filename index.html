@@ -74,7 +74,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="style.css?v=107">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -172,6 +172,10 @@
       </form>
       <button type="button" id="entry-recover-close-btn" class="auth-link-btn" style="margin-top:6px" data-i18n="authBackToLogin">← লগইন ফর্মে ফিরুন</button>
     </div>
+    <div class="auth-divider"><span>কাস্টমারদের জন্য</span></div>
+    <a id="entry-customer-page-btn" class="btn btn-secondary entry-google-btn" href="/customer" style="text-decoration:none">
+      <i class="fa-solid fa-store"></i> <span>দোকানের কাস্টমার পেজ দেখুন</span>
+    </a>
     <p id="entry-auth-error" class="status-box" role="status" aria-live="polite" hidden></p>
     <button type="button" id="entry-auth-help-btn" class="entry-help-link" hidden data-i18n="viewAuthFix">সমাধান দেখুন</button>
   </div>
@@ -220,6 +224,127 @@
         <span class="shop-choice-cta" data-i18n="shopGroceryBtn">মুদির দোকান চালু করুন →</span>
       </button>
     </div>
+  </div>
+</section>
+
+
+<!-- Public Customer Page (no login needed) -->
+<section id="customer-screen" class="customer-screen" aria-labelledby="customer-shop-name">
+  <header class="customer-topbar">
+    <div class="entry-brand">
+      <span class="brand-mark brand-mark-bars" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="22" height="22" fill="none">
+          <rect x="4" y="21" width="5" height="11" rx="1.5" fill="rgba(255,255,255,0.72)"/>
+          <rect x="12" y="16" width="5" height="16" rx="1.5" fill="rgba(255,255,255,0.88)"/>
+          <rect x="20" y="11" width="5" height="21" rx="1.5" fill="#ffffff"/>
+          <path d="M5 18L15 11L21 14L31 5" stroke="#60d5ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M25 5H31V11" stroke="#60d5ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="entry-brand-name" id="customer-brand-name">সেরা বিজনেস হাব</span>
+    </div>
+    <a class="entry-chip-btn" href="/login" style="text-decoration:none"><i class="fa-solid fa-right-to-bracket"></i> <span>দোকানদার লগইন</span></a>
+  </header>
+
+  <div class="customer-wrap">
+    <div class="customer-hero">
+      <p class="customer-hero-kicker">আসসালামু আলাইকুম, স্বাগতম</p>
+      <h1 id="customer-shop-name">সেরা বিজনেস হাব</h1>
+      <p class="customer-hero-tagline">স্টুডিও, কম্পিউটার সার্ভিস, মোবাইল ব্যাংকিং ও ইলেকট্রনিক্স — সব সেবা এক জায়গায়।</p>
+      <p class="customer-hero-meta" id="customer-hero-meta" hidden></p>
+      <div class="customer-hero-actions">
+        <a id="customer-call-btn" class="btn btn-primary customer-cta" href="#" hidden><i class="fa-solid fa-phone"></i> কল করুন</a>
+        <a id="customer-whatsapp-btn" class="btn customer-cta customer-cta-whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden><i class="fa-brands fa-whatsapp"></i> WhatsApp-এ অর্ডার করুন</a>
+        <a class="btn btn-secondary customer-cta" href="#customer-booking"><i class="fa-solid fa-calendar-check"></i> অর্ডার / বুকিং</a>
+      </div>
+      <p class="customer-hero-note" id="customer-contact-note" hidden>দোকানের যোগাযোগের নম্বর এখনো দেওয়া হয়নি।</p>
+    </div>
+
+    <section class="customer-section" aria-labelledby="customer-services-title">
+      <h2 id="customer-services-title">আমাদের সার্ভিস</h2>
+      <div id="customer-services-grid" class="customer-services-grid"></div>
+    </section>
+
+    <section class="customer-section" aria-labelledby="customer-products-title">
+      <h2 id="customer-products-title">অনলাইন পণ্য</h2>
+      <p class="customer-section-hint">পছন্দের পণ্যে WhatsApp বাটনে চাপ দিলেই অর্ডারের মেসেজ তৈরি হয়ে যাবে।</p>
+      <p id="customer-products-status" class="status-box" role="status" aria-live="polite">পণ্য লোড হচ্ছে...</p>
+      <div id="customer-products-grid" class="online-products-grid customer-products-grid"></div>
+    </section>
+
+    <section class="customer-section" id="customer-booking" aria-labelledby="customer-booking-title">
+      <h2 id="customer-booking-title">অর্ডার / বুকিং করুন</h2>
+      <p class="customer-section-hint">তথ্য দিয়ে বাটনে চাপ দিলে WhatsApp-এ মেসেজ তৈরি হবে — পাঠালেই অর্ডার পৌঁছে যাবে।</p>
+      <form id="customer-booking-form" class="customer-booking-form" novalidate>
+        <label>আপনার নাম
+          <input id="customer-booking-name" type="text" maxlength="80" autocomplete="name" placeholder="আপনার নাম লিখুন">
+          <span class="customer-field-error" id="customer-booking-name-error" hidden></span>
+        </label>
+        <label>মোবাইল নম্বর
+          <input id="customer-booking-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX">
+          <span class="customer-field-error" id="customer-booking-phone-error" hidden></span>
+        </label>
+        <label>কোন সার্ভিস নিতে চান?
+          <select id="customer-booking-service">
+            <option value="">সার্ভিস বেছে নিন</option>
+            <option value="স্টুডিও / ছবি প্রিন্ট">স্টুডিও / ছবি প্রিন্ট</option>
+            <option value="কম্পিউটার সার্ভিস">কম্পিউটার সার্ভিস</option>
+            <option value="স্কুল/কলেজ ফর্ম ও ডকুমেন্ট">স্কুল/কলেজ ফর্ম ও ডকুমেন্ট</option>
+            <option value="কার্ড / ফটো প্রিন্ট">কার্ড / ফটো প্রিন্ট</option>
+            <option value="বিকাশ এজেন্ট সার্ভিস">বিকাশ এজেন্ট সার্ভিস</option>
+            <option value="নগদ এজেন্ট সার্ভিস">নগদ এজেন্ট সার্ভিস</option>
+            <option value="ইলেকট্রনিক্স / পণ্য">ইলেকট্রনিক্স / পণ্য</option>
+            <option value="অন্যান্য">অন্যান্য</option>
+          </select>
+          <span class="customer-field-error" id="customer-booking-service-error" hidden></span>
+        </label>
+        <label>বিবরণ (ঐচ্ছিক)
+          <textarea id="customer-booking-details" rows="3" maxlength="500" placeholder="কী কাজ করাতে চান, সংক্ষেপে লিখুন"></textarea>
+        </label>
+        <p class="customer-field-error" id="customer-booking-error" role="alert" hidden></p>
+        <button type="submit" class="btn customer-cta customer-cta-whatsapp customer-booking-submit"><i class="fa-brands fa-whatsapp"></i> WhatsApp-এ অর্ডার পাঠান</button>
+      </form>
+    </section>
+
+    <section class="customer-section" id="customer-shop-info" aria-labelledby="customer-shop-info-title" hidden>
+      <h2 id="customer-shop-info-title">দোকানের তথ্য</h2>
+      <div class="customer-info-card">
+        <p id="customer-info-address" hidden><i class="fa-solid fa-location-dot"></i> <span></span></p>
+        <p id="customer-info-hours" hidden><i class="fa-solid fa-clock"></i> <span></span></p>
+        <p id="customer-info-phone" hidden><i class="fa-solid fa-phone"></i> <span></span></p>
+        <div class="customer-info-actions">
+          <a id="customer-map-btn" class="btn btn-secondary small-btn" href="#" target="_blank" rel="noopener noreferrer" hidden style="text-decoration:none"><i class="fa-solid fa-map-location-dot"></i> ম্যাপে দেখুন</a>
+          <a id="customer-facebook-btn" class="btn btn-secondary small-btn" href="#" target="_blank" rel="noopener noreferrer" hidden style="text-decoration:none"><i class="fa-brands fa-facebook"></i> Facebook পেজ</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="customer-section" aria-labelledby="customer-faq-title">
+      <h2 id="customer-faq-title">সাধারণ প্রশ্ন</h2>
+      <div class="customer-faq">
+        <details>
+          <summary>কীভাবে অর্ডার করব?</summary>
+          <p>পণ্যের নিচে WhatsApp বাটনে চাপ দিন, অথবা ওপরের অর্ডার/বুকিং ফর্মটি পূরণ করুন। WhatsApp-এ মেসেজ তৈরি হয়ে যাবে — পাঠালেই দোকানে অর্ডার পৌঁছে যাবে। চাইলে সরাসরি কলও করতে পারেন।</p>
+        </details>
+        <details>
+          <summary>বিকাশ ও নগদে কী কী সার্ভিস পাওয়া যায়?</summary>
+          <p>Cash In, Cash Out, Send Money, Payment ও Bill Pay — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।</p>
+        </details>
+        <details>
+          <summary>ছবি প্রিন্ট বা কার্ড প্রিন্টের দাম কত?</summary>
+          <p>সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। WhatsApp-এ ছবি পাঠিয়ে বা কল করে দাম জেনে নিন।</p>
+        </details>
+        <details>
+          <summary>কম্পিউটার সার্ভিসের জন্য কী করতে হবে?</summary>
+          <p>অর্ডার/বুকিং ফর্মে কম্পিউটার সার্ভিস বেছে নিয়ে সমস্যাটি লিখে পাঠান, অথবা সরাসরি দোকানে নিয়ে আসুন। কাজ শুরুর আগে দাম জানিয়ে দেওয়া হবে।</p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="customer-footer">
+      <p id="customer-footer-name">সেরা বিজনেস হাব</p>
+      <p class="customer-footer-note">ধন্যবাদ আমাদের দোকানে আসার জন্য।</p>
+    </footer>
   </div>
 </section>
 
@@ -2041,7 +2166,17 @@
         <select id="language-select" class="language-select"><option value="bn">বাংলা</option><option value="en">English</option></select>
         <hr>
         <h3><i class="fa-solid fa-building ui-sym is-blue"></i><span data-i18n="businessInfo">ব্যবসার তথ্য</span></h3>
-        <form id="settings-form" class="settings-form"><input id="business-name" placeholder="ব্যবসার নাম" data-i18n-placeholder="businessName"><input id="business-phone" placeholder="ব্যবসার মোবাইল নম্বর" data-i18n-placeholder="businessMobile"><input id="business-address" placeholder="ঠিকানা" data-i18n-placeholder="address">
+        <form id="settings-form" class="settings-form"><input id="business-name" placeholder="ব্যবসার নাম" data-i18n-placeholder="businessName"><input id="business-phone" placeholder="ব্যবসার মোবাইল নম্বর" data-i18n-placeholder="businessMobile"><input id="business-address" placeholder="ঠিকানা" data-i18n-placeholder="address"><input id="business-whatsapp" placeholder="WhatsApp নম্বর (01XXXXXXXXX)" inputmode="tel" autocomplete="tel"><input id="business-hours" placeholder="দোকান খোলার সময় (যেমন: সকাল ৯টা – রাত ১০টা)" maxlength="200"><input id="business-facebook" placeholder="Facebook পেজের লিংক (facebook.com/...)" inputmode="url">
+          <p class="hint">এই তথ্যগুলো কাস্টমার পেজে দেখা যাবে। WhatsApp নম্বর দিলে কাস্টমাররা সরাসরি WhatsApp-এ অর্ডার করতে পারবেন।</p>
+          <div class="customer-link-box">
+            <label for="customer-page-link">আপনার কাস্টমার পেজের লিংক</label>
+            <div class="customer-link-row">
+              <input id="customer-page-link" type="text" readonly placeholder="লগইন করলে লিংক তৈরি হবে">
+              <button type="button" id="customer-page-copy-btn" class="btn btn-secondary small-btn"><i class="fa-solid fa-copy"></i> কপি</button>
+              <a id="customer-page-open-btn" class="btn btn-primary small-btn" href="/customer" target="_blank" rel="noopener noreferrer" style="text-decoration:none">খুলুন</a>
+            </div>
+            <p class="hint" style="margin:4px 0 0">এই লিংকটি Facebook/WhatsApp-এ শেয়ার করুন — কাস্টমাররা লগইন ছাড়াই সার্ভিস ও পণ্য দেখে অর্ডার করতে পারবেন।</p>
+          </div>
           <hr>
           <h3><i class="fa-solid fa-wallet ui-sym is-emerald"></i><span data-i18n="paymentMethodsTitle">পেমেন্ট মেথড (bKash ও Nagad)</span></h3>
           <div class="settings-payment-grid">
@@ -2825,6 +2960,7 @@
 <script src="due-ledger-engine.js?v=108" defer></script>
 <script src="jarvis-assistant.js?v=108" defer></script>
 <script src="payment-gateway-ui.js?v=108" defer></script>
-<script type="module" src="script.js?v=108"></script>
+<script src="customer-helpers.js?v=1"></script>
+<script type="module" src="script.js?v=109"></script>
 </body>
 </html>

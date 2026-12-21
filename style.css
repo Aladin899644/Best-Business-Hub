@@ -8112,3 +8112,72 @@ body[data-entry-stage="shop-select"] #mobile-bottom-nav {
 
 
 
+
+/* Public customer page */
+body[data-entry-stage="customer"] .app-container,
+body[data-entry-stage="customer"] #mobile-app-drawer,
+body[data-entry-stage="customer"] #mobile-bottom-nav,
+body[data-entry-stage="customer"] .entry-screen { display: none !important; }
+.customer-screen { display: none; position: relative; z-index: 50; min-height: 100vh; width: 100%; flex-direction: column; align-items: center; padding: 20px clamp(16px, 4vw, 40px) 48px; gap: 8px; }
+body[data-entry-stage="customer"] .customer-screen { display: flex; animation: entryScreenIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.customer-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1060px; padding: 10px 0; }
+.customer-wrap { width: 100%; max-width: 1060px; display: grid; gap: 28px; }
+.customer-hero { text-align: center; padding: clamp(28px, 6vw, 56px) clamp(18px, 5vw, 48px); border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.customer-hero-kicker { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 650; letter-spacing: .02em; }
+.customer-hero h1 { margin: 0; color: var(--ink); font-size: clamp(30px, 6vw, 48px); line-height: 1.15; }
+.customer-hero-tagline { margin: 14px auto 0; max-width: 640px; color: var(--muted); font-size: clamp(15px, 2.4vw, 18px); line-height: 1.6; }
+.customer-hero-meta { margin: 12px auto 0; color: var(--ink); font-size: 14px; font-weight: 600; }
+.customer-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 24px; }
+.customer-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 22px; border-radius: 12px; font-size: 15px; font-weight: 700; text-decoration: none; }
+.customer-cta-whatsapp { background: #22c55e; color: #fff; border: 1px solid #16a34a; }
+.customer-cta-whatsapp:hover { background: #16a34a; }
+.customer-hero-note { margin: 14px auto 0; color: var(--muted); font-size: 13px; }
+.customer-section h2 { margin: 0 0 6px; color: var(--ink); font-size: clamp(20px, 3.4vw, 26px); }
+.customer-section-hint { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.customer-services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
+.customer-service-card { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.customer-service-card .customer-service-ic { font-size: 26px; color: #2563eb; }
+.customer-service-card h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.customer-service-card p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.customer-service-card .customer-service-price { color: var(--ink); font-size: 13px; font-weight: 650; }
+.customer-service-card .btn { justify-self: start; margin-top: 4px; }
+.customer-products-grid { margin-top: 14px; }
+.customer-product-stock { margin: 0; color: var(--muted); font-size: 12px; }
+.customer-product-district { margin: 0; color: var(--muted); font-size: 12px; }
+.customer-booking-form { display: grid; gap: 14px; max-width: 560px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.customer-booking-form label { display: grid; gap: 6px; color: var(--ink); font-size: 13.5px; font-weight: 650; }
+.customer-booking-form input,
+.customer-booking-form select,
+.customer-booking-form textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #dbe3f3; border-radius: 11px; outline: 0; color: var(--ink); background: #fff; font: inherit; font-size: 15px; }
+.customer-booking-form textarea { min-height: 76px; resize: vertical; }
+.customer-booking-form input:focus,
+.customer-booking-form select:focus,
+.customer-booking-form textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+body[data-theme="dark"] .customer-booking-form input,
+body[data-theme="dark"] .customer-booking-form select,
+body[data-theme="dark"] .customer-booking-form textarea,
+body[data-theme="night"] .customer-booking-form input,
+body[data-theme="night"] .customer-booking-form select,
+body[data-theme="night"] .customer-booking-form textarea { border-color: var(--line); color: var(--ink); background: #111b2d; }
+.customer-field-error { color: #dc2626; font-size: 13px; font-weight: 600; }
+.customer-booking-submit { width: 100%; border: 0; cursor: pointer; font: inherit; }
+.customer-info-card { display: grid; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.customer-info-card p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.6; }
+.customer-info-card i { color: #2563eb; margin-right: 6px; }
+.customer-info-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.customer-faq { display: grid; gap: 10px; margin-top: 14px; }
+.customer-faq details { padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.customer-faq summary { cursor: pointer; color: var(--ink); font-size: 15px; font-weight: 700; }
+.customer-faq details p { margin: 10px 0 2px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.customer-footer { text-align: center; padding: 18px 0 4px; border-top: 1px solid var(--line); }
+.customer-footer p { margin: 0; color: var(--ink); font-weight: 700; }
+.customer-footer .customer-footer-note { margin-top: 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.customer-link-box { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+.customer-link-box label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.customer-link-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.customer-link-row input { flex: 1 1 220px; }
+@media (max-width: 640px) {
+  .customer-hero-actions .customer-cta { flex: 1 1 100%; }
+  .customer-services-grid { grid-template-columns: 1fr; }
+  .customer-booking-form { padding: 16px; }
+}
