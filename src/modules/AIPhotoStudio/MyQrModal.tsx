@@ -56,53 +56,88 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const createSession = useCallback(async () => {
     setBusy(true);
     setError("");
-    // Hard deadline via Promise.race, independent of AbortController:
-    // some proxies/iframes ignore abort signals or stall the response
-    // body after headers, which previously left the spinner running
-    // forever with no error. The race covers fetch + body + QR render.
-    const TIMEOUT_MS = 10000;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        try { controller.abort(); } catch {}
-        const err = new Error("সার্ভার সাড়া দিচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।");
-        err.name = "TimeoutError";
-        reject(err);
-      }, TIMEOUT_MS);
-    });
+    // Each attempt has a hard deadline via Promise.race, independent of
+    // AbortController (some proxies ignore abort signals or stall the
+    // response). POST is tried first; on timeout/network/5xx the modal
+    // falls back to a GET session-create, because on the AI Studio
+    // deployment the POST was observed hanging through the applet
+    // proxy while GET API calls answered (live bug 2026-12-21).
+    // Errors name the failure kind + HTTP status so a remaining live
+    // failure is diagnosable from the modal text alone.
+    const attempt = async (kind: "post" | "get"): Promise<SessionView & { uploadPath: string }> => {
+      const TIMEOUT_MS = 6000;
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          try { controller.abort(); } catch {}
+          const err = new Error("timeout");
+          err.name = "TimeoutError";
+          reject(err);
+        }, TIMEOUT_MS);
+      });
+      try {
+        const work = (async () => {
+          const res = kind === "post"
+            ? await fetch("/api/hub/myqr/session", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
+                body: "{}",
+                signal: controller.signal
+              })
+            : await fetch("/api/hub/myqr/session/new", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-Requested-With": "fetch" },
+                signal: controller.signal
+              });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const err = new Error(data.error || "সেশন তৈরি করা যায়নি।") as Error & { status?: number };
+            err.name = "HttpError";
+            err.status = res.status;
+            throw err;
+          }
+          if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
+          return data;
+        })();
+        return await Promise.race([work, deadline]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
     try {
-      const work = (async () => {
-        const res = await fetch("/api/hub/myqr/session", {
-          method: "POST",
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: "{}",
-          signal: controller.signal
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "সেশন তৈরি করা যায়নি।");
-        if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
-        const url = `${window.location.origin}${data.uploadPath}`;
-        const qr = await QRCode.toDataURL(url, { width: 640, margin: 2 });
-        return { data, url, qr };
-      })();
-      const { data, url, qr } = await Promise.race([work, deadline]);
+      let data: SessionView & { uploadPath: string };
+      try {
+        data = await attempt("post");
+      } catch (firstErr) {
+        const e = firstErr as Error & { status?: number };
+        const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
+          e.name === "TypeError" || (e.name === "HttpError" && (e.status || 0) >= 500);
+        if (!retryable) throw firstErr;
+        data = await attempt("get");
+      }
+      const url = `${window.location.origin}${data.uploadPath}`;
+      const qr = await QRCode.toDataURL(url, { width: 640, margin: 2 });
       sessionIdRef.current = data.id;
       setSession(data);
       setSelected(new Set());
       setUploadUrl(url);
       setQrDataUrl(qr);
     } catch (err) {
-      const name = (err as Error).name;
-      const msg = name === "AbortError" || name === "TimeoutError"
-        ? "সার্ভার সাড়া দিচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
-        : (err as Error).message || "সেশন তৈরি করা যায়নি।";
+      const e = err as Error & { status?: number };
+      const msg = e.name === "TimeoutError" || e.name === "AbortError"
+        ? "সার্ভার সাড়া দিচ্ছে না (সময় শেষ)। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
+        : e.name === "HttpError"
+          ? `${e.message} (সার্ভার এরর ${bnNum(e.status || 0)})`
+          : e.name === "TypeError"
+            ? "নেটওয়ার্কে সমস্যা হচ্ছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+            : e.message || "সেশন তৈরি করা যায়নি।";
       setError(msg);
       pushToast("error", msg);
     } finally {
-      if (timer) clearTimeout(timer);
       setBusy(false);
     }
   }, [pushToast]);
