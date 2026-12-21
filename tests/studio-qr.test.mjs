@@ -193,7 +193,7 @@ assert.match(saveSeg, /fs\.promises\.writeFile/);
 // 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
 const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
-assert.equal(MYQR_VERSION, "myqr-round5-20261221");
+assert.equal(MYQR_VERSION, "myqr-round6-20261221");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -269,9 +269,9 @@ try {
   assert.equal(poll.status, 200, "poll created session");
 
   // Round 5: version marker + server-rendered QR PNG, owner-only.
-  assert.equal(MYQR_VERSION, "myqr-round5-20261221");
-  const pingRound5 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
-  assert.equal(pingRound5.version, "myqr-round5-20261221");
+  assert.equal(MYQR_VERSION, "myqr-round6-20261221");
+  const pingRound6 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
+  assert.equal(pingRound6.version, "myqr-round6-20261221");
   const qrRes = await fetch(
     `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
     { headers: { cookie } }
@@ -307,6 +307,117 @@ try {
   assert.match(modalSrc5, /onLoad=/, "QR img onLoad");
   assert.match(modalSrc5, /onError=/, "QR img onError fallback");
   assert.match(modalSrc5, /qr-timeout/, "fallback QR deadline");
+
+  // --- Round 6: JSONP script transport (fetch hangs in-app) ---
+  // JSONP create: 200 application/javascript, callback wrapper.
+  const jsonpCreate = await fetch(`${base}/api/hub/myqr/session/new?callback=__sbhTestCb1`, {
+    headers: { cookie, "Sec-Fetch-Site": "same-origin" }
+  });
+  assert.equal(jsonpCreate.status, 200, "JSONP create status");
+  assert.match(jsonpCreate.headers.get("content-type") || "", /application\/javascript/);
+  assert.equal(jsonpCreate.headers.get("cache-control"), "no-store");
+  const jsonpBody = await jsonpCreate.text();
+  assert.ok(jsonpBody.startsWith("__sbhTestCb1(") && jsonpBody.endsWith(");"), "JSONP wrapper");
+  const jsonpData = JSON.parse(jsonpBody.slice("__sbhTestCb1(".length, -2));
+  assert.ok(jsonpData.id && jsonpData.uploadPath?.startsWith("/qr-upload/"));
+  assert.equal(jsonpData.version, "myqr-round6-20261221");
+
+  // Invalid callback names are rejected before any session is created.
+  for (const bad of ["alert(1)", "a.b", "1abc", "x".repeat(65), "cb-name"]) {
+    const badRes = await fetch(`${base}/api/hub/myqr/session/new?callback=${encodeURIComponent(bad)}`, {
+      headers: { cookie, "Sec-Fetch-Site": "same-origin" }
+    });
+    assert.equal(badRes.status, 400, `invalid callback rejected: ${bad.slice(0, 12)}`);
+    await badRes.text();
+  }
+
+  // Cross-site JSONP create blocked by the same CSRF guard.
+  const jsonpCross = await fetch(`${base}/api/hub/myqr/session/new?callback=__sbhTestCb2`, {
+    headers: { cookie, "Sec-Fetch-Site": "cross-site" }
+  });
+  assert.equal(jsonpCross.status, 403, "cross-site JSONP create blocked");
+  await jsonpCross.text();
+
+  // JSONP ping + poll.
+  const jsonpPing = await fetch(`${base}/api/hub/myqr/ping?callback=__sbhTestCb3`);
+  assert.equal(jsonpPing.status, 200, "JSONP ping");
+  const pingBody = await jsonpPing.text();
+  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-round6-20261221");
+  const jsonpPoll = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb4`, {
+    headers: { cookie, "Sec-Fetch-Site": "same-origin" }
+  });
+  assert.equal(jsonpPoll.status, 200, "JSONP poll");
+  const pollBody = await jsonpPoll.text();
+  assert.equal(JSON.parse(pollBody.slice("__sbhTestCb4(".length, -2)).id, jsonpData.id);
+  const jsonpPollCross = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb5`, {
+    headers: { cookie, "Sec-Fetch-Site": "cross-site" }
+  });
+  assert.equal(jsonpPollCross.status, 403, "cross-site JSONP poll blocked");
+  await jsonpPollCross.text();
+  const jsonpPollOther = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb6`, {
+    headers: { cookie: "sbh_guest_id=someoneelse999", "Sec-Fetch-Site": "same-origin" }
+  });
+  assert.equal(jsonpPollOther.status, 404, "JSONP poll blocked for other owner");
+  await jsonpPollOther.text();
+
+  // Img-beacon delete + close: owner cookie AND token AND CSRF guard.
+  const up = await fetch(`${base}/api/hub/myqr/upload/${jsonpData.token}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: "beacon.jpg",
+      dataUrl: `data:image/jpeg;base64,${jpeg.toString("base64")}`
+    })
+  });
+  assert.equal(up.status, 201, "upload for beacon delete test");
+  await up.json();
+  const withPhoto = await (await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}`, { headers: { cookie } })).json();
+  assert.equal(withPhoto.photos.length, 1);
+  const beaconPhotoId = withPhoto.photos[0].id;
+  const delWrongToken = await fetch(
+    `${base}/api/hub/myqr/session/${jsonpData.id}/photos/${beaconPhotoId}/delete-beacon?t=${"A".repeat(43)}`,
+    { headers: { cookie, "Sec-Fetch-Site": "same-origin" } }
+  );
+  assert.equal(delWrongToken.status, 404, "beacon delete blocked for wrong token");
+  await delWrongToken.arrayBuffer();
+  const delCross = await fetch(
+    `${base}/api/hub/myqr/session/${jsonpData.id}/photos/${beaconPhotoId}/delete-beacon?t=${encodeURIComponent(jsonpData.token)}`,
+    { headers: { cookie, "Sec-Fetch-Site": "cross-site" } }
+  );
+  assert.equal(delCross.status, 403, "beacon delete blocked cross-site");
+  await delCross.arrayBuffer();
+  const delBeacon = await fetch(
+    `${base}/api/hub/myqr/session/${jsonpData.id}/photos/${beaconPhotoId}/delete-beacon?t=${encodeURIComponent(jsonpData.token)}`,
+    { headers: { cookie, "Sec-Fetch-Site": "same-origin" } }
+  );
+  assert.equal(delBeacon.status, 200, "beacon delete");
+  assert.match(delBeacon.headers.get("content-type") || "", /image\/gif/);
+  await delBeacon.arrayBuffer();
+  const afterBeaconDelete = await (await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}`, { headers: { cookie } })).json();
+  assert.equal(afterBeaconDelete.photos.length, 0, "beacon delete removed photo");
+  const closeBeacon = await fetch(
+    `${base}/api/hub/myqr/session/${jsonpData.id}/close-beacon?t=${encodeURIComponent(jsonpData.token)}`,
+    { headers: { cookie, "Sec-Fetch-Site": "same-origin" } }
+  );
+  assert.equal(closeBeacon.status, 200, "beacon close");
+  await closeBeacon.arrayBuffer();
+  const afterClose = await (await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}`, { headers: { cookie } })).json();
+  assert.equal(afterClose.open, false, "beacon close closed session");
+
+  // Client transport contract: JSONP first, then fetch GET, then
+  // text/plain POST; interval watchdog; JSONP poll; beacon fallbacks.
+  const modalSrc6 = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
+  assert.ok(modalSrc6.indexOf('attempt("jsonp")') < modalSrc6.indexOf('attempt("get")'),
+    "JSONP create attempted before fetch GET");
+  assert.ok(modalSrc6.indexOf('attempt("get")') < modalSrc6.indexOf('attempt("post")'),
+    "fetch GET attempted before text/plain POST");
+  assert.match(modalSrc6, /document\.createElement\("script"\)/, "script-tag transport");
+  assert.match(modalSrc6, /callback=\$\{callbackName\}/, "callback param sent");
+  assert.match(modalSrc6, /script\.onerror/, "script onerror handled");
+  assert.match(modalSrc6, /setInterval\(\(\) => \{[\s\S]*?14500[\s\S]*?\}, 500\)/, "500ms interval watchdog");
+  assert.match(modalSrc6, /jsonpRequest<SessionView>\(`\/api\/hub\/myqr\/session\//, "JSONP poll");
+  assert.match(modalSrc6, /close-beacon/, "close beacon fallback");
+  assert.match(modalSrc6, /delete-beacon/, "delete beacon fallback");
 } finally {
   server.close();
   fs.rmSync(routeTmp, { recursive: true, force: true });

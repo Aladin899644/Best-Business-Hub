@@ -32,6 +32,75 @@ interface Props {
   pushToast: (type: "success" | "error" | "warning" | "info", message: string) => void;
 }
 
+// Round 6 transport: in-app fetch from the embedded hub iframe hung
+// past every deadline live, while direct GET navigation answered in
+// ~1s. Script-tag (JSONP-style) loading behaves like navigation /
+// static script loading, so it is now the FIRST transport for session
+// create and polling; plain fetch GET and text/plain POST remain as
+// fallbacks. The server strictly validates the callback name.
+let jsonpCounter = 0;
+function jsonpRequest<T>(url: string, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    jsonpCounter += 1;
+    const callbackName = `__sbhMyQrCb${Date.now().toString(36)}_${jsonpCounter}`;
+    const win = window as unknown as Record<string, unknown>;
+    const script = document.createElement("script");
+    let settled = false;
+    const cleanup = () => {
+      // Leave a no-op behind briefly so a late script execution
+      // cannot throw a ReferenceError into the page.
+      win[callbackName] = () => {};
+      setTimeout(() => { delete win[callbackName]; }, 30000);
+      script.remove();
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const err = new Error("jsonp-timeout");
+      err.name = "TimeoutError";
+      reject(err);
+    }, timeoutMs);
+    win[callbackName] = (data: T) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(data);
+    };
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      const err = new Error("jsonp-load-failed");
+      err.name = "JsonpError";
+      reject(err);
+    };
+    script.async = true;
+    script.src = `${url}${url.includes("?") ? "&" : "?"}callback=${callbackName}&t=${Date.now()}`;
+    document.head.appendChild(script);
+  });
+}
+
+// Img-beacon fallback for close/delete when fetch hangs. The server
+// checks owner cookie + session token + CSRF guard and answers a GIF.
+function beaconRequest(url: string, timeoutMs: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    const timer = setTimeout(() => done(false), timeoutMs);
+    img.onload = () => { clearTimeout(timer); done(true); };
+    img.onerror = () => { clearTimeout(timer); done(false); };
+    img.src = `${url}${url.includes("?") ? "&" : "?"}_=${Date.now()}`;
+  });
+}
+
 function bnNum(n: number): string {
   return String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 }
@@ -64,6 +133,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const qrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qrFallbackRef = useRef<((url: string) => Promise<void>) | null>(null);
   const qrArmRef = useRef<((url: string) => void) | null>(null);
+  const pollBusyRef = useRef(false);
 
   const createSession = useCallback(async () => {
     if (busyRef.current) return; // effect re-entry guard
@@ -92,8 +162,26 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     // Requests stay SIMPLE (plain GET, then text/plain POST): custom
     // headers / JSON content type hung through the AI Studio applet
     // proxy while plain GET answered (live evidence 2026-12-21).
-    const attempt = async (kind: "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
-      const TIMEOUT_MS = 6000;
+    const validateSession = (data: SessionView & { uploadPath?: string; error?: string; version?: string }) => {
+      if (data.error) {
+        const err = new Error(data.error) as Error & { status?: number; version?: string };
+        err.name = "HttpError";
+        err.status = 403;
+        err.version = typeof data.version === "string" ? data.version : undefined;
+        throw err;
+      }
+      if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
+      return data as SessionView & { uploadPath: string };
+    };
+    const attempt = async (kind: "jsonp" | "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
+      if (kind === "jsonp") {
+        const data = await jsonpRequest<SessionView & { uploadPath?: string; error?: string; version?: string }>(
+          "/api/hub/myqr/session/new",
+          5000
+        );
+        return validateSession(data);
+      }
+      const TIMEOUT_MS = 4000;
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<never>((_resolve, reject) => {
@@ -126,8 +214,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
             err.version = typeof data.version === "string" ? data.version : undefined;
             throw err;
           }
-          if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
-          return data;
+          return validateSession(data);
         })();
         return await Promise.race([work, deadline]);
       } finally {
@@ -135,6 +222,10 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       }
     };
     const pingVersion = async (): Promise<string> => {
+      try {
+        const data = await jsonpRequest<{ ok?: boolean; version?: string }>("/api/hub/myqr/ping", 2500);
+        if (data.ok && typeof data.version === "string") return data.version;
+      } catch {}
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 3000);
@@ -176,17 +267,44 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     };
     qrFallbackRef.current = fallbackClientQr;
     qrArmRef.current = armQrDeadline;
+    // Interval watchdog: even if individual setTimeout callbacks are
+    // throttled or lost in the embedded iframe, an elapsed-time check
+    // every 500ms forces the error state by ~15s worst case.
+    let acquireSettled = false;
+    const acquireStartedAt = Date.now();
+    const watchdog = setInterval(() => {
+      if (acquireSettled || stale()) return;
+      if (Date.now() - acquireStartedAt < 14500) return;
+      acquireSettled = true;
+      clearInterval(watchdog);
+      generationRef.current += 1; // late transport success is ignored
+      busyRef.current = false;
+      const msg = "সার্ভার সাড়া দিচ্ছে না (সময় শেষ)। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন। (ধাপ: সার্ভারে সেশন তৈরি)";
+      setBusy(false);
+      setError(msg);
+      setStage("");
+      pushToast("error", msg);
+    }, 500);
     try {
       const acquire = (async () => {
+        const retryable = (err: unknown) => {
+          const e = err as Error & { status?: number };
+          return e.name === "TimeoutError" || e.name === "AbortError" ||
+            e.name === "TypeError" || e.name === "JsonpError" ||
+            (e.name === "HttpError" && (e.status || 0) >= 500);
+        };
         try {
-          return await attempt("get");
+          return await attempt("jsonp");
         } catch (firstErr) {
-          const e = firstErr as Error & { status?: number };
-          const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
-            e.name === "TypeError" || (e.name === "HttpError" && (e.status || 0) >= 500);
-          if (!retryable) throw firstErr;
+          if (!retryable(firstErr)) throw firstErr;
           if (!stale()) setStage("সার্ভারে সেশন তৈরি হচ্ছে… (দ্বিতীয় চেষ্টা)");
-          return attempt("post");
+          try {
+            return await attempt("get");
+          } catch (secondErr) {
+            if (!retryable(secondErr)) throw secondErr;
+            if (!stale()) setStage("সার্ভারে সেশন তৈরি হচ্ছে… (তৃতীয় চেষ্টা)");
+            return attempt("post");
+          }
         }
       })();
       // Overall deadline for the whole session-acquire flow.
@@ -199,6 +317,8 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
             reject(err);
           }, 14000))
       ]);
+      acquireSettled = true;
+      clearInterval(watchdog);
       if (stale()) return;
       const url = `${window.location.origin}${data.uploadPath}`;
       // Session is usable NOW — countdown and copy-link do not wait
@@ -215,6 +335,8 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       if (data.token) armQrDeadline(url);
       else void fallbackClientQr(url);
     } catch (err) {
+      acquireSettled = true;
+      clearInterval(watchdog);
       if (stale()) return;
       const e = err as Error & { status?: number; version?: string };
       let msg = e.name === "TimeoutError" || e.name === "AbortError"
@@ -252,18 +374,28 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     return () => clearInterval(t);
   }, [open]);
 
-  // Poll for received photos while open.
+  // Poll for received photos while open: JSONP script transport
+  // first (round 6), plain fetch as fallback.
   useEffect(() => {
     if (!open) return;
     const t = setInterval(() => {
       const id = sessionIdRef.current;
-      if (!id) return;
-      void fetch(`/api/hub/myqr/session/${id}`, { credentials: "same-origin" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data) setSession((prev) => (prev ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : data));
-        })
-        .catch(() => {});
+      if (!id || pollBusyRef.current) return;
+      pollBusyRef.current = true;
+      const apply = (data: SessionView | null) => {
+        if (data && data.id) {
+          setSession((prev) => (prev ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : data));
+        }
+      };
+      void jsonpRequest<SessionView>(`/api/hub/myqr/session/${id}`, 2500)
+        .then(apply)
+        .catch(() =>
+          fetch(`/api/hub/myqr/session/${id}`, { credentials: "same-origin" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then(apply)
+            .catch(() => {})
+        )
+        .finally(() => { pollBusyRef.current = false; });
     }, 3000);
     return () => clearInterval(t);
   }, [open]);
@@ -281,12 +413,19 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     busyRef.current = false;
     if (qrTimerRef.current) clearTimeout(qrTimerRef.current);
     if (session) {
-      try {
-        await fetch(`/api/hub/myqr/session/${session.id}/close`, {
+      const closed = await Promise.race([
+        fetch(`/api/hub/myqr/session/${session.id}/close`, {
           method: "POST",
           credentials: "same-origin"
-        });
-      } catch {}
+        }).then((r) => r.ok).catch(() => false),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000))
+      ]);
+      if (!closed && session.token) {
+        await beaconRequest(
+          `/api/hub/myqr/session/${session.id}/close-beacon?t=${encodeURIComponent(session.token)}`,
+          3000
+        );
+      }
     }
     onClose();
   };
@@ -387,13 +526,31 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
 
   const deletePhoto = async (photo: MyQrPhoto) => {
     if (!session) return;
-    try {
-      const res = await fetch(`/api/hub/myqr/session/${session.id}/photos/${photo.id}`, {
-        method: "DELETE",
-        credentials: "same-origin"
+    const removeLocally = () => {
+      setSession((prev) => (prev
+        ? { ...prev, photos: prev.photos.filter((p) => p.id !== photo.id) }
+        : prev));
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(photo.id);
+        return next;
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "ছবি মোছা যায়নি।");
+    };
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 4000);
+      let data: SessionView & { error?: string };
+      try {
+        const res = await fetch(`/api/hub/myqr/session/${session.id}/photos/${photo.id}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || "ছবি মোছা যায়নি।");
+      } finally {
+        clearTimeout(timer);
+      }
       setSession((prev) => (prev ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : data));
       setSelected((prev) => {
         const next = new Set(prev);
@@ -402,7 +559,19 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       });
       pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
     } catch (err) {
-      pushToast("error", (err as Error).message);
+      // Fetch hung/failed: img-beacon delete (owner + token checked).
+      if (session.token) {
+        const ok = await beaconRequest(
+          `/api/hub/myqr/session/${session.id}/photos/${photo.id}/delete-beacon?t=${encodeURIComponent(session.token)}`,
+          3000
+        );
+        if (ok) {
+          removeLocally();
+          pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
+          return;
+        }
+      }
+      pushToast("error", (err as Error).message || "ছবি মোছা যায়নি।");
     }
   };
 
