@@ -26,7 +26,10 @@ app.use((req, res, next) => {
   if (req.method === "HEAD" || req.headers.range) return next();
   const ae = String(req.headers["accept-encoding"] || "");
   if (!/\bgzip\b/i.test(ae)) return next();
-  if (req.path.startsWith("/api/cloud/") || req.path.startsWith("/api/admin/export-zip") || req.path.startsWith("/api/workspace/stream")) {
+  // My QR API responses are tiny JSON / photos: never gzip them, so a
+  // 201 + Set-Cookie response always ends immediately (round-4
+  // timeout diagnosis, 2026-12-21).
+  if (req.path.startsWith("/api/cloud/") || req.path.startsWith("/api/admin/export-zip") || req.path.startsWith("/api/workspace/stream") || req.path.startsWith("/api/hub/myqr/")) {
     return next();
   }
   const origWrite = res.write.bind(res);
@@ -410,15 +413,41 @@ function loadSecurityState() {
   }
 }
 
+// Async, debounced, fire-and-forget: this runs on the /api gateway
+// request path (e.g. CORS origin mismatch -> recordSecurityViolation
+// -> saveSecurityState). A stalling sync write on deployment disk
+// blocks the event loop, so the request hangs and even route
+// watchdog timers cannot fire — matching the live My QR hang where
+// in-app fetches (which carry an Origin header) timed out while
+// direct navigation (no Origin) answered instantly (2026-12-21).
+// In-memory securityState stays the source of truth per request.
+let securitySaveTimer = null;
+let securitySaveInFlight = false;
+let securitySavePending = false;
 function saveSecurityState() {
-  try {
-    const tmp = `${SECURITY_EVENTS_PATH}.${process.pid}.${Date.now()}.tmp`;
-    fs.mkdirSync(path.dirname(SECURITY_EVENTS_PATH), { recursive: true });
-    fs.writeFileSync(tmp, JSON.stringify(securityState, null, 2));
-    fs.renameSync(tmp, SECURITY_EVENTS_PATH);
-  } catch (err) {
-    console.warn("Could not save security state:", err.message);
-  }
+  if (securitySaveTimer) return;
+  securitySaveTimer = setTimeout(() => {
+    securitySaveTimer = null;
+    if (securitySaveInFlight) {
+      securitySavePending = true;
+      return;
+    }
+    securitySaveInFlight = true;
+    const snapshot = JSON.stringify(securityState, null, 2);
+    const tmp = `${SECURITY_EVENTS_PATH}.${process.pid}.tmp`;
+    fs.promises.mkdir(path.dirname(SECURITY_EVENTS_PATH), { recursive: true })
+      .then(() => fs.promises.writeFile(tmp, snapshot, "utf8"))
+      .then(() => fs.promises.rename(tmp, SECURITY_EVENTS_PATH))
+      .catch((err) => console.warn("Could not save security state:", err.message))
+      .finally(() => {
+        securitySaveInFlight = false;
+        if (securitySavePending) {
+          securitySavePending = false;
+          saveSecurityState();
+        }
+      });
+  }, 150);
+  if (typeof securitySaveTimer.unref === "function") securitySaveTimer.unref();
 }
 
 loadSecurityState();
@@ -7375,12 +7404,17 @@ registerHubRoutes(app, {
   storageDir: STORAGE_DIR,
   getGeminiClient,
   getConfiguredGeminiApiKey,
+  // Synchronous, bounded, exception-proof owner resolution for hub
+  // routes: in-memory workspace session lookup from the session
+  // cookie only (no fs, no network). The previous code called a
+  // non-existent session helper, so logged-in owners silently fell
+  // back to the guest cookie bucket.
   getSessionUser: (req) => {
     try {
-      if (typeof getWorkspaceSession === "function") {
-        const sess = getWorkspaceSession(req);
-        return sess?.user || null;
-      }
+      const raw = String(req?.headers?.cookie || "").slice(0, 8192);
+      const match = /(?:^|;\s*)sera_ws_session=([a-f0-9]{64})(?:;|$)/i.exec(raw);
+      if (!match) return null;
+      return resolveWorkspaceSession(match[1]) || null;
     } catch {}
     return null;
   }

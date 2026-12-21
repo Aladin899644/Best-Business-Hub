@@ -165,9 +165,35 @@ assert.match(modalSrc, /\/api\/hub\/myqr\/session\/new/);
 assert.match(modalSrc, /সার্ভার এরর/);
 assert.match(modalSrc, /সময় শেষ/);
 
-// 3) Route mounting: POST create, GET fallback (header-guarded), poll.
+// --- Regression round 4: custom-header / JSON POST hang (2026-12-21) ---
+// Live evidence: plain GET navigation to the API answered in ~1s,
+// while in-app requests with a custom requested-with header and/or
+// JSON content type timed out through the applet proxy. The modal
+// must send only simple requests: plain GET first, text/plain POST
+// fallback, and ping for the live version marker on failure.
+assert.ok(!modalSrc.includes("X-Requested-With"), "modal must not send custom headers");
+assert.ok(!modalSrc.includes('"Content-Type": "application/json"'), "modal must not send JSON content type");
+assert.match(modalSrc, /text\/plain/);
+assert.match(modalSrc, /\/api\/hub\/myqr\/ping/);
+assert.match(modalSrc, /সার্ভার সংস্করণ/);
+assert.ok(modalSrc.indexOf('attempt("get")') < modalSrc.indexOf('attempt("post")'),
+  "plain GET create must be attempted before POST fallback");
+// Server: My QR API excluded from gzip; owner resolution wired to the
+// real in-memory workspace session lookup (bounded, synchronous).
+assert.match(serverSrc, /startsWith\("\/api\/hub\/myqr\/"\)/);
+assert.match(serverSrc, /resolveWorkspaceSession\(match\[1\]\)/);
+assert.ok(!serverSrc.includes("getWorkspaceSession"), "dead getWorkspaceSession call removed");
+// Gateway security-state save must be async: it runs on the /api
+// request path when an Origin mismatch is recorded, and a stalling
+// sync write blocks the event loop (watchdog included).
+const saveSeg = serverSrc.slice(serverSrc.indexOf("function saveSecurityState()"), serverSrc.indexOf("loadSecurityState();", serverSrc.indexOf("function saveSecurityState()")));
+assert.ok(!/fs\.\w+Sync/.test(saveSeg), "saveSecurityState must not use sync fs");
+assert.match(saveSeg, /fs\.promises\.writeFile/);
+
+// 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
-const { registerHubRoutes } = require("../lib/hub-routes.js");
+const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
+assert.equal(MYQR_VERSION, "myqr-round4-20261221");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -179,25 +205,67 @@ registerHubRoutes(app, {
 const server = app.listen(0);
 try {
   const base = `http://127.0.0.1:${server.address().port}`;
-  const post = await fetch(`${base}/api/hub/myqr/session`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
-  });
-  assert.equal(post.status, 201, "POST session create");
-  const postData = await post.json();
-  assert.ok(postData.id && postData.uploadPath?.startsWith("/qr-upload/"));
-  const cookie = post.headers.get("set-cookie") || "";
+  // Ping: deployment identity by direct navigation.
+  const ping = await fetch(`${base}/api/hub/myqr/ping`);
+  assert.equal(ping.status, 200, "ping");
+  const pingData = await ping.json();
+  assert.equal(pingData.ok, true);
+  assert.equal(pingData.version, MYQR_VERSION);
+  assert.ok(pingData.time, "ping carries time");
 
-  const getNoHeader = await fetch(`${base}/api/hub/myqr/session/new`, { headers: { cookie } });
-  assert.equal(getNoHeader.status, 403, "GET fallback requires custom header");
-
+  // Plain GET create, no custom header, same-origin Fetch Metadata.
   const getNew = await fetch(`${base}/api/hub/myqr/session/new`, {
-    headers: { cookie, "X-Requested-With": "fetch" }
+    headers: { "Sec-Fetch-Site": "same-origin" }
   });
-  assert.equal(getNew.status, 201, "GET fallback session create");
+  assert.equal(getNew.status, 201, "plain GET session create");
   const getData = await getNew.json();
   assert.ok(getData.id && getData.uploadPath?.startsWith("/qr-upload/"));
+  assert.equal(getData.version, MYQR_VERSION, "create response carries version marker");
+  const cookie = getNew.headers.get("set-cookie") || "";
+  assert.ok(cookie.includes("sbh_guest_id="), "guest cookie issued");
 
-  const poll = await fetch(`${base}/api/hub/myqr/session/${getData.id}`, { headers: { cookie } });
+  // Direct-navigation style (Sec-Fetch-Site: none) also creates.
+  const getNone = await fetch(`${base}/api/hub/myqr/session/new`, {
+    headers: { cookie, "Sec-Fetch-Site": "none" }
+  });
+  assert.equal(getNone.status, 201, "GET create with Sec-Fetch-Site none");
+  await getNone.json();
+
+  // Cross-site triggers are blocked (Fetch Metadata and Origin).
+  const getCross = await fetch(`${base}/api/hub/myqr/session/new`, {
+    headers: { cookie, "Sec-Fetch-Site": "cross-site" }
+  });
+  assert.equal(getCross.status, 403, "cross-site GET create blocked");
+  await getCross.json();
+  const postCrossOrigin = await fetch(`${base}/api/hub/myqr/session`, {
+    method: "POST",
+    headers: { cookie, "Content-Type": "text/plain", Origin: "https://evil.example" },
+    body: "{}"
+  });
+  assert.equal(postCrossOrigin.status, 403, "cross-origin simple POST blocked");
+  await postCrossOrigin.json();
+
+  // Simple POST fallback: text/plain body, no custom headers.
+  const post = await fetch(`${base}/api/hub/myqr/session`, {
+    method: "POST",
+    headers: { cookie, "Content-Type": "text/plain", "Sec-Fetch-Site": "same-origin" },
+    body: "{}"
+  });
+  assert.equal(post.status, 201, "simple text/plain POST session create");
+  const postData = await post.json();
+  assert.ok(postData.id && postData.uploadPath?.startsWith("/qr-upload/"));
+  assert.equal(postData.version, MYQR_VERSION);
+
+  // Legacy JSON POST still works for other clients.
+  const postJson = await fetch(`${base}/api/hub/myqr/session`, {
+    method: "POST",
+    headers: { cookie, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" },
+    body: "{}"
+  });
+  assert.equal(postJson.status, 201, "legacy JSON POST session create");
+  await postJson.json();
+
+  const poll = await fetch(`${base}/api/hub/myqr/session/${postData.id}`, { headers: { cookie } });
   assert.equal(poll.status, 200, "poll created session");
 } finally {
   server.close();

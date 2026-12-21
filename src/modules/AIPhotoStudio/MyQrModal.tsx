@@ -14,6 +14,7 @@ export interface MyQrPhoto {
 
 interface SessionView {
   id: string;
+  version?: string;
   token?: string;
   uploadPath?: string;
   createdAt: number;
@@ -58,13 +59,18 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     setError("");
     // Each attempt has a hard deadline via Promise.race, independent of
     // AbortController (some proxies ignore abort signals or stall the
-    // response). POST is tried first; on timeout/network/5xx the modal
-    // falls back to a GET session-create, because on the AI Studio
-    // deployment the POST was observed hanging through the applet
-    // proxy while GET API calls answered (live bug 2026-12-21).
-    // Errors name the failure kind + HTTP status so a remaining live
-    // failure is diagnosable from the modal text alone.
-    const attempt = async (kind: "post" | "get"): Promise<SessionView & { uploadPath: string }> => {
+    // response). Only SIMPLE requests are sent — no custom headers, no
+    // JSON content type: on the AI Studio deployment, in-app requests
+    // carrying a custom requested-with header / application/json timed
+    // out through the applet proxy while plain GET navigation to the
+    // same API answered in ~1s (live evidence 2026-12-21). So a plain
+    // GET session-create is tried first (closest to the known-working
+    // navigation request), then a simple POST with a text/plain body
+    // as fallback. CSRF is guarded server-side via Sec-Fetch-Site /
+    // Origin / Referer. Errors name the failure kind + HTTP status,
+    // and on final failure the modal pings /api/hub/myqr/ping so the
+    // error text shows the live server version marker when reachable.
+    const attempt = async (kind: "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
       const TIMEOUT_MS = 6000;
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,26 +84,24 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       });
       try {
         const work = (async () => {
-          const res = kind === "post"
-            ? await fetch("/api/hub/myqr/session", {
-                method: "POST",
+          const res = kind === "get"
+            ? await fetch(`/api/hub/myqr/session/new?t=${Date.now()}`, {
                 credentials: "same-origin",
-                cache: "no-store",
-                headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
-                body: "{}",
                 signal: controller.signal
               })
-            : await fetch("/api/hub/myqr/session/new", {
+            : await fetch("/api/hub/myqr/session", {
+                method: "POST",
                 credentials: "same-origin",
-                cache: "no-store",
-                headers: { "X-Requested-With": "fetch" },
+                headers: { "Content-Type": "text/plain" },
+                body: "{}",
                 signal: controller.signal
               });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            const err = new Error(data.error || "সেশন তৈরি করা যায়নি।") as Error & { status?: number };
+            const err = new Error(data.error || "সেশন তৈরি করা যায়নি।") as Error & { status?: number; version?: string };
             err.name = "HttpError";
             err.status = res.status;
+            err.version = typeof data.version === "string" ? data.version : undefined;
             throw err;
           }
           if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
@@ -108,16 +112,34 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
         if (timer) clearTimeout(timer);
       }
     };
+    const pingVersion = async (): Promise<string> => {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 3000);
+        try {
+          const res = await fetch(`/api/hub/myqr/ping?t=${Date.now()}`, {
+            credentials: "same-origin",
+            signal: controller.signal
+          });
+          const data = await res.json().catch(() => ({}));
+          return res.ok && typeof data.version === "string" ? data.version : "";
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch {
+        return "";
+      }
+    };
     try {
       let data: SessionView & { uploadPath: string };
       try {
-        data = await attempt("post");
+        data = await attempt("get");
       } catch (firstErr) {
         const e = firstErr as Error & { status?: number };
         const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
           e.name === "TypeError" || (e.name === "HttpError" && (e.status || 0) >= 500);
         if (!retryable) throw firstErr;
-        data = await attempt("get");
+        data = await attempt("post");
       }
       const url = `${window.location.origin}${data.uploadPath}`;
       const qr = await QRCode.toDataURL(url, { width: 640, margin: 2 });
@@ -127,14 +149,18 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       setUploadUrl(url);
       setQrDataUrl(qr);
     } catch (err) {
-      const e = err as Error & { status?: number };
-      const msg = e.name === "TimeoutError" || e.name === "AbortError"
+      const e = err as Error & { status?: number; version?: string };
+      let msg = e.name === "TimeoutError" || e.name === "AbortError"
         ? "সার্ভার সাড়া দিচ্ছে না (সময় শেষ)। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
         : e.name === "HttpError"
           ? `${e.message} (সার্ভার এরর ${bnNum(e.status || 0)})`
           : e.name === "TypeError"
             ? "নেটওয়ার্কে সমস্যা হচ্ছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
             : e.message || "সেশন তৈরি করা যায়নি।";
+      // Distinguish "server unreachable" from "create path broken":
+      // if ping answers, name the live deployment version marker.
+      const version = e.version || (await pingVersion());
+      if (version) msg = `${msg} (সার্ভার সংস্করণ: ${version})`;
       setError(msg);
       pushToast("error", msg);
     } finally {
