@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Download, FlipHorizontal2, Trash2, Upload } from "lucide-react";
+import { ArrowLeftRight, Download, FlipHorizontal2, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import {
   composeJointPhoto,
@@ -25,6 +25,12 @@ export default function JointPhotoModule() {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendering, setRendering] = useState(false);
+  // Originals kept per slot so AI background removal can be undone.
+  const [originals, setOriginals] = useState<{ person1: string | null; person2: string | null }>({
+    person1: null,
+    person2: null
+  });
+  const [bgBusySlot, setBgBusySlot] = useState<"person1" | "person2" | null>(null);
 
   const hasP1 = Boolean(joint.person1.dataUrl);
   const hasP2 = Boolean(joint.person2.dataUrl);
@@ -54,6 +60,7 @@ export default function JointPhotoModule() {
     if (!file) return;
     try {
       const url = await readFileAsDataUrl(file);
+      setOriginals((o) => ({ ...o, [slot]: null }));
       updatePerson(slot, { dataUrl: url, imageId: `${slot}_${Date.now()}` });
       pushToast("success", `${slot === "person1" ? "১ম" : "২য়"} ছবি যুক্ত হয়েছে।`);
     } catch (err) {
@@ -61,10 +68,44 @@ export default function JointPhotoModule() {
     }
   };
 
+  const handleRemoveBg = async (slot: "person1" | "person2") => {
+    const current = joint[slot].dataUrl;
+    if (!current) {
+      pushToast("warning", "প্রথমে এই ব্যক্তির ছবি আপলোড করুন।");
+      return;
+    }
+    setBgBusySlot(slot);
+    try {
+      const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
+      const cutout = await removeBackgroundFreeAI(originals[slot] || current);
+      if (!originals[slot]) setOriginals((o) => ({ ...o, [slot]: current }));
+      updatePerson(slot, { dataUrl: cutout });
+      pushToast("success", "ব্যাকগ্রাউন্ড সরানো হয়েছে — এখন পরিষ্কার ব্যাকগ্রাউন্ডে দুজনকে বসান।");
+    } catch (err) {
+      pushToast("error", (err as Error).message);
+    } finally {
+      setBgBusySlot(null);
+    }
+  };
+
+  const handleRestoreOriginal = (slot: "person1" | "person2") => {
+    const original = originals[slot];
+    if (!original) return;
+    updatePerson(slot, { dataUrl: original });
+    setOriginals((o) => ({ ...o, [slot]: null }));
+    pushToast("info", "আসল ছবি পুনরায় লোড করা হয়েছে।");
+  };
+
   const handleExport = async (format: "png" | "jpeg") => {
     if (!hasP1 && !hasP2) {
       pushToast("warning", "ডাউনলোড করার আগে অন্তত একটি ছবি আপলোড করুন।");
       return;
+    }
+    if (!hasP1 || !hasP2) {
+      pushToast("warning", "কেবল একটি ছবি আছে — সম্পূর্ণ যৌথ ছবির জন্য দ্বিতীয় ছবিটিও আপলোড করুন।");
+    }
+    if (format === "jpeg" && joint.transparentBg) {
+      pushToast("warning", "JPG-তে স্বচ্ছ ব্যাকগ্রাউন্ড থাকে না, সাদা হয়ে যাবে। স্বচ্ছ রাখতে PNG ডাউনলোড করুন।");
     }
     try {
       const out = await composeJointPhoto(joint);
@@ -88,7 +129,12 @@ export default function JointPhotoModule() {
         <button
           type="button"
           onClick={() => {
+            if (!hasP1 && !hasP2) {
+              pushToast("warning", "অদলবদলের আগে অন্তত একটি ছবি আপলোড করুন।");
+              return;
+            }
             swapPersons();
+            setOriginals((o) => ({ person1: o.person2, person2: o.person1 }));
             pushToast("info", "ছবি দুইটির অবস্থান অদলবদল হয়েছে।");
           }}
           className="inline-flex items-center gap-2 rounded-lg border border-[#263445] bg-[#17212d] px-3.5 py-2 text-xs font-medium text-[#f8fafc] hover:border-[#10b981]/50"
@@ -117,7 +163,10 @@ export default function JointPhotoModule() {
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         className="sr-only"
-                        onChange={(e) => void handleUpload(slot, e.target.files?.[0])}
+                        onChange={(e) => {
+                          void handleUpload(slot, e.target.files?.[0]);
+                          e.currentTarget.value = "";
+                        }}
                       />
                     </label>
                     <button
@@ -131,7 +180,10 @@ export default function JointPhotoModule() {
                     {p.dataUrl && (
                       <button
                         type="button"
-                        onClick={() => updatePerson(slot, { dataUrl: null, imageId: null })}
+                        onClick={() => {
+                          setOriginals((o) => ({ ...o, [slot]: null }));
+                          updatePerson(slot, { dataUrl: null, imageId: null });
+                        }}
                         className="rounded border border-[#263445] p-1 text-[#ef4444]"
                         title="মুছে ফেলুন"
                       >
@@ -199,6 +251,34 @@ export default function JointPhotoModule() {
                     />
                   </div>
                 </div>
+
+                {p.dataUrl && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={bgBusySlot !== null}
+                      onClick={() => void handleRemoveBg(slot)}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#10b981]/50 bg-[#10b981]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#10b981] disabled:opacity-50"
+                    >
+                      {bgBusySlot === slot ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3 w-3" />
+                      )}
+                      {bgBusySlot === slot ? "রিমুভ হচ্ছে..." : "AI ব্যাকগ্রাউন্ড সরান"}
+                    </button>
+                    {originals[slot] && (
+                      <button
+                        type="button"
+                        disabled={bgBusySlot !== null}
+                        onClick={() => handleRestoreOriginal(slot)}
+                        className="rounded-lg border border-[#263445] bg-[#17212d] px-2.5 py-1.5 text-[11px] text-[#cbd5e1] disabled:opacity-50"
+                      >
+                        আসল ছবি
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -216,7 +296,7 @@ export default function JointPhotoModule() {
             </div>
 
             {!joint.transparentBg && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {BG_SWATCHES.map((s) => (
                   <button
                     key={s.hex}
@@ -235,6 +315,23 @@ export default function JointPhotoModule() {
                 />
               </div>
             )}
+
+            <div className="flex items-center justify-between text-xs text-[#cbd5e1]">
+              <span>আউটপুট সাইজ</span>
+              <select
+                value={`${joint.aspectWidth}x${joint.aspectHeight}`}
+                onChange={(e) => {
+                  const [w, h] = e.target.value.split("x").map(Number);
+                  updateJoint({ aspectWidth: w, aspectHeight: h });
+                }}
+                className="rounded-lg border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]"
+              >
+                <option value="1200x900">1200×900 (স্ট্যান্ডার্ড)</option>
+                <option value="1600x1200">1600×1200 (বড়)</option>
+                <option value="1800x1350">1800×1350 (প্রিন্ট)</option>
+                <option value="1200x1200">1200×1200 (বর্গাকার)</option>
+              </select>
+            </div>
 
             <div className="grid grid-cols-2 gap-3 text-[11px] text-[#94a3b8]">
               <div>
@@ -282,6 +379,8 @@ export default function JointPhotoModule() {
           <div className="canvas-checker flex min-h-[340px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-[#263445] p-3">
             <canvas
               ref={canvasRef}
+              width={joint.aspectWidth}
+              height={joint.aspectHeight}
               className="max-h-[420px] max-w-full rounded-lg shadow-xl"
             />
           </div>
@@ -290,10 +389,10 @@ export default function JointPhotoModule() {
             <span className="text-xs text-[#94a3b8] tabular-nums">
               রেজোলিউশন: {joint.aspectWidth}×{joint.aspectHeight} px
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={rendering}
+                disabled={rendering || bgBusySlot !== null}
                 onClick={() => void handleExport("png")}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#10b981] px-4 py-2 text-xs font-semibold text-[#0b1117] hover:bg-[#059669] hover:text-white"
               >
@@ -302,7 +401,7 @@ export default function JointPhotoModule() {
               </button>
               <button
                 type="button"
-                disabled={rendering}
+                disabled={rendering || bgBusySlot !== null}
                 onClick={() => void handleExport("jpeg")}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-4 py-2 text-xs font-medium text-[#f8fafc] hover:border-[#10b981]/50"
               >

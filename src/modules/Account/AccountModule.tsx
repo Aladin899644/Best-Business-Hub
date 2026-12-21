@@ -21,6 +21,7 @@ export default function AccountModule() {
   const docDrafts = useWorkspaceStore((s) => s.docDrafts);
   const openDocTemplate = useWorkspaceStore((s) => s.openDocTemplate);
   const setActiveModule = useWorkspaceStore((s) => s.setActiveModule);
+  const openTool = useWorkspaceStore((s) => s.openTool);
 
   const favTools = TOOL_ITEMS.filter((t) => favIds.includes(t.id));
   const savedCirculars = DEMO_CIRCULARS.filter((c) => bookmarkIds.includes(c.id));
@@ -137,7 +138,17 @@ export default function AccountModule() {
               {favTools.length === 0 ? (
                 <li className="text-[#64748b]">কোনো প্রিয় টুল সংরক্ষিত নেই।</li>
               ) : (
-                favTools.slice(0, 6).map((t) => <li key={t.id}>• {t.title}</li>)
+                favTools.slice(0, 6).map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => openTool(t)}
+                      className="text-left text-[#cbd5e1] underline-offset-2 transition hover:text-[#10b981] hover:underline"
+                    >
+                      • {t.title}
+                    </button>
+                  </li>
+                ))
               )}
             </ul>
           </div>

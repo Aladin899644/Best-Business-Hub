@@ -37,13 +37,11 @@ export function CommandOpener() {
   const setOpen = useWorkspaceStore((s) => s.setCommandOpenerOpen);
   const activeModule = useWorkspaceStore((s) => s.activeModule);
   const setActiveModule = useWorkspaceStore((s) => s.setActiveModule);
-  const openDocTemplate = useWorkspaceStore((s) => s.openDocTemplate);
-  const openUtilityTool = useWorkspaceStore((s) => s.openUtilityTool);
+  const openTool = useWorkspaceStore((s) => s.openTool);
   const globalSearch = useWorkspaceStore((s) => s.globalSearch);
   const setGlobalSearch = useWorkspaceStore((s) => s.setGlobalSearch);
   const favoriteToolIds = useWorkspaceStore((s) => s.favoriteToolIds);
   const recentToolIds = useWorkspaceStore((s) => s.recentToolIds);
-  const recordRecentTool = useWorkspaceStore((s) => s.recordRecentTool);
   const toggleFavoriteTool = useWorkspaceStore((s) => s.toggleFavoriteTool);
 
   const [category, setCategory] = useState<CommandCategoryId>("all");
@@ -67,6 +65,7 @@ export function CommandOpener() {
   useEffect(() => {
     if (open) {
       setActiveIndex(0);
+      setCategory("all");
       setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [open]);
@@ -172,38 +171,43 @@ export function CommandOpener() {
         category: tool.commandCategory,
         iconName: tool.iconName,
         badge: tool.badge,
-        onSelect: () => {
-          recordRecentTool(tool.id);
-          if (tool.actionType === "module" && tool.targetModule) {
-            setActiveModule(tool.targetModule);
-          } else if (tool.actionType === "doc-generator" && tool.docTemplateId) {
-            openDocTemplate(tool.docTemplateId);
-          } else {
-            openUtilityTool(tool.actionType);
-            setActiveModule("tools");
-          }
-        }
+        // openTool dispatches module/doc-generator/utility-* and guards
+        // misconfigured entries so they never open a blank modal.
+        onSelect: () => openTool(tool)
       })),
-    [openDocTemplate, openUtilityTool, recordRecentTool, setActiveModule]
+    [openTool]
   );
 
   const filtered = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
+    const tokens = globalSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const combined = [...moduleEntries, ...toolEntries];
     return combined.filter((item) => {
       if (category !== "all" && item.category !== category) return false;
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        (item.toolId && TOOL_ITEMS.find((t) => t.id === item.toolId)?.keywords.some((k) => k.toLowerCase().includes(q)))
-      );
+      if (!tokens.length) return true;
+      const tool = item.toolId ? TOOL_ITEMS.find((t) => t.id === item.toolId) : undefined;
+      const haystack = [
+        item.title,
+        item.subtitle,
+        item.toolId || "",
+        tool?.category || "",
+        ...(tool?.keywords || [])
+      ]
+        .join(" ")
+        .toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
     });
   }, [category, globalSearch, moduleEntries, toolEntries]);
 
   useEffect(() => {
     setActiveIndex(0);
   }, [category, globalSearch]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current
+      ?.querySelector(`[data-opener-index="${activeIndex}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
@@ -231,7 +235,7 @@ export function CommandOpener() {
 
   const renderModuleIcon = (item: OpenerEntry) => {
     if (item.iconName) return <ToolIcon name={item.iconName} className="h-4 w-4 text-[#10b981]" />;
-    if (item.href === "/business") return <Briefcase className="h-4 w-4 text-[#10b981]" />;
+    if (item.href) return <Briefcase className="h-4 w-4 text-[#10b981]" />;
     if (item.module === "home") return <Home className="h-4 w-4 text-[#10b981]" />;
     if (item.module === "tools") return <Wrench className="h-4 w-4 text-[#10b981]" />;
     if (item.module === "ai-studio") return <Sparkles className="h-4 w-4 text-[#10b981]" />;
@@ -303,7 +307,7 @@ export function CommandOpener() {
         </div>
 
         {/* Scrollable List */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div ref={listRef} className="flex-1 overflow-y-auto p-3">
           {!globalSearch && category === "all" && recentItems.length > 0 && (
             <div className="mb-3">
               <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-[#94a3b8]">
@@ -372,6 +376,7 @@ export function CommandOpener() {
                 return (
                   <div
                     key={item.id}
+                    data-opener-index={index}
                     onMouseEnter={() => setActiveIndex(index)}
                     className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition ${
                       isSelected

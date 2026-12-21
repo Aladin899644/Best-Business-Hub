@@ -31,7 +31,10 @@ import {
   exportJPEG,
   exportPNG,
   exportSheetAsPDF,
+  exportSheetsAsPDF,
   getPresetDimensionsMm,
+  getSheetDimensionsMm,
+  printCanvasExactSize,
   mmToPx,
   readFileAsDataUrl,
   renderPassportCanvas,
@@ -56,7 +59,7 @@ import type {
 
 const PASSPORT_PRESETS: { id: PhotoPresetId; label: string; sub: string }[] = [
   { id: "passport-bd", label: "বাংলাদেশ পাসপোর্ট", sub: "35×45 mm" },
-  { id: "passport", label: "স্ট্যান্ডার্ড পাসপোর্ট", sub: "38×48 mm" },
+  { id: "passport", label: "পাসপোর্ট ৪০×৫০", sub: "40×50 mm" },
   { id: "visa", label: "Visa Photo", sub: "50×50 mm" },
   { id: "job", label: "চাকরির আবেদন", sub: "38×48 mm" },
   { id: "student", label: "Student Photo", sub: "30×35 mm" }
@@ -71,7 +74,7 @@ const STAMP_PRESETS: { id: PhotoPresetId; label: string; sub: string }[] = [
 
 const ALL_PRESET_LABELS: Record<PhotoPresetId, string> = {
   "passport-bd": "বাংলাদেশ পাসপোর্ট (35×45mm)",
-  passport: "পাসপোর্ট (38×48mm)",
+  passport: "পাসপোর্ট (40×50mm)",
   visa: "Visa Photo (50×50mm)",
   job: "চাকরির আবেদন (38×48mm)",
   student: "Student Photo (30×35mm)",
@@ -84,8 +87,8 @@ const ALL_PRESET_LABELS: Record<PhotoPresetId, string> = {
 
 const SHEET_OPTIONS: { id: PrintSheetFormat; label: string; sub: string }[] = [
   { id: "single", label: "একক ছবি", sub: "Single" },
-  { id: "4x6", label: "4R / 4×6\"", sub: "152×102mm" },
-  { id: "5x7", label: "5×7 ইঞ্চি", sub: "178×127mm" },
+  { id: "4x6", label: "4R / 4×6\"", sub: "102×152mm" },
+  { id: "5x7", label: "5×7 ইঞ্চি", sub: "127×178mm" },
   { id: "a5", label: "A5 শিট", sub: "148×210mm" },
   { id: "a4", label: "A4 শিট", sub: "210×297mm" },
   { id: "a3", label: "A3 শিট", sub: "297×420mm" }
@@ -181,21 +184,30 @@ export default function PhotoStudioBDModule() {
     lsGetJson<PrintHistoryEntry[]>(PRINT_HISTORY_KEY, [])
   );
   const [unitPrice, setUnitPrice] = useState(20);
+  // While typing a custom size, keep the raw text so clearing the field
+  // does not instantly snap to the 10mm minimum.
+  const [dimText, setDimText] = useState<{ w?: string; h?: string }>({});
 
   const unit: PhotoUnit = settings.unit ?? "mm";
   const dims = getPresetDimensionsMm(settings);
   const outW = mmToPx(dims.widthMm, settings.dpi);
   const outH = mmToPx(dims.heightMm, settings.dpi);
   const capacity = useMemo(() => computeSheetCapacity(settings), [settings]);
-  const estimatedBill = useMemo(
-    () => Math.max(0, (settings.printSheet === "single" ? 1 : settings.copies) * (unitPrice || 0)),
-    [settings.copies, settings.printSheet, unitPrice]
-  );
+  // Copies that will actually print (never bill for copies the sheet cannot hold).
+  const effectiveCopies =
+    settings.printSheet === "single" ? 1 : Math.max(0, Math.min(settings.copies || 0, capacity.maxFit));
+  const estimatedBill = Math.max(0, effectiveCopies * (Number(unitPrice) || 0));
 
   const updateSettings = useCallback(
     (patch: Partial<PhotoEditSettings>) => {
       setPast((prev) => [...prev.slice(-19), settings]);
       setFuture([]);
+      const merged = { ...settings, ...patch };
+      // Keep copies within what the chosen sheet/preset can actually hold.
+      if (merged.printSheet !== "single") {
+        const cap = computeSheetCapacity(merged).maxFit;
+        if (cap > 0 && merged.copies > cap) patch = { ...patch, copies: cap };
+      }
       updateSettingsRaw(patch);
     },
     [settings, updateSettingsRaw]
@@ -263,6 +275,15 @@ export default function PhotoStudioBDModule() {
           p.height = photoCanvas.height;
           p.getContext("2d")?.drawImage(photoCanvas, 0, 0);
         }
+        if (settings.printSheet !== "single" && computeSheetCapacity(settings).maxFit < 1) {
+          const sp = sheetPreviewRef.current;
+          if (sp) {
+            sp.width = 2;
+            sp.height = 2;
+            sp.getContext("2d")?.clearRect(0, 0, 2, 2);
+          }
+          return;
+        }
         const sheet = await createPrintSheet(photoCanvas, settings);
         if (!active) return;
         const sp = sheetPreviewRef.current;
@@ -284,23 +305,42 @@ export default function PhotoStudioBDModule() {
     };
   }, [sourceUrl, settings, pushToast]);
 
+  // AI cutout/backup belong to one specific photo; clear them whenever the
+  // source photo changes so "restore original" can never load the wrong photo.
+  const clearAiState = useCallback(() => {
+    setOriginalBackupUrl(null);
+    setAiCutoutPngUrl(null);
+    setAiBgStatus("");
+    setAiBgError("");
+  }, []);
+
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const picked = Array.from(files);
     try {
       const loaded: BatchItem[] = [];
+      const failed: string[] = [];
       for (const file of picked) {
-        const url = await readFileAsDataUrl(file);
-        loaded.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          name: file.name,
-          dataUrl: url
-        });
+        try {
+          const url = await readFileAsDataUrl(file);
+          loaded.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            dataUrl: url
+          });
+        } catch {
+          failed.push(file.name);
+        }
+      }
+      if (loaded.length === 0) {
+        pushToast("error", "কোনো ছবি লোড করা যায়নি। শুধুমাত্র JPG, PNG অথবা WebP ছবি (১২ এমবির কম) আপলোড করুন।");
+        return;
+      }
+      if (failed.length > 0) {
+        pushToast("warning", `${failed.length}টি ফাইল বাদ গেছে (${failed.join(", ")}) — শুধু JPG/PNG/WebP, ১২ এমবির কম হতে হবে।`);
       }
       setPhotoSource(loaded[0].dataUrl, loaded[0].name);
-      setOriginalBackupUrl(null);
-      setAiCutoutPngUrl(null);
-      setAiBgStatus("");
+      clearAiState();
       setBatchQueue((prev) => {
         if (loaded.length === 1 && prev.length === 0) return loaded;
         return [...prev, ...loaded];
@@ -388,7 +428,14 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleExport = async (format: "png" | "jpeg" | "pdf", asSheet: boolean) => {
-    if (!sourceUrl) return;
+    if (!sourceUrl) {
+      pushToast("warning", "ডাউনলোড করার আগে প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    if (asSheet && settings.printSheet !== "single" && capacity.maxFit < 1) {
+      pushToast("error", "ছবির সাইজ এই প্রিন্ট শিটে ধরছে না। ছবির সাইজ ছোট করুন, মার্জিন কমান অথবা বড় শিট বেছে নিন।");
+      return;
+    }
     try {
       const photo = await renderPassportCanvas(sourceUrl, settings);
       const target = asSheet ? await createPrintSheet(photo, settings) : photo;
@@ -397,7 +444,7 @@ export default function PhotoStudioBDModule() {
         : `photo-${settings.preset}-${dims.widthMm}x${dims.heightMm}mm`;
 
       if (format === "pdf") {
-        await exportSheetAsPDF(target, asSheet ? settings.printSheet : "single", baseName);
+        await exportSheetAsPDF(target, asSheet ? settings.printSheet : "single", baseName, dims);
         pushToast("success", "PDF প্রিন্ট শিট ডাউনলোড হয়েছে।");
       } else if (format === "png") {
         exportPNG(target, baseName);
@@ -411,8 +458,35 @@ export default function PhotoStudioBDModule() {
     }
   };
 
+  const handlePrint = async () => {
+    if (!sourceUrl) {
+      pushToast("warning", "প্রিন্ট করার আগে প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    if (settings.printSheet !== "single" && capacity.maxFit < 1) {
+      pushToast("error", "ছবির সাইজ এই প্রিন্ট শিটে ধরছে না। ছবির সাইজ ছোট করুন, মার্জিন কমান অথবা বড় শিট বেছে নিন।");
+      return;
+    }
+    try {
+      const photo = await renderPassportCanvas(sourceUrl, settings);
+      if (settings.printSheet === "single") {
+        // Single photo at its exact mm size, centred on A4.
+        await printCanvasExactSize(photo, { widthMm: 210, heightMm: 297 }, dims);
+      } else {
+        const sheet = await createPrintSheet(photo, settings);
+        const sheetMm = getSheetDimensionsMm(settings.printSheet);
+        await printCanvasExactSize(sheet, sheetMm, sheetMm);
+      }
+    } catch (err) {
+      pushToast("error", (err as Error).message);
+    }
+  };
+
   const handleBatchExport = async (mode: "zip-free-jpg" | "combined-pdf") => {
-    if (batchQueue.length === 0) return;
+    if (batchQueue.length === 0) {
+      pushToast("warning", "ব্যাচ কিউ খালি। প্রথমে একাধিক ছবি আপলোড করুন।");
+      return;
+    }
     setBatchBusy(true);
     try {
       const canvases: HTMLCanvasElement[] = [];
@@ -422,17 +496,28 @@ export default function PhotoStudioBDModule() {
         if (mode === "zip-free-jpg") {
           const cleanName = item.name.replace(/\.[^.]+$/, "") || "photo";
           exportJPEG(c, `${cleanName}-${settings.preset}`, settings.exportQuality ?? 0.94);
+          // Browsers block rapid-fire multiple downloads; space them out.
+          await new Promise((r) => window.setTimeout(r, 400));
         }
       }
       if (mode === "combined-pdf") {
         const targetSheet = settings.printSheet === "single" ? "a4" : settings.printSheet;
-        const sheet = await createPrintSheet(canvases[0], { ...settings, printSheet: targetSheet }, canvases);
-        await exportSheetAsPDF(sheet, targetSheet, `batch-${targetSheet}-${Date.now()}`);
+        const sheetSettings = { ...settings, printSheet: targetSheet };
+        const perSheet = computeSheetCapacity(sheetSettings).maxFit;
+        if (perSheet < 1) {
+          throw new Error("ছবির সাইজ এই প্রিন্ট শিটে ধরছে না। ছবির সাইজ ছোট করুন অথবা বড় শিট বেছে নিন।");
+        }
+        // Paginate instead of silently dropping photos beyond one sheet.
+        const pages: HTMLCanvasElement[] = [];
+        for (let i = 0; i < canvases.length; i += perSheet) {
+          pages.push(await createPrintSheet(canvases[i], sheetSettings, canvases.slice(i, i + perSheet)));
+        }
+        await exportSheetsAsPDF(pages, targetSheet, `batch-${targetSheet}-${Date.now()}`);
       }
       pushToast(
         "success",
         mode === "combined-pdf"
-          ? `${batchQueue.length}টি ছবির একত্রিত PDF প্রিন্ট শিট ডাউনলোড হয়েছে।`
+          ? `${batchQueue.length}টি ছবির PDF প্রিন্ট শিট ডাউনলোড হয়েছে (শিটে না ধরলে একাধিক পেজে)।`
           : `${batchQueue.length}টি ছবি ব্যাচ প্রসেস করে ডাউনলোড শুরু হয়েছে।`
       );
     } catch (err) {
@@ -459,12 +544,18 @@ export default function PhotoStudioBDModule() {
       settings: { ...settings },
       savedAt: new Date().toISOString()
     };
-    await idbSaveProject(rec.id, rec);
+    try {
+      await idbSaveProject(rec.id, rec);
+    } catch {
+      pushToast("error", "প্রজেক্ট সেভ করা যায়নি। ব্রাউজারের স্টোরেজ পূর্ণ হতে পারে — পুরনো প্রজেক্ট মুছে আবার চেষ্টা করুন।");
+      return;
+    }
     await refreshProjects();
     pushToast("success", `"${rec.customerName}" এর প্রজেক্ট সংরক্ষিত হয়েছে।`);
   };
 
   const handleRestoreProject = (proj: StudioProjectRecord) => {
+    clearAiState();
     setPhotoSource(proj.imageDataUrl, proj.sourceName);
     setPast((prev) => [...prev.slice(-19), settings]);
     updateSettingsRaw(proj.settings);
@@ -475,13 +566,21 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleDeleteProject = async (id: string) => {
-    await idbDeleteProject(id);
-    await refreshProjects();
-    pushToast("info", "প্রজেক্ট মুছে ফেলা হয়েছে।");
+    try {
+      await idbDeleteProject(id);
+      await refreshProjects();
+      pushToast("info", "প্রজেক্ট মুছে ফেলা হয়েছে।");
+    } catch {
+      pushToast("error", "প্রজেক্ট মুছে ফেলা যায়নি। আবার চেষ্টা করুন।");
+    }
   };
 
   const handleRecordPrintBill = () => {
-    const qty = settings.printSheet === "single" ? 1 : Math.max(1, settings.copies);
+    if (effectiveCopies < 1) {
+      pushToast("error", "ছবির সাইজ এই শিটে ধরছে না, তাই হিসাব যোগ করা যায়নি। সাইজ বা শিট বদলান।");
+      return;
+    }
+    const qty = effectiveCopies;
     const entry: PrintHistoryEntry = {
       id: `bill-${Date.now()}`,
       customerName: customerName.trim() || "সাধারণ কাস্টমার",
@@ -497,6 +596,10 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleExportHistoryCsv = () => {
+    if (printHistory.length === 0) {
+      pushToast("warning", "প্রিন্ট হিসাব খালি — CSV এক্সপোর্টের মতো কিছু নেই।");
+      return;
+    }
     const header = "Date,Customer,Size,Sheet,Copies,Rate,Total\n";
     const rows = printHistory
       .map(
@@ -532,7 +635,7 @@ export default function PhotoStudioBDModule() {
             Photo Studio BD — পাসপোর্ট, স্ট্যাম্প ও প্রিন্ট শিট
           </h1>
           <p className="mt-0.5 text-xs text-[#94a3b8] sm:text-sm">
-            ৩৫×৪৫ মিমি পাসপোর্ট, ভিসা, স্ট্যাম্প, ব্যাচ প্রসেস, কাটিং মার্ক, PDF শিট, কাস্টমার গ্যালারি ও প্রিন্ট হিসাব।
+            ৩৫×৪৫ ও ৪০×৫০ মিমি পাসপোর্ট, ভিসা, স্ট্যাম্প, ব্যাচ প্রসেস, কাটিং মার্ক, PDF শিট, কাস্টমার গ্যালারি ও প্রিন্ট হিসাব।
           </p>
         </div>
 
@@ -691,9 +794,16 @@ export default function PhotoStudioBDModule() {
                     প্রস্থ ({unit})
                     <input
                       type="number"
+                      inputMode="decimal"
+                      min={0}
                       step={unit === "mm" ? 1 : 0.1}
-                      value={mmToUnit(dims.widthMm, unit)}
-                      onChange={(e) => handleDimensionChange("w", Number(e.target.value))}
+                      value={dimText.w ?? mmToUnit(dims.widthMm, unit)}
+                      onChange={(e) => {
+                        setDimText((t) => ({ ...t, w: e.target.value }));
+                        const v = Number(e.target.value);
+                        if (e.target.value !== "" && Number.isFinite(v) && v > 0) handleDimensionChange("w", v);
+                      }}
+                      onBlur={() => setDimText((t) => ({ ...t, w: undefined }))}
                       className="mt-1 h-8 w-full rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] tabular-nums"
                     />
                   </label>
@@ -701,9 +811,16 @@ export default function PhotoStudioBDModule() {
                     উচ্চতা ({unit})
                     <input
                       type="number"
+                      inputMode="decimal"
+                      min={0}
                       step={unit === "mm" ? 1 : 0.1}
-                      value={mmToUnit(dims.heightMm, unit)}
-                      onChange={(e) => handleDimensionChange("h", Number(e.target.value))}
+                      value={dimText.h ?? mmToUnit(dims.heightMm, unit)}
+                      onChange={(e) => {
+                        setDimText((t) => ({ ...t, h: e.target.value }));
+                        const v = Number(e.target.value);
+                        if (e.target.value !== "" && Number.isFinite(v) && v > 0) handleDimensionChange("h", v);
+                      }}
+                      onBlur={() => setDimText((t) => ({ ...t, h: undefined }))}
                       className="mt-1 h-8 w-full rounded-lg border border-[#263445] bg-[#111827] px-2.5 text-xs text-[#f8fafc] tabular-nums"
                     />
                   </label>
@@ -799,6 +916,9 @@ export default function PhotoStudioBDModule() {
                   )}
                 </div>
 
+                {aiCutoutPngUrl && !aiBgBusy && (
+                  <p className="text-[10px] text-[#94a3b8]">এজ স্মুথনেস বদলালে আবার “রিমুভ করুন” চাপুন।</p>
+                )}
                 {aiBgStatus && (
                   <p className="text-[10px] font-medium text-[#a7f3d0]">{aiBgStatus}</p>
                 )}
@@ -868,6 +988,9 @@ export default function PhotoStudioBDModule() {
                 </div>
                 {settings.simulatedBgReplace && (
                   <div className="mt-2">
+                    <p className="mb-1.5 text-[10px] leading-relaxed text-[#fcd34d]">
+                      কালার ফিল AI নয় — এটি ধারের রঙের কাছাকাছি সব রঙ বদলে দেয়, তাই একই রঙের পোশাকেও লাগতে পারে। ভালো ফলাফলের জন্য উপরের ফ্রি AI ব্যাকগ্রাউন্ড রিমুভ ব্যবহার করুন।
+                    </p>
                     <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
                       <span>সহনশীলতা (Tolerance)</span>
                       <span>{settings.bgTolerance}</span>
@@ -1011,6 +1134,11 @@ export default function PhotoStudioBDModule() {
 
               {settings.printSheet !== "single" && (
                 <div className="space-y-3 border-t border-[#263445] pt-3">
+                  {capacity.maxFit < 1 && (
+                    <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-300">
+                      ছবির সাইজ এই শিটে ধরছে না। ছবির সাইজ ছোট করুন, মার্জিন কমান অথবা বড় শিট বেছে নিন।
+                    </p>
+                  )}
                   <div className="flex items-center justify-between text-xs text-[#cbd5e1]">
                     <span>মোট ধারণক্ষমতা: {capacity.cols}×{capacity.rows} = {capacity.maxFit} কপি</span>
                     <button
@@ -1025,7 +1153,7 @@ export default function PhotoStudioBDModule() {
                   <div>
                     <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
                       <span>ছবির সংখ্যা (Photo Quantity)</span>
-                      <span>{Math.min(settings.copies, capacity.maxFit)} কপি</span>
+                      <span>{effectiveCopies} কপি</span>
                     </div>
                     <input
                       type="range"
@@ -1037,6 +1165,11 @@ export default function PhotoStudioBDModule() {
                     />
                   </div>
 
+                  {settings.printSheet === "4x6" && settings.preset === "passport-bd" && capacity.maxFit < 6 && (
+                    <p className="text-[11px] leading-relaxed text-[#94a3b8]">
+                      টিপস: 4R শিটে ৬ কপি পেতে মার্জিন ২mm ও গ্যাপ ২mm করুন।
+                    </p>
+                  )}
                   <div>
                     <div className="flex justify-between text-[11px] text-[#94a3b8] tabular-nums">
                       <span>ছবির মাঝখানের ফাঁকা (Gap)</span>
@@ -1285,7 +1418,7 @@ export default function PhotoStudioBDModule() {
                 <button
                   type="button"
                   disabled={!sourceUrl}
-                  onClick={() => window.print()}
+                  onClick={() => void handlePrint()}
                   className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-[11px] font-medium text-[#f8fafc] disabled:opacity-50"
                 >
                   <Printer className="h-3 w-3" />
@@ -1338,7 +1471,10 @@ export default function PhotoStudioBDModule() {
                   >
                     <button
                       type="button"
-                      onClick={() => setPhotoSource(item.dataUrl, item.name)}
+                      onClick={() => {
+                        clearAiState();
+                        setPhotoSource(item.dataUrl, item.name);
+                      }}
                       className="block"
                       title={item.name}
                     >
@@ -1505,7 +1641,7 @@ export default function PhotoStudioBDModule() {
                     এখনও কোনো প্রিন্ট হিসাব নেই। বাম পাশের &ldquo;হিসাব&rdquo; বাটনে ক্লিক করে কপি ও টাকার হিসাব রাখুন।
                   </div>
                 ) : (
-                  <div className="max-h-60 overflow-y-auto rounded-xl border border-[#263445]">
+                  <div className="max-h-60 overflow-x-auto overflow-y-auto rounded-xl border border-[#263445]">
                     <table className="w-full text-left text-xs">
                       <thead className="sticky top-0 bg-[#111827] text-[11px] text-[#94a3b8]">
                         <tr>

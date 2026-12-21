@@ -206,13 +206,13 @@ export const TOOL_ITEMS: ToolItem[] = [
   },
   {
     id: "pdf-to-word-info",
-    title: "PDF তথ্য ও টেক্সট সহায়ক",
-    shortDesc: "PDF ফাইলের পৃষ্ঠা সংখ্যা, সাইজ দেখুন ও ডকুমেন্ট খসড়া প্রস্তুত করুন।",
+    title: "PDF তথ্য ও বিবরণ",
+    shortDesc: "PDF ফাইলের পৃষ্ঠা সংখ্যা, পেজের মাপ, সাইজ ও মেটাডেটা দেখুন।",
     category: "PDF ও ফাইল",
     commandCategory: "tools",
     iconName: "FileType2",
     actionType: "utility-pdf-info",
-    keywords: ["pdf", "word", "doc", "কনভার্ট"]
+    keywords: ["pdf", "info", "page", "image", "word", "doc", "কনভার্ট", "তথ্য", "মেটাডেটা"]
   },
   {
     id: "written-application",
@@ -234,7 +234,7 @@ export const TOOL_ITEMS: ToolItem[] = [
     commandCategory: "tools",
     iconName: "Layers",
     actionType: "utility-pdf-merge",
-    keywords: ["pdf", "editor", "merge", "জোড়া"]
+    keywords: ["pdf", "editor", "merge", "combine", "জোড়া", "মার্জ", "সাজান"]
   },
   {
     id: "charter-certificate",
@@ -284,17 +284,6 @@ export const TOOL_ITEMS: ToolItem[] = [
     keywords: ["convert", "png", "jpg", "webp", "ফরম্যাট"]
   },
   {
-    id: "pdf-merge",
-    title: "PDF Merge",
-    shortDesc: "দুই বা ততোধিক PDF ফাইল একত্রে একটি ফাইলে যুক্ত করুন।",
-    category: "PDF ও ফাইল",
-    commandCategory: "tools",
-    iconName: "FilePlus2",
-    actionType: "utility-pdf-merge",
-    isExpandable: true,
-    keywords: ["pdf", "merge", "combine", "মার্জ"]
-  },
-  {
     id: "pdf-split",
     title: "PDF Split",
     shortDesc: "একটি PDF থেকে নির্দিষ্ট পৃষ্ঠাগুলো আলাদা PDF হিসেবে ডাউনলোড করুন।",
@@ -304,17 +293,6 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "utility-pdf-split",
     isExpandable: true,
     keywords: ["pdf", "split", "extract", "আলাদা"]
-  },
-  {
-    id: "pdf-to-image",
-    title: "PDF তথ্য ও বিবরণ",
-    shortDesc: "PDF ফাইলের পৃষ্ঠা সংখ্যা, মাত্রা ও মেটাডেটা তাৎক্ষণিক দেখুন।",
-    category: "PDF ও ফাইল",
-    commandCategory: "tools",
-    iconName: "Image",
-    actionType: "utility-pdf-info",
-    isExpandable: true,
-    keywords: ["pdf", "info", "page", "image"]
   },
   {
     id: "qr-generator",
@@ -404,10 +382,10 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
       { key: "date", label: "তারিখ", type: "date" },
       { key: "recipient", label: "বরাবর (প্রাপকের পদবি)", type: "text", placeholder: "প্রধান শিক্ষক / ব্যবস্থাপক / শাখা প্রধান" },
       { key: "organization", label: "প্রতিষ্ঠান ও ঠিকানা", type: "text", placeholder: "প্রতিষ্ঠানের নাম, জেলা" },
-      { key: "subject", label: "বিষয়", type: "text", placeholder: "যেমন: ৩ দিনের ছুটির জন্য আবেদন" },
+      { key: "subject", label: "বিষয়", type: "text", placeholder: "যেমন: ৩ দিনের ছুটির জন্য আবেদন", required: true },
       { key: "salutation", label: "সম্বোধন", type: "text", placeholder: "মহোদয়," },
-      { key: "body", label: "আবেদনের মূল বিবরণ", type: "textarea", placeholder: "বিনীত নিবেদন এই যে..." },
-      { key: "applicantName", label: "আবেদনকারীর নাম", type: "text", placeholder: "আপনার নাম" },
+      { key: "body", label: "আবেদনের মূল বিবরণ", type: "textarea", placeholder: "বিনীত নিবেদন এই যে...", required: true },
+      { key: "applicantName", label: "আবেদনকারীর নাম", type: "text", placeholder: "আপনার নাম", required: true },
       { key: "applicantInfo", label: "পদবি / শ্রেণি / যোগাযোগ", type: "text", placeholder: "পদবি বা মোবাইল নম্বর" }
     ],
     renderHeading: (d) => d.subject || "দাপ্তরিক আবেদনপত্র",
@@ -421,11 +399,11 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     fields: [
       { key: "formName", label: "ফরমের শিরোনাম", type: "text", placeholder: "যেমন: প্রত্যয়নপত্র / সাধারণ আবেদন খসড়া" },
       { key: "date", label: "তারিখ", type: "date" },
-      { key: "applicantName", label: "আবেদনকারীর নাম", type: "text", placeholder: "বাংলায় / ইংরেজিতে" },
+      { key: "applicantName", label: "আবেদনকারীর নাম", type: "text", placeholder: "বাংলায় / ইংরেজিতে", required: true },
       { key: "guardian", label: "পিতা / মাতা / স্বামীর নাম", type: "text", placeholder: "পূর্ণ নাম" },
       { key: "address", label: "ঠিকানা", type: "text", placeholder: "গ্রাম, ডাকঘর, উপজেলা, জেলা" },
       { key: "mobile", label: "মোবাইল", type: "text", placeholder: "01XXXXXXXXX" },
-      { key: "details", label: "প্রয়োজনীয় তথ্য ও বিবরণ", type: "textarea", placeholder: "সব প্রয়োজনীয় তথ্য এখানে লিখুন..." }
+      { key: "details", label: "প্রয়োজনীয় তথ্য ও বিবরণ", type: "textarea", placeholder: "সব প্রয়োজনীয় তথ্য এখানে লিখুন...", required: true }
     ],
     renderHeading: (d) => d.formName || "আবেদন ও তথ্যের খসড়া শীট",
     renderSubheading: () => "বেসরকারি খসড়া ও প্রিন্ট সহায়ক ফরম্যাট"
@@ -437,8 +415,8 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     unofficialNote: "সতর্কতা: এটি অফিসিয়াল নাগরিক সনদ নয়। কেবল আবেদনের প্রস্তুতিমূলক খসড়া।",
     fields: [
       { key: "date", label: "তারিখ", type: "date" },
-      { key: "authority", label: "চেয়ারম্যান / মেয়র বরাবর", type: "text", placeholder: "ইউনিয়ন পরিষদ / পৌরসভার নাম" },
-      { key: "fullName", label: "নাম", type: "text", placeholder: "আবেদনকারীর পূর্ণ নাম" },
+      { key: "authority", label: "চেয়ারম্যান / মেয়র বরাবর", type: "text", placeholder: "ইউনিয়ন পরিষদ / পৌরসভার নাম", required: true },
+      { key: "fullName", label: "নাম", type: "text", placeholder: "আবেদনকারীর পূর্ণ নাম", required: true },
       { key: "father", label: "পিতার নাম", type: "text" },
       { key: "mother", label: "মাতার নাম", type: "text" },
       { key: "ward", label: "ওয়ার্ড নং ও গ্রাম", type: "text" },
@@ -454,7 +432,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "সাপ্তাহিক পড়াশোনা বা কাজের রুটিন তৈরি ও প্রিন্ট করুন",
     unofficialNote: "আপনার ডিভাইসেই খসড়া সংরক্ষিত থাকবে।",
     fields: [
-      { key: "title", label: "সময়সূচীর শিরোনাম", type: "text", placeholder: "যেমন: এসএসসি পরীক্ষার প্রস্তুতি রুটিন" },
+      { key: "title", label: "সময়সূচীর শিরোনাম", type: "text", placeholder: "যেমন: এসএসসি পরীক্ষার প্রস্তুতি রুটিন", required: true },
       { key: "sat", label: "শনিবার", type: "text", placeholder: "সকাল, দুপুর ও সন্ধ্যার কাজ" },
       { key: "sun", label: "রবিবার", type: "text" },
       { key: "mon", label: "সোমবার", type: "text" },
@@ -474,8 +452,8 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     unofficialNote: "অফিশিয়াল ব্যবহারের জন্য প্রতিষ্ঠানের নিজস্ব অনুমোদন ও স্বাক্ষর নিশ্চিত করুন।",
     fields: [
       { key: "orgName", label: "প্রতিষ্ঠানের নাম", type: "text", placeholder: "সেরা কম্পিউটার ট্রেনিং সেন্টার" },
-      { key: "certTitle", label: "সনদের শিরোনাম", type: "text", placeholder: "প্রশিক্ষণ সমাপ্তির সনদপত্র" },
-      { key: "recipientName", label: "প্রাপকের নাম", type: "text", placeholder: "শিক্ষার্থী / সদস্যের নাম" },
+      { key: "certTitle", label: "সনদের শিরোনাম", type: "text", placeholder: "প্রশিক্ষণ সমাপ্তির সনদপত্র", required: true },
+      { key: "recipientName", label: "প্রাপকের নাম", type: "text", placeholder: "শিক্ষার্থী / সদস্যের নাম", required: true },
       { key: "course", label: "কোর্স / অর্জনের বিবরণ", type: "textarea", placeholder: "কোর্সের নাম, মেয়াদ ও ফলাফল" },
       { key: "date", label: "ইস্যুর তারিখ", type: "date" },
       { key: "signatory", label: "স্বাক্ষরকারীর পদবি", type: "text", placeholder: "পরিচালক / প্রশিক্ষক" }
@@ -489,8 +467,8 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "নিজস্ব প্রতিষ্ঠান বা দোকানের আইডি কার্ডের তথ্য সাজিয়ে প্রিন্ট করুন",
     unofficialNote: "সতর্কতা: এটি কোনো সরকারি আইডি কার্ড নয় — নিজস্ব প্রাতিষ্ঠানিক ব্যবহারের জন্য।",
     fields: [
-      { key: "orgName", label: "প্রতিষ্ঠানের নাম", type: "text" },
-      { key: "personName", label: "ব্যক্তির নাম", type: "text" },
+      { key: "orgName", label: "প্রতিষ্ঠানের নাম", type: "text", required: true },
+      { key: "personName", label: "ব্যক্তির নাম", type: "text", required: true },
       { key: "role", label: "পদবি / শ্রেণি", type: "text" },
       { key: "idNo", label: "আইডি নম্বর", type: "text" },
       { key: "blood", label: "রক্তের গ্রুপ", type: "text", placeholder: "যেমন: O+" },
@@ -506,9 +484,9 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "যেকোনো লেখা, তালিকা বা বিজ্ঞপ্তি পরিষ্কার A4 পেজে প্রিন্ট করুন",
     unofficialNote: "সরাসরি ব্রাউজার প্রিন্ট দিয়ে PDF হিসেবেও সংরক্ষণ করা যাবে।",
     fields: [
-      { key: "heading", label: "শিরোনাম", type: "text", placeholder: "বিজ্ঞপ্তি / তালিকা / তথ্য শীট" },
+      { key: "heading", label: "শিরোনাম", type: "text", placeholder: "বিজ্ঞপ্তি / তালিকা / তথ্য শীট", required: true },
       { key: "date", label: "তারিখ", type: "date" },
-      { key: "body", label: "মূল বিবরণ", type: "textarea", placeholder: "আপনার প্রয়োজনীয় বাংলা বা ইংরেজি লেখা এখানে দিন..." },
+      { key: "body", label: "মূল বিবরণ", type: "textarea", placeholder: "আপনার প্রয়োজনীয় বাংলা বা ইংরেজি লেখা এখানে দিন...", required: true },
       { key: "footer", label: "ফুটার / যোগাযোগ (ঐচ্ছিক)", type: "text" }
     ],
     renderHeading: (d) => d.heading || "A4 প্রিন্ট নোট",
@@ -520,7 +498,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "আবেদন বা রেকর্ড সংরক্ষণের জন্য নিজস্ব তথ্য নোট প্রস্তুত করুন",
     unofficialNote: "সতর্কতা: এটি বাংলাদেশ নির্বাচন কমিশনের অফিশিয়াল সেবা বা NID কার্ড নয়। অফিশিয়াল কাজের জন্য services.nidw.gov.bd ব্যবহার করুন।",
     fields: [
-      { key: "fullName", label: "নাম (বাংলা)", type: "text" },
+      { key: "fullName", label: "নাম (বাংলা)", type: "text", required: true },
       { key: "fullNameEn", label: "নাম (ইংরেজি)", type: "text" },
       { key: "father", label: "পিতার নাম", type: "text" },
       { key: "mother", label: "মাতার নাম", type: "text" },
@@ -537,8 +515,8 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "শিক্ষা বা পরীক্ষার রেজিস্ট্রেশন তথ্য গুছিয়ে রাখার শীট",
     unofficialNote: "সতর্কতা: এটি কোনো শিক্ষা বোর্ডের অফিশিয়াল রেজিস্ট্রেশন কার্ড নয়।",
     fields: [
-      { key: "exam", label: "পরীক্ষা / কোর্সের নাম", type: "text", placeholder: "যেমন: এসএসসি / এইচএসসি / কারিগরি" },
-      { key: "studentName", label: "শিক্ষার্থীর নাম", type: "text" },
+      { key: "exam", label: "পরীক্ষা / কোর্সের নাম", type: "text", placeholder: "যেমন: এসএসসি / এইচএসসি / কারিগরি", required: true },
+      { key: "studentName", label: "শিক্ষার্থীর নাম", type: "text", required: true },
       { key: "regNo", label: "রেজিস্ট্রেশন নম্বর", type: "text" },
       { key: "session", label: "সেশন / শিক্ষাবর্ষ", type: "text" },
       { key: "institute", label: "প্রতিষ্ঠানের নাম", type: "text" },
@@ -553,9 +531,9 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "জন্মনিবন্ধন আবেদনের আগে তথ্য যাচাই ও খসড়া নোট",
     unofficialNote: "সতর্কতা: এটি অফিশিয়াল জন্ম সনদ নয়। অফিশিয়াল আবেদনের জন্য bdris.gov.bd ব্যবহার করুন।",
     fields: [
-      { key: "childName", label: "নাম (বাংলা)", type: "text" },
+      { key: "childName", label: "নাম (বাংলা)", type: "text", required: true },
       { key: "childNameEn", label: "নাম (ইংরেজি)", type: "text" },
-      { key: "dob", label: "জন্ম তারিখ", type: "date" },
+      { key: "dob", label: "জন্ম তারিখ", type: "date", required: true },
       { key: "father", label: "পিতার নাম", type: "text" },
       { key: "mother", label: "মাতার নাম", type: "text" },
       { key: "placeOfBirth", label: "জন্মস্থান", type: "text" },
@@ -570,8 +548,8 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "ভিসা আবেদনের চেকলিস্ট ও কভার লেটার খসড়া",
     unofficialNote: "দূতাবাসের অফিশিয়াল নির্দেশিকা সবসময় চূড়ান্ত হিসেবে অনুসরণ করুন।",
     fields: [
-      { key: "country", label: "গন্তব্য দেশ", type: "text", placeholder: "যেমন: ভারত / মালয়েশিয়া / সৌদি আরব" },
-      { key: "fullName", label: "আবেদনকারীর নাম (পাসপোর্ট অনুযায়ী)", type: "text" },
+      { key: "country", label: "গন্তব্য দেশ", type: "text", placeholder: "যেমন: ভারত / মালয়েশিয়া / সৌদি আরব", required: true },
+      { key: "fullName", label: "আবেদনকারীর নাম (পাসপোর্ট অনুযায়ী)", type: "text", required: true },
       { key: "passportNo", label: "পাসপোর্ট নম্বর", type: "text" },
       { key: "purpose", label: "ভ্রমণের উদ্দেশ্য", type: "text", placeholder: "চিকিৎসা / ভ্রমণ / ব্যবসা / শিক্ষা" },
       { key: "travelDates", label: "সম্ভাব্য ভ্রমণের তারিখ", type: "text" },
@@ -586,7 +564,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "মৌজা, খতিয়ান, দাগ নম্বর ও দলিলের হিসাব সংরক্ষণ করুন",
     unofficialNote: "সতর্কতা: এটি ভূমি মন্ত্রণালয়ের অফিশিয়াল সেবা নয়। অফিশিয়াল কাজের জন্য land.gov.bd দেখুন।",
     fields: [
-      { key: "owner", label: "মালিকের নাম", type: "text" },
+      { key: "owner", label: "মালিকের নাম", type: "text", required: true },
       { key: "mouza", label: "মৌজা ও জেএল নং", type: "text" },
       { key: "khatian", label: "খতিয়ান নম্বর (CS/SA/RS/BS)", type: "text" },
       { key: "dag", label: "দাগ নম্বর", type: "text" },
@@ -602,7 +580,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "রোগীর জরুরি তথ্য ও স্বাস্থ্যসেবা আবেদনের চেকলিস্ট",
     unofficialNote: "জরুরি চিকিৎসার ক্ষেত্রে নিকটস্থ হাসপাতাল বা ডাক্তারের পরামর্শ নিন।",
     fields: [
-      { key: "patientName", label: "নাম", type: "text" },
+      { key: "patientName", label: "নাম", type: "text", required: true },
       { key: "age", label: "বয়স ও লিঙ্গ", type: "text" },
       { key: "bloodGroup", label: "রক্তের গ্রুপ", type: "text" },
       { key: "phone", label: "জরুরি মোবাইল নম্বর", type: "text" },
@@ -618,7 +596,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "ই-নামজারি আবেদনের পূর্বে সব প্রয়োজনীয় কাগজপত্রের তথ্য সাজান",
     unofficialNote: "অফিশিয়াল নামজারি আবেদনের জন্য mutation.land.gov.bd ভিজিট করুন।",
     fields: [
-      { key: "applicant", label: "আবেদনকারীর নাম", type: "text" },
+      { key: "applicant", label: "আবেদনকারীর নাম", type: "text", required: true },
       { key: "upazila", label: "উপজেলা ও ভূমি অফিস", type: "text" },
       { key: "mouza", label: "মৌজা ও খতিয়ান নং", type: "text" },
       { key: "dag", label: "দাগ নং ও জমির পরিমাণ", type: "text" },
@@ -634,9 +612,9 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "ভর্তি পরীক্ষার রোল, বিভাগ, ফি ও কাগজপত্র গুছিয়ে রাখুন",
     unofficialNote: "সংশ্লিষ্ট শিক্ষা প্রতিষ্ঠানের অফিশিয়াল নোটিশ অনুসরণ করুন।",
     fields: [
-      { key: "institute", label: "শিক্ষা প্রতিষ্ঠানের নাম", type: "text" },
+      { key: "institute", label: "শিক্ষা প্রতিষ্ঠানের নাম", type: "text", required: true },
       { key: "program", label: "শ্রেণি / বিভাগ / বিষয়", type: "text" },
-      { key: "studentName", label: "শিক্ষার্থীর নাম", type: "text" },
+      { key: "studentName", label: "শিক্ষার্থীর নাম", type: "text", required: true },
       { key: "sscHsc", label: "পূর্বের পরীক্ষার রোল ও GPA", type: "text" },
       { key: "deadline", label: "আবেদনের শেষ তারিখ", type: "date" },
       { key: "notes", label: "প্রয়োজনীয় কাগজপত্র ও নোট", type: "textarea" }
@@ -670,7 +648,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
       { key: "subject", label: "বিষয় ও শ্রেণি", type: "text", placeholder: "যেমন: বাংলা ১ম পত্র — দশম শ্রেণি" },
       { key: "timeAndMarks", label: "সময় ও পূর্ণমান", type: "text", placeholder: "সময়: ২ ঘণ্টা ৩০ মিনিট | পূর্ণমান: ১০০" },
       { key: "instructions", label: "নির্দেশনা", type: "text", placeholder: "সকল প্রশ্নের উত্তর দাও।" },
-      { key: "questions", label: "প্রশ্ন / নোটের বিবরণ", type: "textarea", placeholder: "১। ...\n২। ...\n৩। ..." }
+      { key: "questions", label: "প্রশ্ন / নোটের বিবরণ", type: "textarea", required: true, placeholder: "১। ...\n২। ...\n৩। ..." }
     ],
     renderHeading: (d) => d.institute || "প্রশ্নপত্র / ক্লাস নোট",
     renderSubheading: (d) => [d.examName, d.subject, d.timeAndMarks].filter(Boolean).join(" • ") || "শিক্ষা প্রতিষ্ঠানের প্রিন্ট কপি"
@@ -681,7 +659,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "ইভেন্ট, ঘোষণা বা প্রচারণার ব্যানার ও পোস্টার লেআউট খসড়া",
     unofficialNote: "বড় প্রিন্টের আগে বানান ও যোগাযোগের নম্বর যাচাই করুন।",
     fields: [
-      { key: "headline", label: "মূল শিরোনাম", type: "text", placeholder: "বড় শিরোনাম লিখুন" },
+      { key: "headline", label: "মূল শিরোনাম", type: "text", placeholder: "বড় শিরোনাম লিখুন", required: true },
       { key: "subline", label: "উপ-শিরোনাম / স্লোগান", type: "text" },
       { key: "eventDate", label: "তারিখ ও সময়", type: "text" },
       { key: "venue", label: "স্থান / ঠিকানা", type: "text" },
@@ -699,7 +677,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     fields: [
       { key: "shopName", label: "দোকান / স্টুডিওর নাম", type: "text", placeholder: "সেরা ডিজিটাল স্টুডিও" },
       { key: "date", label: "তারিখ", type: "date" },
-      { key: "customerName", label: "গ্রাহকের নাম ও মোবাইল", type: "text" },
+      { key: "customerName", label: "গ্রাহকের নাম ও মোবাইল", type: "text", required: true },
       { key: "workList", label: "কাজের বিবরণ (ফটোকপি / প্রিন্ট / লেমিনেশন)", type: "textarea", placeholder: "যেমন:\n- A4 ফটোকপি (২০ কপি)\n- রঙিন প্রিন্ট (৫ কপি)\n- NID লেমিনেশন (১টি)" },
       { key: "totalAmount", label: "মোট বিল (টাকা)", type: "text" },
       { key: "advance", label: "জমা / বাকি", type: "text" }
@@ -762,7 +740,7 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     subtitle: "দোকানের অফার, ভর্তি বিজ্ঞপ্তি বা প্রচারণার লিফলেট তৈরি করুন",
     unofficialNote: "সরাসরি A4 বা A5 সাইজে প্রিন্ট ও PDF সেভ করা যাবে।",
     fields: [
-      { key: "title", label: "লিফলেটের শিরোনাম", type: "text", placeholder: "যেমন: বিশেষ ছাড় / নতুন সেবা সমূহ" },
+      { key: "title", label: "লিফলেটের শিরোনাম", type: "text", placeholder: "যেমন: বিশেষ ছাড় / নতুন সেবা সমূহ", required: true },
       { key: "orgName", label: "প্রতিষ্ঠানের নাম", type: "text" },
       { key: "offer", label: "মূল অফার / হাইলাইট", type: "text" },
       { key: "details", label: "বিস্তারিত বিবরণ ও তালিকা", type: "textarea" },

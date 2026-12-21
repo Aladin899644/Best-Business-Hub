@@ -9,9 +9,34 @@ export const ALLOWED_IMAGE_TYPES = new Set([
 
 export const MAX_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB
 
+/** Finite-number guard: settings restored from storage may contain NaN/garbage. */
+export function finiteOr(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return Math.max(min, Math.min(max, finiteOr(value, fallback)));
+}
+
+/** Returns a valid #rrggbb color, or the fallback (invalid fillStyle is silently ignored by canvas). */
+export function normalizeHexColor(value: unknown, fallback = "#ffffff"): string {
+  if (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value.trim())) return value.trim();
+  if (typeof value === "string" && /^#[0-9a-fA-F]{3}$/.test(value.trim())) {
+    const h = value.trim();
+    return `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}`;
+  }
+  return fallback;
+}
+
 export function validateImageFile(file: File): { ok: true } | { ok: false; error: string } {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+  // Some Android file pickers report an empty MIME type; fall back to the extension.
+  const byExtension = /\.(jpe?g|png|webp)$/i.test(file.name || "");
+  if (!ALLOWED_IMAGE_TYPES.has((file.type || "").toLowerCase()) && !byExtension) {
     return { ok: false, error: "শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করুন।" };
+  }
+  if (!file.size) {
+    return { ok: false, error: "ছবির ফাইলটি খালি। অন্য একটি ছবি বেছে নিন।" };
   }
   if (file.size > MAX_IMAGE_BYTES) {
     return { ok: false, error: "ছবির সাইজ ১২ এমবির কম হতে হবে।" };
@@ -32,78 +57,113 @@ export function readFileAsDataUrl(file: File): Promise<string> {
       else reject(new Error("ছবি পড়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"));
     };
     reader.onerror = () => reject(new Error("ছবি লোড করতে সমস্যা হয়েছে।"));
+    reader.onabort = () => reject(new Error("ছবি লোড বাতিল হয়েছে। আবার চেষ্টা করুন।"));
     reader.readAsDataURL(file);
   });
 }
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
+    if (!src) {
+      reject(new Error("কোনো ছবি নির্বাচন করা হয়নি। প্রথমে ছবি আপলোড করুন।"));
+      return;
+    }
     const img = new Image();
+    // crossOrigin keeps the canvas untainted for data:/blob:/CORS images so
+    // PNG/JPG export (toDataURL) cannot fail with a SecurityError later.
     img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("ছবিটি রেন্ডার করা যায়নি। অন্য একটি ছবি চেষ্টা করুন।"));
+    const timer = window.setTimeout(
+      () => reject(new Error("ছবি লোড হতে সময় বেশি লেগেছে। আবার চেষ্টা করুন।")),
+      20000
+    );
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error("ছবিটি রেন্ডার করা যায়নি। অন্য একটি ছবি চেষ্টা করুন।"));
+    };
     img.src = src;
   });
 }
 
 export function mmToPx(mm: number, dpi = 300): number {
-  return Math.max(10, Math.round((mm / 25.4) * dpi));
+  // No artificial 10px floor: gapMm=0 must stay 0px, and 0.5mm must not grow.
+  const safeMm = Math.max(0, finiteOr(mm, 0));
+  const safeDpi = clampNumber(dpi, 72, 600, 300);
+  return Math.round((safeMm / 25.4) * safeDpi);
 }
 
+/**
+ * Photo size presets (mm). "passport" is the 40x50mm (4x5cm) size most BD
+ * shops/forms ask for; "passport-bd" is the 35x45mm e-passport/ICAO size.
+ */
+export const PHOTO_PRESET_DIMS_MM: Record<string, { widthMm: number; heightMm: number }> = {
+  "passport-bd": { widthMm: 35, heightMm: 45 },
+  passport: { widthMm: 40, heightMm: 50 },
+  visa: { widthMm: 50, heightMm: 50 },
+  job: { widthMm: 38, heightMm: 48 },
+  student: { widthMm: 30, heightMm: 35 },
+  stamp: { widthMm: 20, heightMm: 25 },
+  "stamp-small": { widthMm: 18, heightMm: 22 },
+  "stamp-30": { widthMm: 30, heightMm: 30 },
+  "stamp-50": { widthMm: 50, heightMm: 50 }
+};
+
+/**
+ * Print sheets (mm), portrait: passport/stamp photos are portrait, so a
+ * landscape 4x6 fits only one row (3 copies). Portrait 4R fits 6x 35x45mm
+ * or 4x 40x50mm copies, which is the shop standard.
+ */
+export const PRINT_SHEET_DIMS_MM: Record<string, { widthMm: number; heightMm: number }> = {
+  "4x6": { widthMm: 101.6, heightMm: 152.4 },
+  "5x7": { widthMm: 127, heightMm: 177.8 },
+  a5: { widthMm: 148, heightMm: 210 },
+  a4: { widthMm: 210, heightMm: 297 },
+  a3: { widthMm: 297, heightMm: 420 }
+};
+
 export function getPresetDimensionsMm(settings: PhotoEditSettings): { widthMm: number; heightMm: number } {
-  switch (settings.preset) {
-    case "passport-bd":
-      return { widthMm: 35, heightMm: 45 };
-    case "passport":
-      return { widthMm: 38, heightMm: 48 };
-    case "visa":
-      return { widthMm: 50, heightMm: 50 };
-    case "job":
-      return { widthMm: 38, heightMm: 48 };
-    case "student":
-      return { widthMm: 30, heightMm: 35 };
-    case "stamp":
-      return { widthMm: 20, heightMm: 25 };
-    case "stamp-small":
-      return { widthMm: 18, heightMm: 22 };
-    case "stamp-30":
-      return { widthMm: 30, heightMm: 30 };
-    case "stamp-50":
-      return { widthMm: 50, heightMm: 50 };
-    case "custom":
-    default:
-      return {
-        widthMm: Math.max(10, Math.min(297, Number(settings.customWidthMm) || 35)),
-        heightMm: Math.max(10, Math.min(420, Number(settings.customHeightMm) || 45))
-      };
-  }
+  const preset = PHOTO_PRESET_DIMS_MM[settings.preset];
+  if (preset) return { ...preset };
+  return {
+    widthMm: clampNumber(settings.customWidthMm, 10, 297, 35),
+    heightMm: clampNumber(settings.customHeightMm, 10, 420, 45)
+  };
 }
 
 export function getSheetDimensionsMm(sheet: PhotoEditSettings["printSheet"]): { widthMm: number; heightMm: number } {
-  switch (sheet) {
-    case "4x6":
-      return { widthMm: 152.4, heightMm: 101.6 }; // 4R landscape
-    case "5x7":
-      return { widthMm: 177.8, heightMm: 127 }; // 5x7 landscape
-    case "a5":
-      return { widthMm: 148, heightMm: 210 };
-    case "a3":
-      return { widthMm: 297, heightMm: 420 };
-    case "a4":
-    default:
-      return { widthMm: 210, heightMm: 297 };
+  return { ...(PRINT_SHEET_DIMS_MM[sheet] ?? PRINT_SHEET_DIMS_MM.a4) };
+}
+
+export interface SheetLayout {
+  cols: number;
+  rows: number;
+  /** 0 when the photo is larger than the usable sheet area (does not fit). */
+  maxFit: number;
+  gapMm: number;
+  marginMm: number;
+  photoMm: { widthMm: number; heightMm: number };
+  sheetMm: { widthMm: number; heightMm: number };
+}
+
+export function computeSheetLayout(settings: PhotoEditSettings): SheetLayout {
+  const photoMm = getPresetDimensionsMm(settings);
+  const sheetMm = getSheetDimensionsMm(settings.printSheet);
+  const gapMm = clampNumber(settings.gapMm, 0, 20, 3);
+  const marginMm = clampNumber(settings.marginMm, 0, 30, 6);
+  if (settings.printSheet === "single") {
+    return { cols: 1, rows: 1, maxFit: 1, gapMm, marginMm, photoMm, sheetMm };
   }
+  const cols = Math.max(0, Math.floor((sheetMm.widthMm - marginMm * 2 + gapMm) / (photoMm.widthMm + gapMm)));
+  const rows = Math.max(0, Math.floor((sheetMm.heightMm - marginMm * 2 + gapMm) / (photoMm.heightMm + gapMm)));
+  return { cols, rows, maxFit: cols * rows, gapMm, marginMm, photoMm, sheetMm };
 }
 
 export function computeSheetCapacity(settings: PhotoEditSettings): { cols: number; rows: number; maxFit: number } {
-  if (settings.printSheet === "single") return { cols: 1, rows: 1, maxFit: 1 };
-  const s = getSheetDimensionsMm(settings.printSheet);
-  const p = getPresetDimensionsMm(settings);
-  const gap = Math.max(0, Math.min(20, settings.gapMm ?? 3));
-  const pad = Math.max(0, Math.min(30, settings.marginMm ?? 6));
-  const cols = Math.max(1, Math.floor((s.widthMm - pad * 2 + gap) / (p.widthMm + gap)));
-  const rows = Math.max(1, Math.floor((s.heightMm - pad * 2 + gap) / (p.heightMm + gap)));
-  return { cols, rows, maxFit: cols * rows };
+  const { cols, rows, maxFit } = computeSheetLayout(settings);
+  return { cols, rows, maxFit };
 }
 
 export function drawImage(
@@ -231,10 +291,13 @@ export function applySimulatedBgFill(
   sg /= count;
   sb /= count;
 
-  const tr = parseInt(targetHex.slice(1, 3), 16) || 255;
-  const tg = parseInt(targetHex.slice(3, 5), 16) || 255;
-  const tb = parseInt(targetHex.slice(5, 7), 16) || 255;
-  const threshold = tolerance * 2.2;
+  // Note: a truthiness fallback here would turn a 00 channel (e.g. pure
+  // black #000000) into white; parse each channel properly instead.
+  const hex = normalizeHexColor(targetHex, "#ffffff");
+  const tr = parseInt(hex.slice(1, 3), 16);
+  const tg = parseInt(hex.slice(3, 5), 16);
+  const tb = parseInt(hex.slice(5, 7), 16);
+  const threshold = clampNumber(tolerance, 0, 120, 36) * 2.2;
 
   for (let i = 0; i < d.length; i += 4) {
     const dr = d[i] - sr;
@@ -259,8 +322,9 @@ export async function renderPassportCanvas(
 ): Promise<HTMLCanvasElement> {
   const img = await loadImage(src);
   const { widthMm, heightMm } = getPresetDimensionsMm(settings);
-  const targetW = overrideWidth ?? mmToPx(widthMm, settings.dpi);
-  const targetH = overrideHeight ?? mmToPx(heightMm, settings.dpi);
+  const targetW = Math.max(10, Math.round(finiteOr(overrideWidth, mmToPx(widthMm, settings.dpi))));
+  const targetH = Math.max(10, Math.round(finiteOr(overrideHeight, mmToPx(heightMm, settings.dpi))));
+  const bgColor = normalizeHexColor(settings.bgColor, "#ffffff");
 
   const canvas = document.createElement("canvas");
   canvas.width = targetW;
@@ -268,15 +332,20 @@ export async function renderPassportCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("ক্যানভাস রেন্ডারিং ব্যর্থ হয়েছে।");
 
-  ctx.fillStyle = settings.bgColor || "#ffffff";
+  ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, targetW, targetH);
 
   ctx.save();
-  const sat = settings.saturation ?? 100;
-  const warmth = settings.warmth ?? 0;
-  ctx.filter = `brightness(${settings.brightness}%) contrast(${settings.contrast}%) saturate(${sat}%)${warmth > 0 ? ` sepia(${Math.min(40, warmth)}%)` : ""}`;
-  ctx.translate(targetW / 2 + (settings.offsetX / 100) * targetW, targetH / 2 + (settings.offsetY / 100) * targetH);
-  const totalDeg = (settings.rotate || 0) + (settings.fineRotate || 0);
+  const sat = clampNumber(settings.saturation, 0, 300, 100);
+  const warmth = clampNumber(settings.warmth, 0, 40, 0);
+  const brightness = clampNumber(settings.brightness, 20, 250, 100);
+  const contrast = clampNumber(settings.contrast, 20, 250, 100);
+  ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${sat}%)${warmth > 0 ? ` sepia(${warmth}%)` : ""}`;
+  ctx.translate(
+    targetW / 2 + (clampNumber(settings.offsetX, -100, 100, 0) / 100) * targetW,
+    targetH / 2 + (clampNumber(settings.offsetY, -100, 100, 0) / 100) * targetH
+  );
+  const totalDeg = finiteOr(settings.rotate, 0) + finiteOr(settings.fineRotate, 0);
   ctx.rotate((totalDeg * Math.PI) / 180);
   if (settings.flipHorizontal) {
     ctx.scale(-1, 1);
@@ -285,7 +354,7 @@ export async function renderPassportCanvas(
   const baseScale = settings.autoFit
     ? Math.max(targetW / img.width, targetH / img.height)
     : Math.min(targetW / img.width, targetH / img.height);
-  const scale = baseScale * (settings.zoom / 100);
+  const scale = baseScale * (clampNumber(settings.zoom, 10, 400, 100) / 100);
   const drawW = img.width * scale;
   const drawH = img.height * scale;
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
@@ -293,12 +362,12 @@ export async function renderPassportCanvas(
   ctx.filter = "none";
 
   if (settings.simulatedBgReplace) {
-    applySimulatedBgFill(ctx, targetW, targetH, settings.bgColor || "#ffffff", settings.bgTolerance);
+    applySimulatedBgFill(ctx, targetW, targetH, bgColor, settings.bgTolerance);
   }
 
   if (settings.border) {
     const strokeW = Math.max(2, Math.round(Math.min(targetW, targetH) * 0.012));
-    ctx.strokeStyle = settings.borderColor || "#1e293b";
+    ctx.strokeStyle = normalizeHexColor(settings.borderColor, "#1e293b");
     ctx.lineWidth = strokeW;
     ctx.strokeRect(strokeW / 2, strokeW / 2, targetW - strokeW, targetH - strokeW);
   }
@@ -316,17 +385,25 @@ export async function createPrintSheet(
   }
 
   const targetSheet = settings.printSheet === "single" ? "a4" : settings.printSheet;
-  const dpi = Math.min(300, Math.max(150, settings.dpi || 300));
-  const sheetMm = getSheetDimensionsMm(targetSheet);
-  // Keep A3 canvas memory safe by capping preview/export render DPI at 200 if A3
+  const effective: PhotoEditSettings = { ...settings, printSheet: targetSheet };
+  // Single source of truth for layout (mm), shared with the UI capacity label.
+  const layout = computeSheetLayout(effective);
+  if (layout.maxFit < 1) {
+    throw new Error(
+      "ছবির সাইজ এই প্রিন্ট শিটে ধরছে না। ছবির সাইজ ছোট করুন, মার্জিন কমান অথবা বড় শিট বেছে নিন।"
+    );
+  }
+  const dpi = clampNumber(settings.dpi, 150, 300, 300);
+  const sheetMm = layout.sheetMm;
+  // Keep A3 canvas memory safe by capping preview/export render DPI at 200 if A3.
+  // Note: the PDF page size is set in mm, so physical print size stays exact.
   const renderDpi = targetSheet === "a3" ? Math.min(dpi, 200) : dpi;
   const sheetW = mmToPx(sheetMm.widthMm, renderDpi);
   const sheetH = mmToPx(sheetMm.heightMm, renderDpi);
-  const { widthMm, heightMm } = getPresetDimensionsMm(settings);
-  const cellW = mmToPx(widthMm, renderDpi);
-  const cellH = mmToPx(heightMm, renderDpi);
-  const gap = mmToPx(Math.max(0, Math.min(20, settings.gapMm ?? 3)), renderDpi);
-  const pad = mmToPx(Math.max(0, Math.min(30, settings.marginMm ?? 6)), renderDpi);
+  const cellW = mmToPx(layout.photoMm.widthMm, renderDpi);
+  const cellH = mmToPx(layout.photoMm.heightMm, renderDpi);
+  const gap = mmToPx(layout.gapMm, renderDpi);
+  const pad = mmToPx(layout.marginMm, renderDpi);
 
   const sheet = document.createElement("canvas");
   sheet.width = sheetW;
@@ -337,21 +414,21 @@ export async function createPrintSheet(
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, sheetW, sheetH);
 
-  const cols = Math.max(1, Math.floor((sheetW - pad * 2 + gap) / (cellW + gap)));
-  const rows = Math.max(1, Math.floor((sheetH - pad * 2 + gap) / (cellH + gap)));
-  const maxFit = cols * rows;
+  const { cols, rows, maxFit } = layout;
   const list = extraPhotos && extraPhotos.length > 0 ? extraPhotos : [photoCanvas];
-  const targetCount = extraPhotos && extraPhotos.length > 0
-    ? Math.min(maxFit, list.length)
-    : Math.min(maxFit, Math.max(1, settings.copies || maxFit));
+  const wanted = extraPhotos && extraPhotos.length > 0
+    ? list.length
+    : Math.max(1, Math.floor(finiteOr(settings.copies, maxFit)));
+  const targetCount = Math.min(maxFit, wanted);
 
   const autoArrange = settings.autoArrange ?? true;
   const usedCols = Math.min(cols, targetCount);
   const usedRows = Math.ceil(targetCount / cols);
   const totalGridW = usedCols * cellW + Math.max(0, usedCols - 1) * gap;
   const totalGridH = usedRows * cellH + Math.max(0, usedRows - 1) * gap;
-  const startX = autoArrange ? Math.max(pad, Math.round((sheetW - totalGridW) / 2)) : pad;
-  const startY = autoArrange ? Math.max(pad, Math.round((sheetH - totalGridH) / 2)) : pad;
+  // Clamp inside the sheet so px rounding can never push the last column/row off-page.
+  const startX = Math.max(0, Math.min(sheetW - totalGridW, autoArrange ? Math.round((sheetW - totalGridW) / 2) : pad));
+  const startY = Math.max(0, Math.min(sheetH - totalGridH, autoArrange ? Math.round((sheetH - totalGridH) / 2) : pad));
   const drawMarks = settings.cuttingMarks ?? true;
   const markLen = Math.max(6, Math.round(mmToPx(2.2, renderDpi)));
 
@@ -392,15 +469,12 @@ export async function createPrintSheet(
   return sheet;
 }
 
-export async function exportSheetAsPDF(
+async function addCanvasPageToPdf(
+  pdfDoc: Awaited<ReturnType<typeof import("pdf-lib").PDFDocument.create>>,
   canvas: HTMLCanvasElement,
-  sheetFormat: PhotoEditSettings["printSheet"],
-  filename: string
+  dims: { widthMm: number; heightMm: number }
 ): Promise<void> {
-  const { PDFDocument } = await import("pdf-lib");
   const mmToPt = (mm: number) => (mm / 25.4) * 72;
-  const dims = sheetFormat === "single" ? { widthMm: 210, heightMm: 297 } : getSheetDimensionsMm(sheetFormat);
-  const pdfDoc = await PDFDocument.create();
   const flat = document.createElement("canvas");
   flat.width = canvas.width;
   flat.height = canvas.height;
@@ -414,22 +488,130 @@ export async function exportSheetAsPDF(
   const b64 = jpgUrl.split(",")[1] || "";
   const jpgBytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
   const embedded = await pdfDoc.embedJpg(jpgBytes);
-
   const pageW = mmToPt(dims.widthMm);
   const pageH = mmToPt(dims.heightMm);
   const page = pdfDoc.addPage([pageW, pageH]);
   page.drawImage(embedded, { x: 0, y: 0, width: pageW, height: pageH });
+}
 
+export async function exportSheetAsPDF(
+  canvas: HTMLCanvasElement,
+  sheetFormat: PhotoEditSettings["printSheet"],
+  filename: string,
+  singlePhotoMm?: { widthMm: number; heightMm: number }
+): Promise<void> {
+  const { PDFDocument } = await import("pdf-lib");
+  // A single photo must NOT be stretched over an A4 page: size the PDF page
+  // to the photo itself (exact mm when the caller knows it, else 300-DPI px).
+  const dims =
+    sheetFormat === "single"
+      ? singlePhotoMm ?? {
+          widthMm: (canvas.width / 300) * 25.4,
+          heightMm: (canvas.height / 300) * 25.4
+        }
+      : getSheetDimensionsMm(sheetFormat);
+  const pdfDoc = await PDFDocument.create();
+  await addCanvasPageToPdf(pdfDoc, canvas, dims);
   const out = await pdfDoc.save();
   triggerBlobDownload(
     new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
-    filename.endsWith(".pdf") ? filename : `${filename}.pdf`
+    filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf`
   );
 }
 
+/** Multi-page PDF: one print sheet per page (batch jobs bigger than one sheet). */
+export async function exportSheetsAsPDF(
+  canvases: HTMLCanvasElement[],
+  sheetFormat: PhotoEditSettings["printSheet"],
+  filename: string
+): Promise<void> {
+  if (!canvases.length) throw new Error("PDF তৈরির জন্য কোনো ছবি নেই। প্রথমে ছবি আপলোড করুন।");
+  const { PDFDocument } = await import("pdf-lib");
+  const dims = getSheetDimensionsMm(sheetFormat === "single" ? "a4" : sheetFormat);
+  const pdfDoc = await PDFDocument.create();
+  for (const canvas of canvases) {
+    await addCanvasPageToPdf(pdfDoc, canvas, dims);
+  }
+  const out = await pdfDoc.save();
+  triggerBlobDownload(
+    new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
+    filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf`
+  );
+}
+
+/**
+ * Print a canvas at an exact physical size via a hidden iframe, so the
+ * browser does not shrink it to the on-screen preview size (max-h-72 etc.).
+ * The image is centred on a page of pageMm; for a print sheet pass the sheet
+ * size for both, for a single photo pass A4 page + the photo's mm size.
+ */
+export function printCanvasExactSize(
+  canvas: HTMLCanvasElement,
+  pageMm: { widthMm: number; heightMm: number },
+  imageMm: { widthMm: number; heightMm: number }
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let dataUrl: string;
+    try {
+      dataUrl = canvas.toDataURL("image/png");
+    } catch {
+      reject(new Error("প্রিন্টের জন্য ছবি তৈরি করা যায়নি। PDF শিট ডাউনলোড করে প্রিন্ট করুন।"));
+      return;
+    }
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+    const cleanup = () => window.setTimeout(() => iframe.remove(), 1000);
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      iframe.remove();
+      reject(new Error("প্রিন্ট উইন্ডো খোলা যায়নি। PDF শিট ডাউনলোড করে প্রিন্ট করুন।"));
+      return;
+    }
+    doc.open();
+    doc.write(
+      `<!doctype html><html><head><title>Print</title><style>` +
+        `@page { size: ${pageMm.widthMm}mm ${pageMm.heightMm}mm; margin: 0; }` +
+        `html,body { margin:0; padding:0; }` +
+        `body { display:flex; align-items:center; justify-content:center; height:${pageMm.heightMm}mm; }` +
+        `img { width:${imageMm.widthMm}mm; height:${imageMm.heightMm}mm; display:block; }` +
+        `</style></head><body><img src="${dataUrl}" alt="" /></body></html>`
+    );
+    doc.close();
+    const img = doc.querySelector("img");
+    const doPrint = () => {
+      try {
+        win.focus();
+        win.print();
+        resolve();
+      } catch {
+        reject(new Error("প্রিন্ট করা যায়নি। PDF শিট ডাউনলোড করে প্রিন্ট করুন।"));
+      } finally {
+        cleanup();
+      }
+    };
+    if (img && !img.complete) {
+      img.onload = doPrint;
+      img.onerror = () => {
+        cleanup();
+        reject(new Error("প্রিন্টের ছবি লোড হয়নি। PDF শিট ডাউনলোড করে প্রিন্ট করুন।"));
+      };
+    } else {
+      window.setTimeout(doPrint, 60);
+    }
+  });
+}
+
 export async function composeJointPhoto(state: JointPhotoState): Promise<HTMLCanvasElement> {
-  const outW = Math.max(400, state.aspectWidth || 1200);
-  const outH = Math.max(400, state.aspectHeight || 900);
+  const outW = Math.round(clampNumber(state.aspectWidth, 400, 2400, 1200));
+  const outH = Math.round(clampNumber(state.aspectHeight, 400, 2400, 900));
   const canvas = document.createElement("canvas");
   canvas.width = outW;
   canvas.height = outH;
@@ -437,26 +619,28 @@ export async function composeJointPhoto(state: JointPhotoState): Promise<HTMLCan
   if (!ctx) throw new Error("যৌথ ছবির ক্যানভাস তৈরি করা যায়নি।");
 
   if (!state.transparentBg) {
-    ctx.fillStyle = state.bgColor || "#e0f2fe";
+    ctx.fillStyle = normalizeHexColor(state.bgColor, "#e0f2fe");
     ctx.fillRect(0, 0, outW, outH);
   } else {
     ctx.clearRect(0, 0, outW, outH);
   }
 
-  const slotW = (outW - state.spacing) / 2;
+  const spacing = clampNumber(state.spacing, 0, outW / 2, 16);
+  const zoom = clampNumber(state.zoom, 20, 300, 100);
+  const slotW = (outW - spacing) / 2;
   const drawPerson = async (person: JointPhotoState["person1"], centerX: number) => {
     if (!person.dataUrl) return;
     const img = await loadImage(person.dataUrl);
     const fitScale = Math.min((slotW * 0.96) / img.width, (outH * 0.92) / img.height);
-    const scale = fitScale * (person.scale / 100) * (state.zoom / 100);
+    const scale = fitScale * (clampNumber(person.scale, 10, 400, 100) / 100) * (zoom / 100);
     const drawW = img.width * scale;
     const drawH = img.height * scale;
 
     ctx.save();
-    ctx.filter = `brightness(${person.brightness}%)`;
+    ctx.filter = `brightness(${clampNumber(person.brightness, 20, 250, 100)}%)`;
     ctx.translate(
-      centerX + (person.offsetX / 100) * (outW * 0.4),
-      outH / 2 + (person.offsetY / 100) * (outH * 0.4)
+      centerX + (clampNumber(person.offsetX, -100, 100, 0) / 100) * (outW * 0.4),
+      outH / 2 + (clampNumber(person.offsetY, -100, 100, 0) / 100) * (outH * 0.4)
     );
     if (person.flipH) ctx.scale(-1, 1);
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
@@ -469,13 +653,17 @@ export async function composeJointPhoto(state: JointPhotoState): Promise<HTMLCan
   return canvas;
 }
 
+function withExtension(filename: string, ext: string): string {
+  return filename.toLowerCase().endsWith(`.${ext}`) ? filename : `${filename}.${ext}`;
+}
+
 export function exportPNG(canvas: HTMLCanvasElement, filename: string): void {
   const dataUrl = canvas.toDataURL("image/png");
-  triggerDownload(dataUrl, filename.endsWith(".png") ? filename : `${filename}.png`);
+  triggerDownload(dataUrl, withExtension(filename, "png"));
 }
 
 export function exportJPEG(canvas: HTMLCanvasElement, filename: string, quality = 0.92): void {
-  // Flatten transparency to white for JPEG
+  // Flatten transparency to white for JPEG (JPEG has no alpha channel).
   const flat = document.createElement("canvas");
   flat.width = canvas.width;
   flat.height = canvas.height;
@@ -485,13 +673,14 @@ export function exportJPEG(canvas: HTMLCanvasElement, filename: string, quality 
     ctx.fillRect(0, 0, flat.width, flat.height);
     ctx.drawImage(canvas, 0, 0);
   }
-  const dataUrl = flat.toDataURL("image/jpeg", Math.max(0.1, Math.min(1, quality)));
-  triggerDownload(dataUrl, filename.endsWith(".jpg") ? filename : `${filename}.jpg`);
+  const dataUrl = flat.toDataURL("image/jpeg", clampNumber(quality, 0.1, 1, 0.92));
+  const name = /\.jpe?g$/i.test(filename) ? filename : `${filename}.jpg`;
+  triggerDownload(dataUrl, name);
 }
 
 export function exportWebP(canvas: HTMLCanvasElement, filename: string, quality = 0.9): void {
-  const dataUrl = canvas.toDataURL("image/webp", Math.max(0.1, Math.min(1, quality)));
-  triggerDownload(dataUrl, filename.endsWith(".webp") ? filename : `${filename}.webp`);
+  const dataUrl = canvas.toDataURL("image/webp", clampNumber(quality, 0.1, 1, 0.9));
+  triggerDownload(dataUrl, withExtension(filename, "webp"));
 }
 
 export function triggerDownload(url: string, filename: string): void {
@@ -511,5 +700,6 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  // Revoke after the browser has had time to start the download (no leak).
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

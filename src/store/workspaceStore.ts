@@ -6,9 +6,11 @@ import type {
   ModuleId,
   PhotoEditSettings,
   ToastMessage,
+  ToolItem,
   UserSessionInfo,
   WorkspaceNotification
 } from "@/types";
+import { DOCUMENT_TEMPLATES, TOOL_ITEMS } from "@/data/tools";
 import { idbGetImage, idbSetImage, lsGetJson, lsSetJson } from "@/services/storageService";
 
 const DEFAULT_PHOTO_SETTINGS: PhotoEditSettings = {
@@ -94,23 +96,126 @@ const DEFAULT_NOTIFICATIONS: WorkspaceNotification[] = [
   }
 ];
 
-function pathToModule(pathname: string): ModuleId {
-  const clean = pathname.replace(/\/+$/, "") || "/studio-hub";
-  if (clean === "/studio-hub") return "home";
-  if (clean === "/tools") return "tools";
-  if (clean === "/ai-studio") return "ai-studio";
-  if (clean === "/photo-studio") return "photo-studio";
-  if (clean === "/joint-photo") return "joint-photo";
-  if (clean === "/links") return "links";
-  if (clean === "/community") return "community";
-  if (clean === "/account") return "account";
-  if (clean === "/admin") return "admin";
-  if (clean === "/doc-generator") return "doc-generator";
-  return "home";
+/**
+ * Hub routing contract (keep in sync with server.js hub routes):
+ *   /studio-hub                     -> home
+ *   /tools                          -> tools list
+ *   /tools?utility=utility-qr       -> tools list + that utility modal open
+ *   /doc-generator?template=cv-builder -> document generator on that template
+ *   /<module>                       -> ai-studio | photo-studio | joint-photo |
+ *                                      links | community | account | admin
+ *   ?tool=<tool-id> on any hub path -> that TOOL_ITEMS entry's destination
+ * Unknown paths fall back to home (never a blank screen); unknown
+ * template/utility/tool params are ignored instead of opening an empty view.
+ */
+export const MODULE_PATHS: Record<ModuleId, string> = {
+  home: "/studio-hub",
+  tools: "/tools",
+  "ai-studio": "/ai-studio",
+  "photo-studio": "/photo-studio",
+  "joint-photo": "/joint-photo",
+  links: "/links",
+  community: "/community",
+  account: "/account",
+  admin: "/admin",
+  "doc-generator": "/doc-generator"
+};
+
+/** Every utility-* actionType a tool may carry; rendered by OnlineToolsModule. */
+export const UTILITY_ACTION_TYPES = [
+  "utility-compress",
+  "utility-resize",
+  "utility-convert",
+  "utility-pdf-merge",
+  "utility-pdf-split",
+  "utility-pdf-info",
+  "utility-img-to-pdf",
+  "utility-qr",
+  "utility-signature"
+] as const;
+
+export function isUtilityActionType(actionType: string | null | undefined): boolean {
+  return !!actionType && (UTILITY_ACTION_TYPES as readonly string[]).includes(actionType);
 }
 
-function moduleToPath(mod: ModuleId): string {
-  return mod === "home" ? "/studio-hub" : `/${mod}`;
+export function isKnownDocTemplateId(templateId: string | null | undefined): boolean {
+  return !!templateId && templateId in DOCUMENT_TEMPLATES;
+}
+
+const DEFAULT_DOC_TEMPLATE_ID = "written-application";
+
+export interface HubRoute {
+  module: ModuleId;
+  docTemplateId: string;
+  utilityTool: string | null;
+}
+
+export function pathToModule(pathname: string): ModuleId {
+  const clean = pathname.replace(/\/+$/, "") || "/studio-hub";
+  const match = (Object.entries(MODULE_PATHS) as [ModuleId, string][]).find(
+    ([, path]) => path === clean
+  );
+  return match ? match[0] : "home";
+}
+
+export function moduleToPath(mod: ModuleId): string {
+  return MODULE_PATHS[mod] || "/studio-hub";
+}
+
+/** Resolve a tool entry to the route it must open; null when it cannot open. */
+export function toolToRoute(tool: ToolItem): HubRoute | null {
+  if (tool.actionType === "module" && tool.targetModule) {
+    return { module: tool.targetModule, docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
+  if (tool.actionType === "doc-generator" && isKnownDocTemplateId(tool.docTemplateId)) {
+    return { module: "doc-generator", docTemplateId: tool.docTemplateId!, utilityTool: null };
+  }
+  if (isUtilityActionType(tool.actionType)) {
+    return { module: "tools", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: tool.actionType };
+  }
+  return null;
+}
+
+export function parseHubLocation(pathname: string, search: string): HubRoute {
+  const params = new URLSearchParams(search || "");
+  const toolId = params.get("tool");
+  if (toolId) {
+    const tool = TOOL_ITEMS.find((t) => t.id === toolId);
+    const route = tool ? toolToRoute(tool) : null;
+    if (route) return route;
+  }
+  const mod = pathToModule(pathname);
+  const templateParam = params.get("template");
+  const utilityParam = params.get("utility");
+  return {
+    module: mod,
+    docTemplateId: isKnownDocTemplateId(templateParam) ? templateParam! : DEFAULT_DOC_TEMPLATE_ID,
+    utilityTool: mod === "tools" && isUtilityActionType(utilityParam) ? utilityParam : null
+  };
+}
+
+function routeToUrl(route: HubRoute): string {
+  if (route.module === "doc-generator") {
+    return `/doc-generator?template=${encodeURIComponent(route.docTemplateId)}`;
+  }
+  if (route.module === "tools" && route.utilityTool) {
+    return `/tools?utility=${encodeURIComponent(route.utilityTool)}`;
+  }
+  return moduleToPath(route.module);
+}
+
+function pushHubUrl(url: string) {
+  if (typeof window === "undefined") return;
+  if (`${window.location.pathname}${window.location.search}` !== url) {
+    window.history.pushState({}, "", url);
+  }
+}
+
+function initialRoute(): HubRoute {
+  if (typeof window === "undefined") {
+    return { module: "home", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
+  return parseHubLocation(window.location.pathname, window.location.search);
 }
 
 interface WorkspaceStore {
@@ -137,8 +242,12 @@ interface WorkspaceStore {
 
   hydrateWorkspace: () => Promise<void>;
   setActiveModule: (mod: ModuleId, pushHistory?: boolean) => void;
+  /** Single entry point for opening any TOOL_ITEMS entry (home, tools, search). */
+  openTool: (tool: ToolItem) => void;
   openDocTemplate: (templateId: string) => void;
   openUtilityTool: (toolAction: string | null) => void;
+  /** Re-read module/template/utility from the URL (browser back/forward). */
+  syncFromLocation: () => void;
   setCommandOpenerOpen: (open: boolean) => void;
   setGlobalSearch: (q: string) => void;
   toggleFavoriteTool: (toolId: string) => void;
@@ -160,10 +269,12 @@ interface WorkspaceStore {
   dismissToast: (id: string) => void;
 }
 
+const BOOT_ROUTE = initialRoute();
+
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
-  activeModule: typeof window !== "undefined" ? pathToModule(window.location.pathname) : "home",
-  activeDocTemplateId: "written-application",
-  activeUtilityTool: null,
+  activeModule: BOOT_ROUTE.module,
+  activeDocTemplateId: BOOT_ROUTE.docTemplateId,
+  activeUtilityTool: BOOT_ROUTE.utilityTool,
   commandOpenerOpen: false,
   globalSearch: "",
   favoriteToolIds: lsGetJson<string[]>("sbh_fav_tools", ["photo-studio-bd", "joint-photo-maker", "cv-builder", "written-application"]),
@@ -262,24 +373,85 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   },
 
   setActiveModule: (mod, pushHistory = true) => {
-    set({ activeModule: mod, commandOpenerOpen: false });
-    if (pushHistory && typeof window !== "undefined") {
-      const target = moduleToPath(mod);
-      if (window.location.pathname !== target) {
-        window.history.pushState({ module: mod }, "", target);
-      }
+    const moduleChanged = get().activeModule !== mod;
+    // Navigating anywhere closes any open utility modal and clears the
+    // command-opener search, so a stale modal/query never reappears later.
+    set({ activeModule: mod, activeUtilityTool: null, commandOpenerOpen: false, globalSearch: "" });
+    if (pushHistory) {
+      pushHubUrl(
+        routeToUrl({ module: mod, docTemplateId: get().activeDocTemplateId, utilityTool: null })
+      );
+    }
+    if (moduleChanged && typeof window !== "undefined") window.scrollTo(0, 0);
+  },
+
+  openTool: (tool) => {
+    get().recordRecentTool(tool.id);
+    const route = toolToRoute(tool);
+    if (!route) {
+      // Misconfigured entry (missing target/template): land on the tools
+      // list instead of a blank utility modal.
+      get().setActiveModule("tools");
+      return;
+    }
+    if (route.module === "doc-generator") {
+      get().openDocTemplate(route.docTemplateId);
+    } else if (route.utilityTool) {
+      get().openUtilityTool(route.utilityTool);
+    } else {
+      get().setActiveModule(route.module);
     }
   },
 
   openDocTemplate: (templateId) => {
-    set({ activeDocTemplateId: templateId, activeModule: "doc-generator", commandOpenerOpen: false });
-    if (typeof window !== "undefined" && window.location.pathname !== "/doc-generator") {
-      window.history.pushState({ module: "doc-generator" }, "", "/doc-generator");
-    }
+    const safeId = isKnownDocTemplateId(templateId) ? templateId : DEFAULT_DOC_TEMPLATE_ID;
+    const moduleChanged = get().activeModule !== "doc-generator";
+    set({
+      activeDocTemplateId: safeId,
+      activeModule: "doc-generator",
+      activeUtilityTool: null,
+      commandOpenerOpen: false,
+      globalSearch: ""
+    });
+    pushHubUrl(routeToUrl({ module: "doc-generator", docTemplateId: safeId, utilityTool: null }));
+    if (moduleChanged && typeof window !== "undefined") window.scrollTo(0, 0);
   },
 
   openUtilityTool: (toolAction) => {
-    set({ activeUtilityTool: toolAction });
+    if (!toolAction) {
+      set({ activeUtilityTool: null });
+      // Reflect the closed modal in the URL so refresh/back stay consistent.
+      if (get().activeModule === "tools") pushHubUrl("/tools");
+      return;
+    }
+    if (!isUtilityActionType(toolAction)) {
+      // e.g. a "module"/"doc-generator" action leaking into the utility
+      // branch would render an empty modal — go to the tools list instead.
+      get().setActiveModule("tools");
+      return;
+    }
+    const moduleChanged = get().activeModule !== "tools";
+    set({
+      activeUtilityTool: toolAction,
+      activeModule: "tools",
+      commandOpenerOpen: false,
+      globalSearch: ""
+    });
+    pushHubUrl(
+      routeToUrl({ module: "tools", docTemplateId: get().activeDocTemplateId, utilityTool: toolAction })
+    );
+    if (moduleChanged && typeof window !== "undefined") window.scrollTo(0, 0);
+  },
+
+  syncFromLocation: () => {
+    if (typeof window === "undefined") return;
+    const route = parseHubLocation(window.location.pathname, window.location.search);
+    set({
+      activeModule: route.module,
+      activeDocTemplateId: route.docTemplateId,
+      activeUtilityTool: route.utilityTool,
+      commandOpenerOpen: false
+    });
   },
 
   setCommandOpenerOpen: (open) => set({ commandOpenerOpen: open }),

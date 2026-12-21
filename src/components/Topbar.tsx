@@ -58,15 +58,15 @@ export function Topbar() {
           <button
             type="button"
             onClick={() => setActiveModule("home")}
-            className="flex items-center gap-2.5 whitespace-nowrap rounded-lg py-1 pr-2 text-left transition hover:opacity-90"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-2 text-left transition hover:opacity-90"
           >
             <img
               src="/app-icon.svg"
               alt="সেরা বিজনেস হাব"
               className="h-8 w-8 rounded-lg border border-[#263445]"
             />
-            <div className="leading-tight">
-              <div className="text-sm font-bold tracking-tight text-[#f8fafc] sm:text-base">
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-sm font-bold tracking-tight text-[#f8fafc] sm:text-base">
                 সেরা বিজনেস হাব
               </div>
               <div className="hidden items-center gap-1 text-[11px] text-[#94a3b8] sm:flex">

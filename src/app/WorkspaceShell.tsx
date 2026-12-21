@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Camera, Home, LayoutGrid, Link2, Wrench } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { CommandOpener } from "@/components/CommandOpener";
+import { Topbar } from "@/components/Topbar";
 import { Footer } from "@/components/Footer";
 import { ToastStack } from "@/components/Toast";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -34,33 +35,31 @@ function ModuleSkeleton() {
 
 export function WorkspaceShell() {
   const activeModule = useWorkspaceStore((s) => s.activeModule);
+  const activeDocTemplateId = useWorkspaceStore((s) => s.activeDocTemplateId);
+  const activeUtilityTool = useWorkspaceStore((s) => s.activeUtilityTool);
   const setActiveModule = useWorkspaceStore((s) => s.setActiveModule);
+  const syncFromLocation = useWorkspaceStore((s) => s.syncFromLocation);
   const setCommandOpenerOpen = useWorkspaceStore((s) => s.setCommandOpenerOpen);
   const hydrateWorkspace = useWorkspaceStore((s) => s.hydrateWorkspace);
+  // The hub also runs embedded in the business app (/studio-hub?embed=1),
+  // which provides its own chrome; standalone visits need the Topbar
+  // (global search + "সব টুলস"). Decided once at mount: in-app navigation
+  // rewrites the URL without the embed flag.
+  const [embedded] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("embed") === "1"
+  );
 
   useEffect(() => {
     void hydrateWorkspace();
 
-    const onPopState = () => {
-      const path = window.location.pathname.replace(/\/+$/, "") || "/";
-      const map: Record<string, ModuleId> = {
-        "/": "home",
-        "/studio-hub": "home",
-        "/tools": "tools",
-        "/ai-studio": "ai-studio",
-        "/photo-studio": "photo-studio",
-        "/joint-photo": "joint-photo",
-        "/links": "links",
-        "/community": "community",
-        "/account": "account",
-        "/admin": "admin",
-        "/doc-generator": "doc-generator"
-      };
-      setActiveModule(map[path] || "home", false);
-    };
+    // Browser back/forward: restore module + doc template + utility modal
+    // from the URL (single routing table lives in workspaceStore).
+    const onPopState = () => syncFromLocation();
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [hydrateWorkspace, setActiveModule]);
+  }, [hydrateWorkspace, syncFromLocation]);
 
   const renderModule = () => {
     switch (activeModule) {
@@ -89,23 +88,40 @@ export function WorkspaceShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b1117] text-[#f8fafc]">
+    <div className="min-h-screen overflow-x-clip bg-[#0b1117] text-[#f8fafc]">
+      {!embedded && <Topbar />}
       {/* Main Content Canvas */}
-      <main className="mx-auto max-w-[1480px] px-4 py-5">
-        {activeModule !== "home" && (
-          <div className="no-print mb-4">
-            <button
-              type="button"
-              onClick={() => setActiveModule("home")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] transition hover:border-[#10b981]/50 hover:text-[#f8fafc]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#10b981]" />
-              <span>হোমে ফিরে যান</span>
-            </button>
+      <main className="mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 sm:px-4">
+        {(activeModule !== "home" || embedded) && (
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
+            {activeModule !== "home" ? (
+              <button
+                type="button"
+                onClick={() => setActiveModule("home")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] transition hover:border-[#10b981]/50 hover:text-[#f8fafc]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-[#10b981]" />
+                <span>হোমে ফিরে যান</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            {embedded && (
+              <button
+                type="button"
+                onClick={() => setCommandOpenerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>সব টুলস ও সার্চ</span>
+              </button>
+            )}
           </div>
         )}
 
-        <ErrorBoundary>
+        {/* Keyed by route so a crashed module never sticks as a blank/error
+            screen after navigating to another tool. */}
+        <ErrorBoundary key={`${activeModule}:${activeDocTemplateId}:${activeUtilityTool || ""}`}>
           <Suspense fallback={<ModuleSkeleton />}>{renderModule()}</Suspense>
         </ErrorBoundary>
       </main>

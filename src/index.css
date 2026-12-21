@@ -78,9 +78,17 @@
 
 /* Print styles for Bengali A4 document generator and passport print sheets */
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
   body {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
   }
   .no-print {
     display: none !important;

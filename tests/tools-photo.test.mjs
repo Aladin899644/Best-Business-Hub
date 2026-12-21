@@ -1,0 +1,152 @@
+// Photo tools tests: preset/sheet dimensions are parsed from the real
+// canvasService source and the sheet-layout formula is exercised against
+// them, plus wiring checks for the Photo Studio BD / Joint Photo modules
+// and the MediaPipe background-removal assets. No browser, no network.
+import { readFileSync, existsSync } from "node:fs";
+import assert from "node:assert";
+
+const root = new URL("..", import.meta.url).pathname;
+const canvasSrc = readFileSync(root + "src/services/canvasService.ts", "utf8");
+const bgSrc = readFileSync(root + "src/services/bgRemovalService.ts", "utf8");
+const studioSrc = readFileSync(
+  root + "src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx",
+  "utf8"
+);
+const jointSrc = readFileSync(root + "src/modules/JointPhoto/JointPhotoModule.tsx", "utf8");
+
+let n = 0;
+const ok = (cond, msg) => {
+  n++;
+  assert(cond, msg);
+};
+
+// --- Parse the real dimension records from canvasService.ts ---
+function parseDimsRecord(src, name) {
+  const start = src.indexOf(`export const ${name}`);
+  assert(start >= 0, `${name} not found`);
+  const end = src.indexOf("};", start);
+  const body = src.slice(start, end);
+  const dims = {};
+  const re = /"?([\w-]+)"?\s*:\s*\{\s*widthMm:\s*([\d.]+),\s*heightMm:\s*([\d.]+)\s*\}/g;
+  let m;
+  while ((m = re.exec(body))) dims[m[1]] = { widthMm: +m[2], heightMm: +m[3] };
+  return dims;
+}
+const presets = parseDimsRecord(canvasSrc, "PHOTO_PRESET_DIMS_MM");
+const sheets = parseDimsRecord(canvasSrc, "PRINT_SHEET_DIMS_MM");
+
+// --- Preset dimensions (mm) ---
+assert.deepStrictEqual(presets["passport"], { widthMm: 40, heightMm: 50 }, "passport must be 40x50mm");
+n++;
+assert.deepStrictEqual(presets["passport-bd"], { widthMm: 35, heightMm: 45 }, "BD e-passport 35x45mm");
+n++;
+assert.deepStrictEqual(presets["stamp"], { widthMm: 20, heightMm: 25 }, "stamp 20x25mm");
+n++;
+ok(presets["visa"].widthMm === 50 && presets["visa"].heightMm === 50, "visa 50x50");
+ok(studioSrc.includes('"40×50 mm"') && studioSrc.includes('"35×45 mm"'), "preset labels match dims");
+ok(canvasSrc.includes("clampNumber(settings.customWidthMm, 10, 297, 35)"), "custom width clamped");
+ok(canvasSrc.includes("clampNumber(settings.customHeightMm, 10, 420, 45)"), "custom height clamped");
+
+// --- Sheet dimensions: portrait so portrait photos fit in rows ---
+assert.deepStrictEqual(sheets["4x6"], { widthMm: 101.6, heightMm: 152.4 }, "4R portrait 101.6x152.4");
+n++;
+assert.deepStrictEqual(sheets["a4"], { widthMm: 210, heightMm: 297 }, "A4 210x297");
+n++;
+ok(sheets["5x7"].widthMm === 127 && sheets["5x7"].heightMm === 177.8, "5x7 portrait");
+ok(studioSrc.includes('"102×152mm"'), "4x6 label matches portrait dims");
+
+// --- Sheet layout math (same formula as computeSheetLayout) ---
+function capacity(sheet, photo, gapMm = 3, marginMm = 6) {
+  const cols = Math.max(0, Math.floor((sheet.widthMm - marginMm * 2 + gapMm) / (photo.widthMm + gapMm)));
+  const rows = Math.max(0, Math.floor((sheet.heightMm - marginMm * 2 + gapMm) / (photo.heightMm + gapMm)));
+  return { cols, rows, maxFit: cols * rows };
+}
+// The formula in source must be this one, with an honest 0 (not forced 1).
+ok(canvasSrc.includes("Math.max(0, Math.floor((sheetMm.widthMm - marginMm * 2 + gapMm)"), "layout cols formula");
+ok(canvasSrc.includes("maxFit: cols * rows"), "layout maxFit");
+ok(!canvasSrc.includes("Math.max(1, Math.floor((sheetW"), "no forced-1 overflow layout");
+
+const cases = [
+  // [sheet, preset, gap, margin, cols, rows, maxFit]
+  ["4x6", "passport-bd", 3, 6, 2, 2, 4],
+  ["4x6", "passport-bd", 2, 2, 2, 3, 6], // shop standard: 6 on 4R
+  ["4x6", "passport", 3, 6, 2, 2, 4], // 40x50 on 4R
+  ["4x6", "stamp", 3, 6, 4, 5, 20],
+  ["5x7", "passport-bd", 3, 6, 3, 3, 9],
+  ["a4", "passport-bd", 3, 6, 5, 6, 30],
+  ["a4", "passport", 3, 6, 4, 5, 20],
+  ["a4", "stamp", 3, 6, 8, 10, 80],
+  ["a5", "passport", 3, 6, 3, 3, 9],
+];
+for (const [sheet, preset, gap, margin, cols, rows, maxFit] of cases) {
+  const c = capacity(sheets[sheet], presets[preset], gap, margin);
+  assert.deepStrictEqual(c, { cols, rows, maxFit }, `${preset} on ${sheet} gap${gap} margin${margin}`);
+  n++;
+}
+// Oversized custom photo honestly does not fit.
+assert.deepStrictEqual(
+  capacity(sheets["4x6"], { widthMm: 200, heightMm: 200 }),
+  { cols: 0, rows: 0, maxFit: 0 },
+  "oversized photo maxFit 0"
+);
+n++;
+ok(canvasSrc.includes("ছবির সাইজ এই প্রিন্ট শিটে ধরছে না"), "Bengali does-not-fit error");
+ok(studioSrc.includes("capacity.maxFit < 1"), "studio guards does-not-fit sheet");
+
+// Grid must physically fit inside the sheet for every case above.
+for (const [sheet, preset, gap, margin] of cases) {
+  const { cols, rows } = capacity(sheets[sheet], presets[preset], gap, margin);
+  const w = cols * presets[preset].widthMm + (cols - 1) * gap + margin * 2;
+  const h = rows * presets[preset].heightMm + (rows - 1) * gap + margin * 2;
+  ok(w <= sheets[sheet].widthMm + 0.01 && h <= sheets[sheet].heightMm + 0.01,
+    `grid fits ${preset}/${sheet}: ${w}x${h}`);
+}
+
+// --- mm -> px / DPI ---
+const mmToPx = (mm, dpi = 300) => Math.round((mm / 25.4) * dpi);
+ok(mmToPx(40) === 472 && mmToPx(50) === 591, "40x50mm @300dpi = 472x591px");
+ok(mmToPx(35) === 413 && mmToPx(45) === 531, "35x45mm @300dpi = 413x531px");
+ok(mmToPx(101.6) === 1200 && mmToPx(152.4) === 1800, "4x6in @300dpi = 1200x1800px");
+ok(mmToPx(210) === 2480 && mmToPx(297) === 3508, "A4 @300dpi = 2480x3508px");
+ok(!canvasSrc.includes("Math.max(10, Math.round((mm / 25.4)"), "mmToPx has no 10px floor (gap 0 stays 0)");
+ok(canvasSrc.includes("clampNumber(dpi, 72, 600, 300)"), "dpi clamped");
+
+// --- Background fill / removal honesty ---
+ok(!/parseInt\([^)]*\)\s*\|\|\s*255/.test(canvasSrc), "simulated fill does not turn 00 channels white");
+ok(canvasSrc.includes("normalizeHexColor(targetHex"), "simulated fill validates hex");
+ok(studioSrc.includes("কালার ফিল AI নয়"), "simulated fill honestly labelled in UI");
+ok(bgSrc.includes('"/mediapipe/selfie_segmenter.tflite"'), "local model path");
+ok(bgSrc.includes('magic !== "TFL3"'), "model bytes validated (SPA HTML fallback rejected)");
+ok(bgSrc.includes("কালার ফিল"), "bg removal failure points at colour-fill fallback");
+const modelPath = root + "public/mediapipe/selfie_segmenter.tflite";
+ok(existsSync(modelPath), "public/mediapipe/selfie_segmenter.tflite exists in repo");
+const model = readFileSync(modelPath);
+ok(model.length > 10000 && model.subarray(4, 8).toString() === "TFL3", "bundled model is a real tflite");
+
+// --- Upload / validation / download / print wiring ---
+ok(canvasSrc.includes("শুধুমাত্র JPG, PNG অথবা WebP"), "Bengali upload type validation");
+ok(canvasSrc.includes("byExtension"), "empty-MIME Android uploads accepted by extension");
+ok(studioSrc.includes('accept="image/jpeg,image/png,image/webp"'), "studio accept attr");
+ok(jointSrc.includes('accept="image/jpeg,image/png,image/webp"'), "joint accept attr");
+ok(studioSrc.includes("ডাউনলোড করার আগে প্রথমে একটি ছবি আপলোড করুন"), "studio no-photo download warning");
+ok(jointSrc.includes("ডাউনলোড করার আগে অন্তত একটি ছবি আপলোড করুন"), "joint no-photo download warning");
+ok(studioSrc.includes('handleExport("png", false)') && studioSrc.includes('handleExport("jpeg", true)'),
+  "single + sheet PNG/JPG handlers wired");
+ok(studioSrc.includes('handleExport("pdf", true)'), "PDF sheet handler wired");
+ok(!studioSrc.includes("window.print()"), "print no longer prints the shrunk preview");
+ok(studioSrc.includes("printCanvasExactSize") && canvasSrc.includes("@page"), "exact-mm print via iframe");
+ok(canvasSrc.includes("exportSheetsAsPDF") && studioSrc.includes("perSheet"), "batch PDF paginates");
+ok(canvasSrc.includes("URL.revokeObjectURL"), "object URLs revoked (no leak)");
+ok(canvasSrc.includes('crossOrigin = "anonymous"'), "canvas stays untainted for export");
+ok(studioSrc.includes("effectiveCopies"), "billing uses copies that actually fit");
+
+// --- Joint photo ---
+ok(jointSrc.includes("handleRemoveBg") && jointSrc.includes("removeBackgroundFreeAI"),
+  "joint per-person AI background removal");
+ok(jointSrc.includes("1800x1350") && jointSrc.includes("1200x900"), "joint output size presets");
+ok(jointSrc.includes("স্বচ্ছ ব্যাকগ্রাউন্ড") && jointSrc.includes("JPG-তে স্বচ্ছ"),
+  "transparent option + JPG flattening warning");
+ok(canvasSrc.includes("clampNumber(state.aspectWidth, 400, 2400, 1200)"), "joint size clamped");
+ok(jointSrc.includes('e.currentTarget.value = ""'), "joint re-selecting same file works");
+
+console.log(`tools-photo: ${n} checks passed`);

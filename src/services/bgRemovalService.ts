@@ -27,8 +27,16 @@ let lastMaskCache: {
 } | null = null;
 
 function makeImageKey(dataUrl: string): string {
+  // Sampled FNV-1a hash over the whole string: length+head+tail alone can
+  // collide for two different photos and reuse the wrong person's mask.
   const len = dataUrl.length;
-  return `${len}:${dataUrl.slice(0, 64)}:${dataUrl.slice(Math.max(0, len - 64))}`;
+  const step = Math.max(1, Math.floor(len / 4096));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < len; i += step) {
+    hash ^= dataUrl.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${len}:${(hash >>> 0).toString(36)}`;
 }
 
 function withTimeout<T>(
@@ -73,7 +81,13 @@ async function fetchBytesWithTimeout(url: string, timeoutMs: number): Promise<Ui
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = await res.arrayBuffer();
     if (buf.byteLength < 10000) throw new Error("মডেল ফাইল অসম্পূর্ণ।");
-    return new Uint8Array(buf);
+    const bytes = new Uint8Array(buf);
+    // A static host without the model file often answers 200 with index.html
+    // (SPA fallback). Reject anything that is not a real .tflite (flatbuffer
+    // identifier "TFL3" at offset 4) so the next source is actually tried.
+    const magic = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+    if (magic !== "TFL3") throw new Error("মডেল ফাইল সঠিক নয়।");
+    return bytes;
   } finally {
     window.clearTimeout(timer);
   }
@@ -91,7 +105,7 @@ async function getModelBytes(): Promise<Uint8Array> {
       // Try next source
     }
   }
-  throw new Error("AI মডেল প্রস্তুত করা যায়নি। পেজটি রিলোড করে আবার চেষ্টা করুন।");
+  throw new Error("AI মডেল প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।");
 }
 
 async function createCpuSegmenter(
@@ -151,7 +165,7 @@ async function getSegmenter(): Promise<ImageSegmenter> {
         } catch (cdnErr) {
           console.error("[bg-removal] Both WASM sources failed:", cdnErr);
           throw new Error(
-            "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। পেজটি রিলোড করে আবার চেষ্টা করুন।"
+            "ব্যাকগ্রাউন্ড রিমুভ ইঞ্জিন চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা ‘কালার ফিল’ অপশন ব্যবহার করুন।"
           );
         }
       }
@@ -281,7 +295,9 @@ export async function removeBackgroundFreeAI(
   }
 ): Promise<string> {
   const onProgress = options?.onProgress;
-  const edgeSoftness = Math.max(10, Math.min(90, options?.edgeSoftness ?? 45));
+  const rawSoftness = Number(options?.edgeSoftness);
+  const edgeSoftness = Math.max(10, Math.min(90, Number.isFinite(rawSoftness) ? rawSoftness : 45));
+  if (!imageDataUrl) throw new Error("কোনো ছবি নির্বাচন করা হয়নি। প্রথমে ছবি আপলোড করুন।");
   const key = makeImageKey(imageDataUrl);
 
   // Instant re-composite when adjusting edge softness on the same photo (<15 ms!)
@@ -323,25 +339,39 @@ export async function removeBackgroundFreeAI(
   if (!detectCtx) throw new Error("ডিটেকশন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
   detectCtx.drawImage(srcCanvas, 0, 0, dw, dh);
 
-  const result = segmenter.segment(detectCanvas);
-  const masks = result.confidenceMasks;
-  if (!masks || masks.length === 0) {
-    result.close();
-    throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
+  let maskW = 0;
+  let maskH = 0;
+  let probs: Float32Array;
+  try {
+    const result = segmenter.segment(detectCanvas);
+    try {
+      const masks = result.confidenceMasks;
+      if (!masks || masks.length === 0) {
+        throw new Error("AI মাস্ক তৈরি করতে পারেনি। অনুগ্রহ করে পরিষ্কার পোর্ট্রেট ছবি দিন।");
+      }
+      const personMask = masks.length >= 2 ? masks[1] : masks[0];
+      maskW = personMask.width;
+      maskH = personMask.height;
+      const rawMask = personMask.getAsFloat32Array();
+      const invert = shouldInvertMask(rawMask, maskW, maskH);
+      // Copy into own Float32Array before closing the WASM result
+      probs = new Float32Array(rawMask.length);
+      for (let i = 0; i < rawMask.length; i += 1) {
+        probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
+      }
+    } finally {
+      result.close();
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    // Keep our own Bengali messages; translate raw WASM/engine errors honestly
+    // and point at the working fallback instead of pretending it succeeded.
+    if (/[\u0980-\u09FF]/.test(msg)) throw err;
+    console.error("[bg-removal] segmentation failed:", err);
+    throw new Error(
+      "AI ব্যাকগ্রাউন্ড রিমুভ করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজ রিলোড করে আবার চেষ্টা করুন, অথবা নিচের ‘কালার ফিল’ অপশন ব্যবহার করুন।"
+    );
   }
-
-  const personMask = masks.length >= 2 ? masks[1] : masks[0];
-  const maskW = personMask.width;
-  const maskH = personMask.height;
-  const rawMask = personMask.getAsFloat32Array();
-  const invert = shouldInvertMask(rawMask, maskW, maskH);
-
-  // Copy into own Float32Array before closing the WASM result
-  const probs = new Float32Array(rawMask.length);
-  for (let i = 0; i < rawMask.length; i += 1) {
-    probs[i] = invert ? 1 - rawMask[i] : rawMask[i];
-  }
-  result.close();
 
   lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
 

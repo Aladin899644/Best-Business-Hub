@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
+  ChevronDown,
   ExternalLink,
   Globe,
   Lock,
@@ -8,6 +9,8 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Star,
+  Wrench,
   X
 } from "lucide-react";
 import {
@@ -16,7 +19,9 @@ import {
   getPortalFaviconUrl
 } from "@/data/applicationPortals";
 import { useWorkspaceStore } from "@/store/workspaceStore";
-import type { ApplicationPortalItem, CircularCategory } from "@/types";
+import { TOOL_ITEMS } from "@/data/tools";
+import { ToolIcon } from "@/components/Icon";
+import type { ApplicationPortalItem, CircularCategory, ToolCategory } from "@/types";
 
 const PORTAL_CATEGORIES: CircularCategory[] = [
   "সকল",
@@ -111,6 +116,13 @@ export default function HomeModule() {
   const bookmarkedIds = useWorkspaceStore((s) => s.bookmarkedCircularIds);
   const toggleBookmark = useWorkspaceStore((s) => s.toggleBookmarkCircular);
   const pushToast = useWorkspaceStore((s) => s.pushToast);
+  const openTool = useWorkspaceStore((s) => s.openTool);
+  const favoriteToolIds = useWorkspaceStore((s) => s.favoriteToolIds);
+  const toggleFavoriteTool = useWorkspaceStore((s) => s.toggleFavoriteTool);
+
+  const [toolQuery, setToolQuery] = useState("");
+  const [toolCategory, setToolCategory] = useState<"সকল" | ToolCategory>("সকল");
+  const [showAllTools, setShowAllTools] = useState(false);
 
   const [category, setCategory] = useState<CircularCategory>("সকল");
   const [search, setSearch] = useState("");
@@ -252,6 +264,28 @@ export default function HomeModule() {
     });
   }, [allPortals, category, search]);
 
+
+  const toolCategories = useMemo(
+    () => ["সকল", ...Array.from(new Set(TOOL_ITEMS.map((t) => t.category)))] as ("সকল" | ToolCategory)[],
+    []
+  );
+  const primaryToolCount = useMemo(() => TOOL_ITEMS.filter((t) => !t.isExpandable).length, []);
+  const filteredTools = useMemo(() => {
+    const tokens = toolQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    // Searching or filtering always scans every tool, even while the
+    // expandable group is collapsed, so no tool is unfindable.
+    const scanningAll = tokens.length > 0 || toolCategory !== "সকল";
+    return TOOL_ITEMS.filter((t) => {
+      if (!showAllTools && !scanningAll && t.isExpandable) return false;
+      if (toolCategory !== "সকল" && t.category !== toolCategory) return false;
+      if (!tokens.length) return true;
+      const haystack = [t.id, t.title, t.shortDesc, t.category, ...t.keywords]
+        .join(" ")
+        .toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
+    });
+  }, [toolQuery, toolCategory, showAllTools]);
+
   const handleAddPortal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUrl.trim()) return;
@@ -284,7 +318,149 @@ export default function HomeModule() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Tools grid: every TOOL_ITEMS entry opens from here via openTool */}
+      <section className="space-y-4" aria-label="অনলাইন টুলস">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Wrench className="h-5 w-5 shrink-0 text-[#10b981]" />
+              <h2 className="text-lg font-bold text-[#f8fafc] sm:text-xl">অনলাইন টুলস</h2>
+              <span className="rounded border border-[#10b981]/40 bg-[#10b981]/10 px-2 py-0.5 text-[11px] font-semibold text-[#10b981] tabular-nums">
+                {TOOL_ITEMS.length}টি টুল
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#94a3b8]">
+              ফটো স্টুডিও, ডকুমেন্ট খসড়া, CV, PDF ও ইমেজ ইউটিলিটি, QR ও স্বাক্ষর — যেকোনো টুলে ক্লিক করলেই খুলবে।
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#94a3b8]" />
+            <input
+              type="text"
+              value={toolQuery}
+              onChange={(e) => setToolQuery(e.target.value)}
+              placeholder="টুল খুঁজুন (যেমন: QR, CV, পাসপোর্ট)..."
+              aria-label="টুল খুঁজুন"
+              className="h-9 w-full rounded-lg border border-[#263445] bg-[#111827] pl-9 pr-8 text-sm text-[#f8fafc] placeholder-[#64748b] focus:border-[#10b981] focus:outline-none"
+            />
+            {toolQuery && (
+              <button
+                type="button"
+                onClick={() => setToolQuery("")}
+                className="absolute right-1.5 top-1.5 rounded p-1 text-[#94a3b8] hover:text-[#f8fafc]"
+                aria-label="টুল সার্চ মুছুন"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {toolCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setToolCategory(cat)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                toolCategory === cat
+                  ? "bg-[#10b981] text-[#0b1117]"
+                  : "border border-[#263445] bg-[#17212d] text-[#94a3b8] hover:text-[#f8fafc]"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {filteredTools.length === 0 ? (
+          <div className="rounded-xl border border-[#263445] bg-[#17212d] px-4 py-10 text-center text-sm text-[#94a3b8]">
+            <p>এই সার্চে কোনো টুল পাওয়া যায়নি।</p>
+            <button
+              type="button"
+              onClick={() => {
+                setToolQuery("");
+                setToolCategory("সকল");
+              }}
+              className="mt-3 rounded-lg border border-[#10b981]/40 bg-[#10b981]/10 px-3 py-1.5 text-xs font-medium text-[#10b981] hover:bg-[#10b981] hover:text-[#0b1117]"
+            >
+              সার্চ ও ফিল্টার মুছুন
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredTools.map((tool) => {
+              const isFav = favoriteToolIds.includes(tool.id);
+              return (
+                <article
+                  key={tool.id}
+                  className="flex min-w-0 flex-col justify-between rounded-xl border border-[#263445] bg-[#17212d] p-4 transition hover:border-[#10b981]/50"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#263445] bg-[#111827] text-[#10b981]">
+                        <ToolIcon name={tool.iconName} className="h-5 w-5" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteTool(tool.id)}
+                        className="shrink-0 rounded p-1 text-[#94a3b8] transition hover:text-[#f59e0b]"
+                        aria-label="প্রিয় তালিকায় রাখুন"
+                      >
+                        <Star className={`h-4 w-4 ${isFav ? "fill-[#f59e0b] text-[#f59e0b]" : ""}`} />
+                      </button>
+                    </div>
+                    <h3 className="mt-3 break-words text-sm font-semibold text-[#f8fafc]">
+                      {tool.title}
+                      {tool.badge && (
+                        <span className="ml-1.5 rounded bg-[#10b981]/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-[#10b981]">
+                          {tool.badge}
+                        </span>
+                      )}
+                      {tool.isUnofficialHelper && (
+                        <span className="ml-1.5 rounded bg-[#f59e0b]/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-[#f59e0b]">
+                          খসড়া সহায়ক
+                        </span>
+                      )}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-2 break-words text-xs leading-relaxed text-[#94a3b8]">
+                      {tool.shortDesc}
+                    </p>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#263445] pt-3">
+                    <span className="min-w-0 truncate text-[11px] text-[#64748b]">{tool.category}</span>
+                    <button
+                      type="button"
+                      onClick={() => openTool(tool)}
+                      className="shrink-0 rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
+                    >
+                      খুলুন
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {TOOL_ITEMS.length > primaryToolCount && !toolQuery && toolCategory === "সকল" && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              aria-expanded={showAllTools}
+              onClick={() => setShowAllTools((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] px-4 py-2 text-xs font-medium text-[#f8fafc] transition hover:border-[#10b981]/50"
+            >
+              <ChevronDown className={`h-3.5 w-3.5 text-[#10b981] transition ${showAllTools ? "rotate-180" : ""}`} />
+              {showAllTools
+                ? `মূল ${primaryToolCount}টি টুল দেখান`
+                : `আরও ${TOOL_ITEMS.length - primaryToolCount}টি টুলসহ সব ${TOOL_ITEMS.length}টি দেখুন`}
+            </button>
+          </div>
+        )}
+      </section>
+
       <section className="space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
@@ -307,7 +483,7 @@ export default function HomeModule() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div className="relative min-w-[160px] flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#94a3b8]" />
               <input
                 type="text"
@@ -317,7 +493,7 @@ export default function HomeModule() {
                   setVisibleCount(12);
                 }}
                 placeholder="পোর্টাল বা চাকরি খুঁজুন..."
-                className="h-8 w-44 rounded-lg border border-[#263445] bg-[#111827] pl-8 pr-3 text-xs text-[#f8fafc] placeholder-[#64748b] focus:border-[#10b981] focus:outline-none sm:w-56"
+                className="h-8 w-full min-w-0 rounded-lg border border-[#263445] bg-[#111827] pl-8 pr-3 text-xs text-[#f8fafc] placeholder-[#64748b] focus:border-[#10b981] focus:outline-none sm:w-56"
               />
             </div>
 
