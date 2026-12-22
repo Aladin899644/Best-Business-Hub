@@ -471,44 +471,65 @@ service cloud.firestore {
     }
 
     // 14. Hub shared store (chunk uploads, AI/OCR jobs, credits,
-    // idempotency) — server writes via Firestore REST with the web
-    // apiKey (no Admin SDK in this deployment). Document ids are
-    // unguessable capability tokens (32-byte upload ids, 24-byte job
-    // ids, SHA-256 owner hashes); payload is bounded JSON; list/query
-    // is never allowed, so ids cannot be enumerated.
+    // idempotency) — the app server reads/writes these via Firestore
+    // REST with the web apiKey and NO user auth (no Admin SDK in this
+    // deployment), so these rules must NOT reference request.auth or
+    // any owner helper: an auth-based check (or an undefined function
+    // such as isOwner()) makes every server GET/PATCH fail with 403
+    // and the store degrades to per-instance memory. Instead the
+    // document id itself is the capability: ids are unguessable
+    // tokens (64-hex upload ids, 48-hex job ids, 64-hex SHA-256
+    // owner/idempotency hashes, chunk ids = token + '_' + index).
+    // Payload is bounded JSON, expiry is bounded, and list/query is
+    // never allowed, so ids cannot be enumerated. Publish this whole
+    // file as-is; do not paste a hand-written hub block.
+    function isValidHubId(docId) {
+      return docId is string
+        && docId.size() >= 32 && docId.size() <= 128
+        && docId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
     function isValidHubDoc(data) {
       return data.keys().hasAll(['payload', 'expiresAt'])
         && data.keys().hasOnly(['payload', 'expiresAt'])
         && data.payload is string && data.payload.size() <= 300000
-        && data.expiresAt is number;
+        && data.expiresAt is number
+        && data.expiresAt > 0
+        && data.expiresAt <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000;
     }
     match /hubUploads/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubUploadChunks/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubJobs/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubJobChunks/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubOcrJobs/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubCredits/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
     match /hubIdempotency/{docId} {
-      allow get, delete: if isValidId(docId);
-      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+      allow get, delete: if isValidHubId(docId);
+      allow list: if false;
+      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
     }
 
     match /publicShopProfiles/{profileId} {

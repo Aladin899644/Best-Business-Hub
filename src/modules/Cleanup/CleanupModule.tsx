@@ -15,6 +15,7 @@ export default function CleanupModule() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [cost, setCost] = useState(2);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const imgRef = useRef<HTMLImageElement>(null);
   const maskRef = useRef<HTMLCanvasElement>(null);
@@ -26,7 +27,11 @@ export default function CleanupModule() {
     let alive = true;
     fetch("/api/hub/ai-photo/status", { credentials: "same-origin" })
       .then((r) => r.json())
-      .then((d) => { if (alive && typeof d.costs?.cleanup === "number") setCost(d.costs.cleanup); })
+      .then((d) => {
+        if (!alive) return;
+        if (typeof d.costs?.cleanup === "number") setCost(d.costs.cleanup);
+        if (typeof d.configured === "boolean") setAiConfigured(d.configured);
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -154,6 +159,10 @@ export default function CleanupModule() {
     const { maskUrl, painted } = buildMask();
     if (!sourceUrl || !painted) {
       pushToast("warning", "প্রথমে ছবি আপলোড করে মুছার জায়গাটা ব্রাশ দিয়ে রঙ করুন।");
+      return;
+    }
+    if (aiConfigured === false) {
+      pushToast("warning", "Gemini API key বসানো হয়নি। AI Studio-র Secrets-এ GEMINI_API_KEY বসালে AI মোছা চালু হবে। কয়েন কাটা হয়নি।");
       return;
     }
     if (credits < cost) {
@@ -311,7 +320,12 @@ export default function CleanupModule() {
           </div>
           {error && <p className="rounded-lg bg-[#7f1d1d]/40 px-3 py-2 text-sm text-[#fca5a5]">{error}</p>}
           {status && <p className="text-sm text-[#6ee7b7]">{status}</p>}
-          <button type="button" disabled={!sourceUrl || busy} onClick={() => void runAiCleanup()}
+          {aiConfigured === false && (
+            <p className="rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-3 py-2 text-xs leading-relaxed text-[#fde68a]">
+              Gemini API key বসানো হয়নি — তাই AI মোছা এখন বন্ধ, কয়েনও কাটবে না। চালু করতে Google AI Studio-তে এই অ্যাপের Secrets / Environment variables-এ <span className="font-mono font-semibold">GEMINI_API_KEY</span> নামে Gemini API key বসিয়ে অ্যাপ রিস্টার্ট করুন। ততক্ষণ ফ্রি লোকাল মোছা ব্যবহার করুন।
+            </p>
+          )}
+          <button type="button" disabled={!sourceUrl || busy || aiConfigured === false} onClick={() => void runAiCleanup()}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] px-4 py-2.5 text-sm font-semibold text-[#0b1117] hover:bg-[#059669] disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
             AI দিয়ে মুছুন ({cost} AI Coin) · ব্যাল্যান্স {credits}

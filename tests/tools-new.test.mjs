@@ -909,4 +909,39 @@ async function ocrRun(base, init) {
   const bytes = await doc.save();
   ok(bytes.length > 1000 && Buffer.from(bytes.slice(0, 4)).toString() === "%PDF", "A4 PDF blob generated");
 }
+{
+  // Hub rules must work for the server's unauthenticated REST calls:
+  // no auth/owner helper in the hub section (an undefined isOwner()
+  // in the console-published rules 403'd every GET/PATCH live),
+  // unguessable ids, bounded payload/expiry, list never allowed.
+  const rules = read("firestore.rules");
+  const hubSection = rules.slice(rules.indexOf("14. Hub shared store"), rules.indexOf("match /publicShopProfiles"));
+  ok(hubSection.length > 500, "hub rules section present");
+  ok(!/isOwner\(\)|request\.auth/.test(hubSection.replace(/\/\/[^\n]*/g, "")),
+    "hub rules have no auth/owner check (server REST is unauthenticated)");
+  for (const coll of ["hubUploads", "hubUploadChunks", "hubJobs", "hubJobChunks", "hubOcrJobs", "hubCredits", "hubIdempotency"]) {
+    ok(hubSection.includes(`match /${coll}/{docId}`), `hub rules cover ${coll}`);
+  }
+  ok((hubSection.match(/allow list: if false;/g) || []).length === 7,
+    "hub collections never allow list/query");
+  ok(hubSection.includes("docId.size() >= 32") && hubSection.includes("payload.size() <= 300000") &&
+     hubSection.includes("request.time.toMillis()"),
+    "hub ids unguessable, payload + expiry bounded");
+  // Every function called in the hub section is defined in the file.
+  const defined = new Set([...rules.matchAll(/function\s+(\w+)\s*\(/g)].map((m) => m[1]));
+  const called = new Set([...hubSection.replace(/\/\/[^\n]*/g, "").matchAll(/\b(is\w+|incoming|existing)\s*\(/g)].map((m) => m[1]));
+  ok([...called].every((fn) => defined.has(fn)), "hub rules call only defined functions");
+
+  // Premium buttons: configured:false shows Bengali key instructions
+  // and never attempts a coin job.
+  const studioUi = read("src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx");
+  ok(studioUi.includes("Gemini API key বসানো হয়নি") && studioUi.includes("GEMINI_API_KEY") &&
+     studioUi.includes("premiumConfigured === false"),
+    "premium bg-remove shows Bengali Gemini key instructions when unconfigured");
+  ok(/disabled=\{!sourceUrl \|\| premiumBusy \|\| aiBgBusy \|\| premiumConfigured === false\}/.test(studioUi),
+    "premium button disabled when Gemini key missing (no coin attempt)");
+  const cleanupUi = read("src/modules/Cleanup/CleanupModule.tsx");
+  ok(cleanupUi.includes("Gemini API key বসানো হয়নি") && cleanupUi.includes("aiConfigured === false"),
+    "cleanup AI button shows Bengali Gemini key instructions when unconfigured");
+}
 console.log(`tools-new: ${checks} checks passed`);

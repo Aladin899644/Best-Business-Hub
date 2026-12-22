@@ -185,6 +185,9 @@ export default function PhotoStudioBDModule() {
   const [premiumError, setPremiumError] = useState("");
   const [premiumCost, setPremiumCost] = useState(2);
   const [premiumDone, setPremiumDone] = useState(false);
+  // null = status not loaded yet; false = server has no Gemini key,
+  // so the premium button must not attempt a coin job at all.
+  const [premiumConfigured, setPremiumConfigured] = useState<boolean | null>(null);
 
   // Undo / Redo stacks
   const [past, setPast] = useState<PhotoEditSettings[]>([]);
@@ -281,6 +284,7 @@ export default function PhotoStudioBDModule() {
       .then((r) => r.json())
       .then((d) => {
         if (typeof d?.costs?.bgRemove === "number") setPremiumCost(d.costs.bgRemove);
+        if (typeof d?.configured === "boolean") setPremiumConfigured(d.configured);
       })
       .catch(() => {});
   }, []);
@@ -437,6 +441,11 @@ export default function PhotoStudioBDModule() {
     const targetInput = originalBackupUrl || sourceUrl;
     if (!targetInput) {
       pushToast("warning", "প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    if (premiumConfigured === false) {
+      // No Gemini key on the server: never start (or charge) a job.
+      pushToast("warning", "Gemini API key বসানো হয়নি। AI Studio-র Secrets-এ GEMINI_API_KEY বসালে প্রিমিয়াম রিমুভ চালু হবে। কয়েন কাটা হয়নি।");
       return;
     }
     if (credits < premiumCost) {
@@ -1228,9 +1237,14 @@ export default function PhotoStudioBDModule() {
                 <p className="text-[10px] leading-relaxed text-[#cbd5e1]">
                   সার্ভারের শক্তিশালী AI পুরো ব্যাকগ্রাউন্ড সরিয়ে বাছাই করা রঙ বসায় — বাহু ও শরীরের ফাঁকের অংশসহ। মানুষ, মুখ, চুল ও পোশাক হুবহু থাকে। ফলাফল সলিড রঙের ব্যাকগ্রাউন্ডে আসে; স্বচ্ছ (Transparent) PNG লাগলে উপরের ফ্রি মোড ব্যবহার করুন। ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে। ব্যাল্যান্স: {credits} কয়েন।
                 </p>
+                {premiumConfigured === false && (
+                  <p className="rounded-lg border border-[#f59e0b]/40 bg-[#0b1117]/40 px-2.5 py-2 text-[10px] leading-relaxed text-[#fde68a]">
+                    Gemini API key বসানো হয়নি — তাই প্রিমিয়াম রিমুভ এখন বন্ধ, কয়েনও কাটবে না। চালু করতে Google AI Studio-তে এই অ্যাপের Secrets / Environment variables-এ <span className="font-mono font-semibold">GEMINI_API_KEY</span> নামে Gemini API key বসিয়ে অ্যাপ রিস্টার্ট করুন। ততক্ষণ উপরের ফ্রি AI রিমুভ ব্যবহার করুন।
+                  </p>
+                )}
                 <button
                   type="button"
-                  disabled={!sourceUrl || premiumBusy || aiBgBusy}
+                  disabled={!sourceUrl || premiumBusy || aiBgBusy || premiumConfigured === false}
                   onClick={() => void handlePremiumAiBgRemove()}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#f59e0b] px-3 py-2 text-xs font-semibold text-[#0b1117] transition hover:bg-[#d97706] hover:text-white disabled:opacity-50"
                 >
