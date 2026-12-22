@@ -7403,6 +7403,9 @@ app.get("/manifest.webmanifest", (req, res) => {
 const { registerHubRoutes } = require("./lib/hub-routes");
 registerHubRoutes(app, {
   storageDir: STORAGE_DIR,
+  // Shared Firestore store for chunk uploads/jobs/credits across
+  // deployment instances (web config only; rules govern access).
+  firebaseConfig: getFirebaseConfig(),
   getGeminiClient,
   getConfiguredGeminiApiKey,
   // Synchronous, bounded, exception-proof owner resolution for hub

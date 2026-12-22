@@ -470,6 +470,47 @@ service cloud.firestore {
         && isReqString(data, 'updatedAt', 1, 64);
     }
 
+    // 14. Hub shared store (chunk uploads, AI/OCR jobs, credits,
+    // idempotency) — server writes via Firestore REST with the web
+    // apiKey (no Admin SDK in this deployment). Document ids are
+    // unguessable capability tokens (32-byte upload ids, 24-byte job
+    // ids, SHA-256 owner hashes); payload is bounded JSON; list/query
+    // is never allowed, so ids cannot be enumerated.
+    function isValidHubDoc(data) {
+      return data.keys().hasAll(['payload', 'expiresAt'])
+        && data.keys().hasOnly(['payload', 'expiresAt'])
+        && data.payload is string && data.payload.size() <= 300000
+        && data.expiresAt is number;
+    }
+    match /hubUploads/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubUploadChunks/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubJobs/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubJobChunks/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubOcrJobs/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubCredits/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+    match /hubIdempotency/{docId} {
+      allow get, delete: if isValidId(docId);
+      allow create, update: if isValidId(docId) && isValidHubDoc(incoming());
+    }
+
     match /publicShopProfiles/{profileId} {
       allow get: if isValidId(profileId);
       allow list: if true;

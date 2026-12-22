@@ -368,7 +368,7 @@ async function ocrRun(base, init) {
     ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "chunk লেখা" }] }) })
   }, async (base) => {
     const ping = await (await fetch(`${base}/api/hub/transport/ping?callback=cb9`)).text();
-    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v2"), "transport ping JSONP version");
+    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v3-shared"), "transport ping JSONP version");
     const echo = await (await fetch(`${base}/api/hub/transport/echo`, {
       method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ data: "A".repeat(40000) })
@@ -523,6 +523,79 @@ async function ocrRun(base, init) {
   });
   const hubSrc2 = read("lib/hub-routes.js");
   ok(hubSrc2.includes("/api/hub/upload/chunk-jsonp") && hubSrc2.includes("jobs-jsonp") && hubSrc2.includes("ocr-jsonp"), "server JSONP chunk/start routes");
+}
+
+// Cross-instance shared store: chunks/job/credits/OCR written via
+// instance A must be visible to instance B (separate registerHubRoutes
+// + separate memory cache, one shared backing Map = mock Firestore).
+{
+  const { createSharedStore } = require("../lib/shared-store.js");
+  const backing = new Map();
+  let geminiCalls = 0;
+  const depsFor = () => ({
+    sharedStore: createSharedStore({ memory: backing, memoryOnly: true }),
+    getGeminiClient: () => ({
+      interactions: { create: async () => { geminiCalls += 1; return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } }; } }
+    }),
+    getConfiguredGeminiApiKey: () => "test",
+    ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "cross লেখা" }] }) })
+  });
+  const parseJsonp = (t) => JSON.parse(t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")));
+  await withServer(depsFor(), async (baseA) => {
+    await withServer(depsFor(), async (baseB) => {
+      const pingRes = await fetch(`${baseA}/api/hub/transport/ping?callback=cbp`);
+      const cookie = pingRes.headers.get("set-cookie") || "";
+      const bigImg = "data:image/jpeg;base64," + "QUJD".repeat(20000);
+      const parts = [];
+      for (let i = 0; i < bigImg.length; i += 6000) parts.push(bigImg.slice(i, i + 6000));
+      const uploadId = "e".repeat(64);
+      // first half of chunks to A, rest to B, out of order
+      const half = Math.floor(parts.length / 2);
+      for (const idx of [...parts.keys()].reverse()) {
+        const base = idx < half ? baseA : baseB;
+        const qs = new URLSearchParams({ uploadId, index: String(idx), total: String(parts.length), data: parts[idx], callback: "cbc" });
+        const ack = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } })).text());
+        ok(!ack.code, `cross-instance chunk ${idx} ack`);
+      }
+      const statusB = await (await fetch(`${baseB}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+      ok(statusB.complete === true, "cross-instance upload complete on B");
+      // cookie change must not break capability-id upload
+      const statusNoCookie = await fetch(`${baseB}/api/hub/upload/${uploadId}/status`);
+      ok(statusNoCookie.status === 200, "capability upload id survives cookie change");
+      // job start on B, poll on A, idempotent retry on A = one debit
+      const startQs = new URLSearchParams({ mode: "bg-remove", bgColor: "#ffffff", imageUploadId: uploadId, idempotencyKey: "cross1", callback: "cbs" });
+      const j1 = parseJsonp(await (await fetch(`${baseB}/api/hub/ai-photo/jobs-jsonp?${startQs}`, { headers: { cookie } })).text());
+      ok(j1.jobId && j1.balance === 23, "cross-instance job start debits 2");
+      const j2 = parseJsonp(await (await fetch(`${baseA}/api/hub/ai-photo/jobs-jsonp?${startQs}`, { headers: { cookie } })).text());
+      ok(j2.jobId === j1.jobId && j2.balance === 23, "cross-instance idempotent retry no double debit");
+      await new Promise((r) => setTimeout(r, 120));
+      const pollA = await (await fetch(`${baseA}/api/hub/ai-photo/jobs/${j1.jobId}`, { headers: { cookie } })).json();
+      ok(pollA.status === "done" && pollA.balance === 23 && geminiCalls === 1, "cross-instance job poll done once");
+      const creditsB = await (await fetch(`${baseB}/api/hub/credits`, { headers: { cookie } })).json();
+      ok(creditsB.balance === 23, "cross-instance credits shared");
+      // OCR job started on A, polled on B
+      const ocrUp = "f".repeat(64);
+      const ocrParts = [];
+      for (let i = 0; i < img.length; i += 10) ocrParts.push(img.slice(i, i + 10));
+      for (let i = 0; i < ocrParts.length; i += 1) {
+        const qs = new URLSearchParams({ uploadId: ocrUp, index: String(i), total: String(ocrParts.length), data: ocrParts[i], callback: "cbc" });
+        await fetch(`${baseA}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } });
+      }
+      const ocrQs = new URLSearchParams({ fileUploadId: ocrUp, language: "ben", engine: "1", callback: "cbo" });
+      const ocrStart = parseJsonp(await (await fetch(`${baseA}/api/hub/ocr-jsonp?${ocrQs}`, { headers: { cookie } })).text());
+      let ocrView = null;
+      for (let i = 0; i < 50; i += 1) {
+        ocrView = await (await fetch(`${baseB}/api/hub/ocr/jobs/${ocrStart.jobId}`, { headers: { cookie } })).json();
+        if (ocrView.status === "done" || ocrView.status === "error") break;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      ok(ocrView.status === "done" && ocrView.text.includes("cross"), "cross-instance OCR job poll");
+    });
+  });
+  const rules = read("firestore.rules");
+  ok(rules.includes("hubUploadChunks") && rules.includes("hubCredits") && rules.includes("isValidHubDoc"), "firestore rules hub shared collections");
+  const sharedSrc = read("lib/shared-store.js");
+  ok(sharedSrc.includes("firestore.googleapis.com") && sharedSrc.includes("createSharedStore"), "shared store Firestore REST");
 }
 
 console.log(`tools-new: ${checks} checks passed`);
