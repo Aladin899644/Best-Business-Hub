@@ -349,9 +349,15 @@ function compositeAlpha(
   // sleeve edge; fringe halo is handled by speckle suppression +
   // decontamination. Edge-band smoothing anti-aliases the jagged
   // sleeve stair-steps.
-  alphaFull = closeAlpha(alphaFull, w, h, 3);
-  alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
+  // Erode BEFORE closing: erosion after closing re-opened the
+  // sleeve notches closing had just filled (live 2026-12-22).
+  // Closing radius 4 fills wider sleeve bites; a second colour-
+  // pocket pass then clears teal/red remnants closing may have
+  // re-solidified at the lower arm/torso edge.
   alphaFull = erodeAlpha(alphaFull, w, h, 1.2);
+  alphaFull = closeAlpha(alphaFull, w, h, 4);
+  alphaFull = clearColorPockets(srcData.data, alphaFull, w, h);
+  alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = smoothstep(0.32, 0.75, alphaFull[i]);
   }

@@ -341,8 +341,12 @@ export default function OcrModule() {
         const a = document.createElement("a");
         a.href = url;
         a.download = name;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        a.remove();
+        // Revoking immediately can cancel the download in Chrome
+        // (live check: PDF click produced no file). Keep URL alive.
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
       if (format === "png") {
         save(await (await fetch(enhancedUrl)).blob(), "document-clear.png");
@@ -367,7 +371,28 @@ export default function OcrModule() {
       } else {
         const { PDFDocument } = await import("pdf-lib");
         const doc = await PDFDocument.create();
-        const png = await doc.embedPng(await (await fetch(enhancedUrl)).arrayBuffer());
+        // Embed as JPEG (canvas re-encode, capped at A4@200dpi width):
+        // embedding the full-size PNG was slow/fragile live and the
+        // click produced no file. White page + black text JPEGs well.
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const i = new Image();
+          i.onload = () => resolve(i);
+          i.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
+          i.src = enhancedUrl;
+        });
+        const cap = 1654;
+        const ratio = Math.min(1, cap / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("ক্যানভাস তৈরি করা যায়নি।");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const jpegBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+        if (!jpegBlob) throw new Error("PDF তৈরি করা যায়নি।");
+        const png = await doc.embedJpg(await jpegBlob.arrayBuffer());
         const pageW = 595.28; // A4 pt
         const pageH = 841.89;
         const margin = 28;

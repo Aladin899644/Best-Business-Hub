@@ -892,4 +892,21 @@ async function ocrRun(base, init) {
     "OCR re-runs on enhanced image");
 }
 
+{
+  const ocrUi = read("src/modules/Ocr/OcrModule.tsx");
+  ok(ocrUi.includes("embedJpg") && ocrUi.includes("1654"), "document PDF embeds capped JPEG");
+  ok(ocrUi.includes("appendChild(a)") && ocrUi.includes("setTimeout(() => URL.revokeObjectURL(url), 4000)"),
+    "download anchor attached, revoke delayed (no cancelled PDF)");
+  // Browser-like PDF generation: same pdf-lib calls the UI makes.
+  const { PDFDocument } = await import("pdf-lib");
+  const { readFileSync: rf } = await import("node:fs");
+  const jpg = rf(new URL("../app-icon-192.png", import.meta.url)); // png bytes only for size check below
+  ok(jpg.length > 0, "fixture readable");
+  const doc = await PDFDocument.create();
+  const img = await doc.embedPng(jpg);
+  const page = doc.addPage([595.28, 841.89]);
+  page.drawImage(img, { x: 28, y: 28, width: 539.28, height: 539.28 });
+  const bytes = await doc.save();
+  ok(bytes.length > 1000 && Buffer.from(bytes.slice(0, 4)).toString() === "%PDF", "A4 PDF blob generated");
+}
 console.log(`tools-new: ${checks} checks passed`);

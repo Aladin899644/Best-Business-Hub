@@ -314,6 +314,52 @@ export function applySimulatedBgFill(
   ctx.putImageData(imageData, 0, 0);
 }
 
+/** Alpha bounding box (subject) from RGBA data; null if fully opaque/empty. */
+export function subjectBoxFromRgba(data: Uint8ClampedArray, width: number, height: number) {
+  let minX = width, minY = height, maxX = -1, maxY = -1, transparent = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const a = data[(y * width + x) * 4 + 3];
+      if (a < 200) transparent += 1;
+      if (a > 40) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0 || transparent < width * height * 0.02) return null;
+  return { minX, minY, maxX, maxY };
+}
+
+/**
+ * Auto Fit framing: scale/offset so the SUBJECT (alpha bbox), not the
+ * whole image, fills the frame — head near top with small headroom,
+ * horizontally centred. Fixes subject sitting low with excess white
+ * above when the cutout has transparent margin (live 2026-12-22).
+ * Returns draw rect in target px for the full image.
+ */
+export function autoFitDrawRect(
+  imgW: number, imgH: number, targetW: number, targetH: number,
+  box: { minX: number; minY: number; maxX: number; maxY: number } | null,
+  zoom = 100
+) {
+  const z = clampNumber(zoom, 10, 400, 100) / 100;
+  if (!box) {
+    const scale = Math.max(targetW / imgW, targetH / imgH) * z;
+    return { x: (targetW - imgW * scale) / 2, y: (targetH - imgH * scale) / 2, w: imgW * scale, h: imgH * scale };
+  }
+  const bw = Math.max(1, box.maxX - box.minX + 1);
+  const bh = Math.max(1, box.maxY - box.minY + 1);
+  // Fill width, and height with 6% headroom above the head.
+  const scale = Math.max(targetW / bw, (targetH * 0.98) / bh) * z;
+  const cx = (box.minX + box.maxX) / 2;
+  const x = targetW / 2 - cx * scale;
+  const y = targetH * 0.04 - box.minY * scale;
+  return { x, y, w: imgW * scale, h: imgH * scale };
+}
+
 export async function renderPassportCanvas(
   src: string,
   settings: PhotoEditSettings,
@@ -351,13 +397,35 @@ export async function renderPassportCanvas(
     ctx.scale(-1, 1);
   }
 
-  const baseScale = settings.autoFit
-    ? Math.max(targetW / img.width, targetH / img.height)
-    : Math.min(targetW / img.width, targetH / img.height);
-  const scale = baseScale * (clampNumber(settings.zoom, 10, 400, 100) / 100);
-  const drawW = img.width * scale;
-  const drawH = img.height * scale;
-  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  if (settings.autoFit) {
+    // Subject-aware framing for cutouts; plain cover for opaque photos.
+    let box = null;
+    try {
+      const sw = Math.min(220, img.width);
+      const sh = Math.max(1, Math.round((img.height / img.width) * sw));
+      const scan = document.createElement("canvas");
+      scan.width = sw; scan.height = sh;
+      const sctx = scan.getContext("2d", { willReadFrequently: true });
+      if (sctx) {
+        sctx.drawImage(img, 0, 0, sw, sh);
+        const raw = subjectBoxFromRgba(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
+        if (raw) {
+          const fx = img.width / sw, fy = img.height / sh;
+          box = { minX: raw.minX * fx, minY: raw.minY * fy, maxX: raw.maxX * fx, maxY: raw.maxY * fy };
+        }
+      }
+    } catch { box = null; }
+    const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom);
+    // Undo the centre translate: draw in absolute target coords,
+    // keeping user offsets.
+    ctx.translate(-targetW / 2, -targetH / 2);
+    ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h);
+  } else {
+    const scale = Math.min(targetW / img.width, targetH / img.height) * (clampNumber(settings.zoom, 10, 400, 100) / 100);
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  }
   ctx.restore();
   ctx.filter = "none";
 

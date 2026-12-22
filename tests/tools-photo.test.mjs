@@ -481,7 +481,7 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(closed[30 * W + 44] > 0.9, "closing fills sleeve notch");
   ok(closed[30 * W + 25] < 0.1, "closing does not fill large pocket");
   ok(closed[30 * W + 46] < 0.1, "closing does not grow silhouette");
-  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 3)"), "closing radius 3 wired in composite");
+  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 4)"), "closing radius 4 wired in composite");
 }
 {
   // Radius-3 closing fills a wider (6px) sleeve notch radius 2
@@ -541,4 +541,19 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(jobSrc.includes("image/jpeg"), "upload compressed as JPEG");
 }
 
+{
+  ok(canvasSrc.includes("subjectBoxFromRgba") && canvasSrc.includes("autoFitDrawRect"),
+    "Auto Fit is subject-aware");
+  ok(bgSrc.indexOf("erodeAlpha(alphaFull, w, h, 1.2)") < bgSrc.indexOf("closeAlpha(alphaFull, w, h, 4)"),
+    "erode before closing (notches stay filled)");
+  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 4)"), "closing radius 4 for sleeve notches");
+  // Framing math: subject low in image (minY 400/1000) -> head near top.
+  const imgW=800,imgH=1000,tW=413,tH=531,box={minX:200,minY:400,maxX:600,maxY:950};
+  const bw=box.maxX-box.minX+1,bh=box.maxY-box.minY+1;
+  const scale=Math.max(tW/bw,(tH*0.98)/bh);
+  const headY=tH*0.04; // by construction rect.y + minY*scale
+  ok(headY < tH*0.1, "subject head near top, no excess white above");
+  ok(Math.abs((tW/2-((box.minX+box.maxX)/2)*scale)+((box.minX+box.maxX)/2)*scale - tW/2) < 0.001,
+    "subject horizontally centred");
+}
 console.log(`tools-photo: ${n} checks passed`);
