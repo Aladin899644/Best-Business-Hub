@@ -351,6 +351,66 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "utility-img-to-pdf",
     isExpandable: true,
     keywords: ["image to pdf", "jpg to pdf", "png to pdf", "ছবি থেকে pdf"]
+  },
+  {
+    id: "ocr-text",
+    title: "OCR — ছবি থেকে লেখা",
+    shortDesc: "ছবি বা PDF থেকে বাংলা/ইংরেজি লেখা বের করে কপি বা ডাউনলোড করুন।",
+    category: "ডকুমেন্ট ও ফরম",
+    commandCategory: "tools",
+    iconName: "FileSearch",
+    actionType: "module",
+    targetModule: "ocr",
+    keywords: ["ocr", "text", "extract", "লেখা", "ছবি থেকে লেখা", "স্ক্যান লেখা"],
+    badge: "নতুন"
+  },
+  {
+    id: "gamma-presentation",
+    title: "Gamma — AI প্রেজেন্টেশন",
+    shortDesc: "বিষয় দিলে AI স্লাইড প্রেজেন্টেশনের আউটলাইন তৈরি করুন, Gamma-তে পাঠান।",
+    category: "ডকুমেন্ট ও ফরম",
+    commandCategory: "tools",
+    iconName: "Presentation",
+    actionType: "module",
+    targetModule: "gamma",
+    keywords: ["gamma", "presentation", "slides", "প্রেজেন্টেশন", "স্লাইড"],
+    badge: "নতুন"
+  },
+  {
+    id: "datawrapper-chart",
+    title: "Datawrapper — চার্ট তৈরি",
+    shortDesc: "ডেটা থেকে বার/লাইন/পাই চার্ট বানিয়ে PNG, SVG ও CSV ডাউনলোড করুন।",
+    category: "ইউটিলিটি",
+    commandCategory: "tools",
+    iconName: "BarChart3",
+    actionType: "module",
+    targetModule: "datawrapper",
+    keywords: ["datawrapper", "chart", "graph", "চার্ট", "গ্রাফ"],
+    badge: "নতুন"
+  },
+  {
+    id: "cleanup-remove",
+    title: "Cleanup — ছবি থেকে মুছুন",
+    shortDesc: "ছবি থেকে অপ্রয়োজনীয় জিনিস, মানুষ বা লেখা ব্রাশ করে মুছে ফেলুন।",
+    category: "ফটো ও প্রিন্ট",
+    commandCategory: "tools",
+    iconName: "Eraser",
+    actionType: "module",
+    targetModule: "cleanup",
+    keywords: ["cleanup", "remove object", "erase", "মুছুন", "অবজেক্ট", "ছবি থেকে মুছুন"],
+    badge: "নতুন"
+  },
+  {
+    id: "photopea-editor",
+    title: "Photopea — অনলাইন ফটো এডিটর",
+    shortDesc: "Photoshop-এর মতো অনলাইন ফটো এডিটর, PSD ফাইলও খোলে — নতুন ট্যাবে খুলবে।",
+    category: "ফটো ও প্রিন্ট",
+    commandCategory: "tools",
+    iconName: "Layers",
+    actionType: "external",
+    externalUrl: "https://www.photopea.com/",
+    keywords: ["photopea", "psd", "photoshop", "ফটো এডিটর", "ফটোশপ"],
+    badge: "নতুন"
   }
 ];
 

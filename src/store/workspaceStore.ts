@@ -115,6 +115,10 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   "photo-studio": "/photo-studio",
   "joint-photo": "/joint-photo",
   "nid-scanner": "/nid-scanner",
+  ocr: "/ocr",
+  gamma: "/gamma",
+  datawrapper: "/datawrapper",
+  cleanup: "/cleanup",
   links: "/links",
   community: "/community",
   account: "/account",
@@ -393,6 +397,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
 
   openTool: (tool) => {
     get().recordRecentTool(tool.id);
+    if (tool.actionType === "external" && tool.externalUrl) {
+      if (typeof window !== "undefined") window.open(tool.externalUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     const route = toolToRoute(tool);
     if (!route) {
       // Misconfigured entry (missing target/template): land on the tools

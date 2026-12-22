@@ -5,6 +5,10 @@ export type ModuleId =
   | "photo-studio"
   | "joint-photo"
   | "nid-scanner"
+  | "ocr"
+  | "gamma"
+  | "datawrapper"
+  | "cleanup"
   | "links"
   | "community"
   | "account"
@@ -39,7 +43,8 @@ export type ToolActionType =
   | "utility-pdf-info"
   | "utility-img-to-pdf"
   | "utility-qr"
-  | "utility-signature";
+  | "utility-signature"
+  | "external";
 
 export interface ToolItem {
   id: string;
@@ -51,6 +56,7 @@ export interface ToolItem {
   actionType: ToolActionType;
   targetModule?: ModuleId;
   docTemplateId?: string;
+  externalUrl?: string;
   isExpandable?: boolean;
   isUnofficialHelper?: boolean;
   keywords: string[];

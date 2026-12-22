@@ -82,7 +82,7 @@ export function CommandOpener() {
       },
       {
         id: "mod-tools",
-        title: "অনলাইন টুলস (২৯টি টুল)",
+        title: "অনলাইন টুলস (৩৪টি টুল)",
         subtitle: "ডকুমেন্ট জেনারেটর, PDF টুলস, QR ও ইমেজ ইউটিলিটি",
         category: "tools",
         module: "tools",

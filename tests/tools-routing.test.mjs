@@ -86,6 +86,9 @@ for (const t of tools) {
     ok(t.targetModule && moduleIds.includes(t.targetModule), `${t.id}: targetModule "${t.targetModule}" is a real module`);
   } else if (t.actionType === "doc-generator") {
     ok(t.docTemplateId && templateIds.has(t.docTemplateId), `${t.id}: docTemplateId "${t.docTemplateId}" exists in DOCUMENT_TEMPLATES`);
+  } else if (t.actionType === "external") {
+    ok(storeSrc.includes('window.open(tool.externalUrl, "_blank"'), `${t.id}: external opens new tab`);
+    ok(toolsSrc.includes("https://www.photopea.com/"), "Photopea URL present");
   } else {
     ok(t.actionType.startsWith("utility-"), `${t.id}: unknown actionType "${t.actionType}" would be a dead link`);
   }
@@ -110,7 +113,8 @@ ok(
 
 // --- NID scanner discoverability in Home grid (live bug 2026-12-21:
 // grid showed 29 tools, "Scanner" search empty — stale bundle) ---
-ok(tools.length === 29, `grid tool count is 29, parsed ${tools.length}`);
+// + OCR/Gamma/Datawrapper/Cleanup/Photopea added 2026-12-22 (34 tools)
+ok(tools.length === 34, `grid tool count is 34, parsed ${tools.length}`);
 ok(!toolIds.includes("id-card-print"), "আইডি কার্ড প্রিন্ট removed (merged into NID scanner)");
 ok(storeSrc.includes('toolId === "id-card-print"') && storeSrc.includes('params.get("template") === "id-card-sheet"'),
   "legacy id-card links redirect to NID scanner");
@@ -121,6 +125,11 @@ ok(toolIds.includes("nid-card-scanner"), "NID scanner present in TOOL_ITEMS (gri
     ok(nidChunk.toLowerCase().includes(term), `NID scanner searchable by "${term}"`);
   }
   ok(!nidChunk.includes("isExpandable"), "NID scanner is a primary (non-expandable) grid tool");
+}
+for (const [id, terms] of [["ocr-text",["ocr","লেখা"]],["gamma-presentation",["gamma","প্রেজেন্টেশন"]],["datawrapper-chart",["datawrapper","চার্ট"]],["cleanup-remove",["cleanup","মুছুন"]],["photopea-editor",["photopea","psd","ফটো এডিটর"]]]) {
+  const chunk = toolChunks.find((c) => c.includes(`id: "${id}"`)) || "";
+  ok(chunk.length > 0, `${id} present in TOOL_ITEMS`);
+  for (const term of terms) ok(chunk.toLowerCase().includes(term), `${id} searchable by "${term}"`);
 }
 ok(homeSrc.includes("{TOOL_ITEMS.length}টি টুল"), "grid count label derives from TOOL_ITEMS (no hardcoded count)");
 ok(serverSrc.includes(".hub-source-hash") && serverSrc.includes("hubSourceHash"),

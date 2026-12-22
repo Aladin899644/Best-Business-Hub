@@ -15,6 +15,10 @@ const AIPhotoStudioModule = lazy(() => import("@/modules/AIPhotoStudio/AIPhotoSt
 const PhotoStudioBDModule = lazy(() => import("@/modules/PhotoStudioBD/PhotoStudioBDModule"));
 const JointPhotoModule = lazy(() => import("@/modules/JointPhoto/JointPhotoModule"));
 const NidScannerModule = lazy(() => import("@/modules/NidScanner/NidScannerModule"));
+const OcrModule = lazy(() => import("@/modules/Ocr/OcrModule"));
+const GammaModule = lazy(() => import("@/modules/Gamma/GammaModule"));
+const DatawrapperModule = lazy(() => import("@/modules/Datawrapper/DatawrapperModule"));
+const CleanupModule = lazy(() => import("@/modules/Cleanup/CleanupModule"));
 const LinkDirectoryModule = lazy(() => import("@/modules/LinkDirectory/LinkDirectoryModule"));
 const CommunityModule = lazy(() => import("@/modules/Community/CommunityModule"));
 const AccountModule = lazy(() => import("@/modules/Account/AccountModule"));
@@ -76,6 +80,14 @@ export function WorkspaceShell() {
         return <JointPhotoModule />;
       case "nid-scanner":
         return <NidScannerModule />;
+      case "ocr":
+        return <OcrModule />;
+      case "gamma":
+        return <GammaModule />;
+      case "datawrapper":
+        return <DatawrapperModule />;
+      case "cleanup":
+        return <CleanupModule />;
       case "links":
         return <LinkDirectoryModule />;
       case "community":

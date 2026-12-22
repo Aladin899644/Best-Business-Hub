@@ -1,0 +1,250 @@
+// OCR / Gamma / Datawrapper / Cleanup / Photopea tests (mock APIs,
+// no network). Server routes via registerHubRoutes with injected
+// fetch fakes; client wiring via source contracts.
+import assert from "node:assert";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import express from "express";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { registerHubRoutes } = require("../lib/hub-routes.js");
+const { composeCleanupInstructions } = require("../lib/ai-photo-prompt.js");
+
+let checks = 0;
+const ok = (cond, msg) => { checks += 1; assert(cond, msg); };
+const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
+const img = "data:image/png;base64," + Buffer.from("x").toString("base64");
+
+async function withServer(deps, fn) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tools-new-"));
+  const app = express();
+  registerHubRoutes(app, {
+    storageDir: tmp,
+    getGeminiClient: () => null,
+    getConfiguredGeminiApiKey: () => "",
+    getSessionUser: () => null,
+    ...deps
+  });
+  const server = app.listen(0);
+  try {
+    await fn(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// OCR: demo key fallback, ben language, parsed text; error + size guard
+{
+  let seenBody = "";
+  await withServer({
+    ocrFetch: async (_url, init) => {
+      seenBody = init.body;
+      return {
+        ok: true,
+        json: async () => ({
+          OCRExitCode: 1,
+          IsErroredOnProcessing: false,
+          ParsedResults: [{ ParsedText: "বাংলা লেখা\nHello" }]
+        })
+      };
+    }
+  }, async (base) => {
+    const status = await (await fetch(`${base}/api/hub/ocr/status`)).json();
+    ok(status.demo === true, "OCR demo mode without env key");
+    const res = await fetch(`${base}/api/hub/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: img, language: "ben", engine: 1, scale: true })
+    });
+    const data = await res.json();
+    ok(res.status === 200 && data.text.includes("বাংলা লেখা"), "OCR returns Bengali text");
+    ok(data.demo === true, "OCR response flags demo");
+    const form = new URLSearchParams(seenBody);
+    ok(form.get("language") === "ben", "OCR sends ben language");
+    ok(form.get("apikey") === "helloworld", "OCR demo key used when env absent");
+    ok(form.get("scale") === "true", "OCR scale option sent");
+    const bad = await fetch(`${base}/api/hub/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: "data:text/plain;base64,eA==" })
+    });
+    ok(bad.status === 400, "OCR rejects non-image/PDF");
+    const big = "data:application/pdf;base64," + "A".repeat(1_500_000);
+    const bigRes = await fetch(`${base}/api/hub/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: big })
+    });
+    ok(bigRes.status === 413, "OCR rejects >1MB with Bengali limit error");
+    ok((await bigRes.json()).error.includes("১ এমবি"), "OCR size error in Bengali");
+  });
+  // Own key from env/deps is used and never echoed.
+  let seenKey = "";
+  await withServer({
+    ocrApiKey: "owner-key-123",
+    ocrFetch: async (_u, init) => {
+      seenKey = new URLSearchParams(init.body).get("apikey");
+      return { ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "x" }] }) };
+    }
+  }, async (base) => {
+    const status = await (await fetch(`${base}/api/hub/ocr/status`)).json();
+    ok(status.demo === false, "OCR not demo with owner key");
+    ok(!JSON.stringify(status).includes("owner-key"), "OCR key never echoed");
+    await fetch(`${base}/api/hub/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: img, language: "eng" })
+    });
+    ok(seenKey === "owner-key-123", "OCR owner key sent upstream only");
+  });
+}
+
+// Gamma: not-configured note; configured create + poll
+{
+  await withServer({}, async (base) => {
+    const status = await (await fetch(`${base}/api/hub/gamma/status`)).json();
+    ok(status.configured === false, "Gamma not configured without key");
+    const res = await fetch(`${base}/api/hub/gamma`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: "x", outline: "y" })
+    });
+    const data = await res.json();
+    ok(res.status === 503 && data.error.includes("GAMMA_API_KEY"), "Gamma Bengali setup note");
+  });
+  const calls = [];
+  await withServer({
+    gammaApiKey: "gamma-key-123",
+    gammaFetch: async (url, init) => {
+      calls.push({ url, init });
+      if (init?.method === "POST") {
+        return { ok: true, json: async () => ({ generationId: "gen1", status: "pending" }) };
+      }
+      return { ok: true, json: async () => ({ status: "completed", gammaUrl: "https://gamma.app/docs/abc" }) };
+    }
+  }, async (base) => {
+    const res = await fetch(`${base}/api/hub/gamma`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: "দোকান", outline: "স্লাইড ১", slideCount: 8 })
+    });
+    const data = await res.json();
+    ok(res.status === 202 && data.generationId === "gen1", "Gamma generation started");
+    ok(!JSON.stringify(data).includes("gamma-key"), "Gamma key never echoed");
+    ok(calls[0].init.headers["x-api-key"] === "gamma-key-123", "Gamma key sent as header upstream");
+    const poll = await (await fetch(`${base}/api/hub/gamma/gen1`)).json();
+    ok(poll.status === "completed" && poll.gammaUrl.includes("gamma.app"), "Gamma poll returns link");
+  });
+}
+
+// Datawrapper: not-configured note; configured create+data+publish
+{
+  await withServer({}, async (base) => {
+    const res = await fetch(`${base}/api/hub/datawrapper`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "x", type: "bar", csv: "label,value\na,1" })
+    });
+    const data = await res.json();
+    ok(res.status === 503 && data.error.includes("DATAWRAPPER_API_TOKEN"), "Datawrapper Bengali setup note");
+  });
+  const calls = [];
+  await withServer({
+    datawrapperToken: "dw-token-123",
+    datawrapperFetch: async (url, init) => {
+      calls.push({ url, init });
+      if (url.endsWith("/v3/charts")) return { ok: true, json: async () => ({ id: "abc12" }) };
+      if (url.endsWith("/data")) return { ok: true, json: async () => ({}) };
+      return { ok: true, json: async () => ({ data: { publicUrl: "https://datawrapper.dwcdn.net/abc12/1/" } }) };
+    }
+  }, async (base) => {
+    const res = await fetch(`${base}/api/hub/datawrapper`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "বিক্রি", type: "bar", csv: "label,value\nজানুয়ারি,120" })
+    });
+    const data = await res.json();
+    ok(res.status === 200 && data.publicUrl.includes("datawrapper"), "Datawrapper publish returns link");
+    ok(data.embed.includes("iframe"), "Datawrapper embed returned");
+    ok(!JSON.stringify(data).includes("dw-token"), "Datawrapper token never echoed");
+    ok(calls.length === 3, "Datawrapper create+data+publish calls");
+    ok(JSON.parse(calls[0].init.body).type === "d3-bars", "Datawrapper bar type mapped");
+  });
+}
+
+// Cleanup: prompt + job with mask debits 2, refund on failure
+{
+  const prompt = composeCleanupInstructions();
+  ok(/mask/i.test(prompt) && /Remove everything inside/i.test(prompt), "cleanup prompt removes masked area");
+  ok(/Preserve everything outside/i.test(prompt), "cleanup prompt preserves rest");
+  let seenInputs = 0;
+  let fail = false;
+  const fakeAi = {
+    interactions: {
+      create: async (req) => {
+        seenInputs = req.input.length;
+        if (fail) throw new Error("boom");
+        return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } };
+      }
+    }
+  };
+  await withServer({ getGeminiClient: () => fakeAi, getConfiguredGeminiApiKey: () => "test" }, async (base) => {
+    const noMask = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "cleanup", imageDataUrl: img, idempotencyKey: "c0" })
+    });
+    ok(noMask.status === 400, "cleanup requires mask");
+    const start = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "cleanup", imageDataUrl: img, maskDataUrl: img, idempotencyKey: "c1" })
+    });
+    const startData = await start.json();
+    ok(start.status === 202 && startData.balance === 23, "cleanup debits 2 coins");
+    const cookie = start.headers.get("set-cookie") || "";
+    await new Promise((r) => setTimeout(r, 100));
+    const poll = await (await fetch(`${base}/api/hub/ai-photo/jobs/${startData.jobId}`, { headers: { cookie } })).json();
+    ok(poll.status === "done" && poll.imageDataUrl, "cleanup job done with image");
+    ok(seenInputs === 3, "cleanup sends photo + mask + prompt");
+    fail = true;
+    const failStart = await (await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ mode: "cleanup", imageDataUrl: img, maskDataUrl: img, idempotencyKey: "c2" })
+    })).json();
+    await new Promise((r) => setTimeout(r, 100));
+    const failPoll = await (await fetch(`${base}/api/hub/ai-photo/jobs/${failStart.jobId}`, { headers: { cookie } })).json();
+    ok(failPoll.status === "error" && failPoll.refunded === true && failPoll.balance === 23, "cleanup failure refunds");
+  });
+}
+
+// Client wiring contracts
+{
+  const ocrSrc = read("src/modules/Ocr/OcrModule.tsx");
+  ok(ocrSrc.includes("OCR.space সার্ভারে পাঠানো হয়"), "OCR privacy note");
+  ok(ocrSrc.includes("OCR_SPACE_API_KEY"), "OCR key setup note");
+  ok(ocrSrc.includes("ocr-text.txt"), "OCR txt download");
+  const gammaSrc = read("src/modules/Gamma/GammaModule.tsx");
+  ok(gammaSrc.includes("https://gamma.app"), "Gamma handoff link");
+  ok(gammaSrc.includes("GAMMA_API_KEY"), "Gamma key setup note");
+  const outlineSrc = read("src/services/gammaOutline.ts");
+  ok(outlineSrc.includes("buildGammaOutline") && outlineSrc.includes("Speaker note"), "Gamma outline builder");
+  const dwSrc = read("src/modules/Datawrapper/DatawrapperModule.tsx");
+  ok(dwSrc.includes("DATAWRAPPER_API_TOKEN"), "Datawrapper token setup note");
+  ok(dwSrc.includes("chart.png") && dwSrc.includes("chart.svg") && dwSrc.includes("chart-data.csv"), "Datawrapper downloads");
+  const chartSrc = read("src/services/chartData.ts");
+  ok(chartSrc.includes("০১২৩৪৫৬৭৮৯"), "chart Bengali digits");
+  const cleanupSrc = read("src/modules/Cleanup/CleanupModule.tsx");
+  ok(cleanupSrc.includes('mode: "cleanup"'), "cleanup AI mode");
+  ok(cleanupSrc.includes("localInpaint"), "cleanup local fallback");
+  ok(cleanupSrc.includes("ফ্রি লোকাল মোছা"), "cleanup fallback labeled");
+  const toolsSrc = read("src/data/tools.ts");
+  ok(toolsSrc.includes("https://www.photopea.com/"), "Photopea external URL");
+  ok(toolsSrc.includes("PSD"), "Photopea PSD description");
+}
+
+console.log(`tools-new: ${checks} checks passed`);
