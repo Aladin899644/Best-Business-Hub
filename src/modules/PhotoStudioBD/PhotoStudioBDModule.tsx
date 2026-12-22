@@ -473,7 +473,7 @@ export default function PhotoStudioBDModule() {
         },
         onStatus: (label) => setPremiumStatus(label),
         onBalance: (balance, transactions) => setCreditsAndTx(balance, transactions),
-        deadlineMs: 90_000
+        deadlineMs: 180_000
       });
       if (!data.imageDataUrl) {
         throw new Error(data.error || "AI ব্যাকগ্রাউন্ড রিমুভ সফল হয়নি। কয়েন ফেরত দেওয়া হয়েছে কিনা ব্যাল্যান্স দেখুন।");

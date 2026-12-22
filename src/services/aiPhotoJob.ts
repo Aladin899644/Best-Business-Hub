@@ -33,13 +33,19 @@ export interface AiJobResult {
   received?: number;
   total?: number;
   stage?: string;
+  attempts?: Array<{ model: string; method: string; status: number; code?: string }>;
   resultChunks?: number;
   resultChars?: number;
   heartbeatAt?: number;
   deadlineAt?: number;
 }
 
-export const AI_JOB_DEADLINE_MS = 150_000;
+// Aligned with server: client 180s > job 170s > drive 160s, so the
+// client never gives up (and falls back) while Gemini + its 429
+// fallback chain still has budget. Live 2026-12-22 premium timed
+// out client-side at ~60-90s (90s caller deadline + 100s drive).
+export const AI_JOB_DEADLINE_MS = 180_000;
+export const AI_DRIVE_DEADLINE_MS = 160_000;
 const START_DEADLINE_MS = 20_000;
 const POLL_DEADLINE_MS = 8_000;
 const POLL_INTERVAL_MS = 2_500;
@@ -337,8 +343,17 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     }
   }, 500);
 
+  // Progress with elapsed seconds, refreshed every second even
+  // while a single drive request is held open.
+  let stageText = "AI সার্ভারে ছবি পাঠানো হচ্ছে...";
+  const emitStatus = () => {
+    const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+    options.onStatus?.(elapsed > 0 ? `${stageText} (${elapsed} সেকেন্ড)` : stageText);
+  };
+  const setStage = (label: string) => { stageText = label; emitStatus(); };
+  const progressTimer = window.setInterval(emitStatus, 1000);
   const work = (async (): Promise<AiJobResult> => {
-    options.onStatus?.("AI সার্ভারে ছবি পাঠানো হচ্ছে...");
+    setStage("AI সার্ভারে ছবি পাঠানো হচ্ছে...");
     const body: Record<string, unknown> = { ...options.body };
     if (!body.idempotencyKey) {
       body.idempotencyKey = `job_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
@@ -349,7 +364,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       const value = body[dataField];
       if (typeof value === "string" && value.startsWith("data:")) {
         body[idField] = await uploadDataUrlChunked(value, (sent, total) => {
-          if (total > 1) options.onStatus?.(`ছবি পাঠানো হচ্ছে... (${sent}/${total})`);
+          if (total > 1) setStage(`ছবি পাঠানো হচ্ছে... (${sent}/${total})`);
         });
         delete body[dataField];
       }
@@ -411,7 +426,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     if (!job.jobId) {
       throw new Error(job.error || "AI কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
     }
-    options.onStatus?.("AI কাজ করছে... একটু অপেক্ষা করুন।");
+    setStage("AI কাজ করছে... একটু অপেক্ষা করুন।");
     const stageLabel = (view: AiJobResult) =>
       view.stage === "processing" ? "AI ছবি তৈরি করছে..."
       : view.stage === "uploaded" ? "ছবি সার্ভারে পৌঁছেছে, AI শুরু হচ্ছে..."
@@ -424,7 +439,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       if (view.imageDataUrl) return view;
       const total = view.resultChunks || 0;
       if (!total) throw new Error("AI ফলাফল পাওয়া যায়নি। ব্যাল্যান্স দেখে আবার চেষ্টা করুন।");
-      options.onStatus?.("ফলাফল নামানো হচ্ছে...");
+      setStage("ফলাফল নামানো হচ্ছে...");
       const parts: string[] = new Array(total).fill("");
       let cursor = 0;
       const worker = async () => {
@@ -443,7 +458,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
             await new Promise((r) => window.setTimeout(r, 400 * (attempt + 1)));
           }
           if (!parts[index]) throw new Error(`ফলাফলের অংশ (${index + 1}/${total}) নামানো যায়নি: ${lastErr}। আবার চেষ্টা করুন।`);
-          options.onStatus?.(`ফলাফল নামানো হচ্ছে... (${parts.filter(Boolean).length}/${total})`);
+          setStage(`ফলাফল নামানো হচ্ছে... (${parts.filter(Boolean).length}/${total})`);
         }
       };
       await Promise.all(Array.from({ length: Math.min(2, total) }, () => worker()));
@@ -456,7 +471,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       try {
         view = await jsonpRequest<AiJobResult>(
           `/api/hub/ai-photo/jobs/${job.jobId}/drive`,
-          Math.min(100_000, Math.max(10_000, remaining())));
+          Math.min(AI_DRIVE_DEADLINE_MS, Math.max(10_000, remaining())));
         driveFailures = 0;
       } catch {
         driveFailures += 1;
@@ -483,9 +498,11 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       }
       if (view.status === "done") return fetchResultChunks(view);
       if (view.status === "error") {
-        throw new Error(`${view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।"} (কোড: ${view.code || view.errorCode || "AI_FAILED"})`);
+        const attemptsText = Array.isArray(view.attempts) && view.attempts.length && !(view.error || "").includes("চেষ্টা:")
+          ? ` (চেষ্টা: ${view.attempts.map((a) => `${a.model}/${a.method} HTTP ${a.status}`).join("; ")})` : "";
+        throw new Error(`${view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।"}${attemptsText} (কোড: ${view.code || view.errorCode || "AI_FAILED"})`);
       }
-      options.onStatus?.(stageLabel(view));
+      setStage(stageLabel(view));
       await new Promise((r) => window.setTimeout(r, 800));
     }
     throw new Error("AI_JOB_DEADLINE");
@@ -500,6 +517,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     throw err;
   } finally {
     window.clearInterval(watchdogTimer);
+    window.clearInterval(progressTimer);
   }
 }
 

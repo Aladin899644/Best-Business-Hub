@@ -822,7 +822,9 @@ async function ocrRun(base, init) {
   ok(tessSrc.includes("__SBH_TESSERACT__"), "Tesseract mock injection point for tests");
   const photoSrc = read("src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx");
   ok(photoSrc.includes("removeBackgroundFreeAI") && photoSrc.includes("কয়েন কাটা হয়নি/ফেরত যাবে"), "premium failure applies free MODNet, honest no-coin label");
-  ok(photoSrc.includes("deadlineMs: 90_000"), "premium server attempt hard deadline 90s");
+  ok(photoSrc.includes("deadlineMs: 180_000"), "premium client deadline 180s aligned over job 170s");
+  ok(read("src/services/aiPhotoJob.ts").includes("AI_JOB_DEADLINE_MS = 180_000") && read("src/services/aiPhotoJob.ts").includes("AI_DRIVE_DEADLINE_MS = 160_000"), "client 180s / drive 160s deadlines");
+  ok(read("src/services/aiPhotoJob.ts").includes("সেকেন্ড") && read("src/services/aiPhotoJob.ts").includes("progressTimer"), "progress stage text with elapsed seconds");
   ok(ocrClient2.includes("/drive"), "OCR client drives server job");
   const jobClient2 = read("src/services/aiPhotoJob.ts");
   ok(jobClient2.includes("/drive") && jobClient2.includes("result-chunk"), "AI client drive + result chunks");

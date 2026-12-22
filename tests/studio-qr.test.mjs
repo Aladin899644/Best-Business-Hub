@@ -492,7 +492,9 @@ try {
     fs.rmSync(routeTmp2, { recursive: true, force: true });
   }
   // Server timeout guard wired (90s race + Bengali timeout error).
-  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 110_000/);
+  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 170_000/);
+  assert.match(hubSrc, /AI_DRIVE_WAIT_MS = 160_000/);
+  assert.match(hubSrc, /AI_GEMINI_PER_MODEL_TIMEOUT_MS = 70_000/);
   assert.match(hubSrc, /Promise\.race/);
 }
 
@@ -570,6 +572,10 @@ try {
     assert.equal(resQ.status, 200, "429 fallback success");
     assert.equal(dataQ.model, "gemini-2.5-flash-image", "429 falls to 2.5 flash image");
     assert.equal(dataQ.balance, 23, "429 fallback debits once (25 -> 23)");
+    assert.deepEqual(dataQ.attempts?.map((a) => [a.model, a.method, a.status]), [
+      ["gemini-3.1-flash-lite-image", "interactions", 429],
+      ["gemini-2.5-flash-image", "generateContent", 200]
+    ], "job view carries model attempts + status codes");
     assert.deepEqual(callsQ, [
       "interactions:gemini-3.1-flash-lite-image",
       "generateContent:gemini-2.5-flash-image"
@@ -606,6 +612,8 @@ try {
     assert.match(dataQ3.error, /সব ইমেজ মডেল এখন রেট-লিমিটে \(429\)/, "exact Bengali all-429 quota error");
     assert.equal(dataQ3.refunded, true, "all-429 refunds");
     assert.equal(dataQ3.balance, 25, "all-429 balance restored 23 -> 25");
+    assert.match(dataQ3.error, /চেষ্টা: .*HTTP 429/, "all-429 error lists model attempts for diagnosis");
+    assert.ok(Array.isArray(dataQ3.attempts) && dataQ3.attempts.every((a) => a.status === 429), "all-429 attempts all 429");
   } finally { serverQ2.close(); fs.rmSync(routeTmpQ2, { recursive: true, force: true }); }
 }
 
