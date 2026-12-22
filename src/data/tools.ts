@@ -423,6 +423,18 @@ export const TOOL_ITEMS: ToolItem[] = [
     targetModule: "google-fonts",
     keywords: ["google fonts", "fonts", "font", "ফন্ট", "বাংলা ফন্ট"],
     badge: "নতুন"
+  },
+  {
+    id: "class-central",
+    title: "Class Central — অনলাইন কোর্স",
+    shortDesc: "বিশ্ববিদ্যালয় ও প্ল্যাটফর্মের ফ্রি/পেইড অনলাইন কোর্স খুঁজুন।",
+    category: "ইউটিলিটি",
+    commandCategory: "tools",
+    iconName: "GraduationCap",
+    actionType: "module",
+    targetModule: "class-central",
+    keywords: ["class central", "course", "online course", "কোর্স", "অনলাইন কোর্স", "শেখা"],
+    badge: "নতুন"
   }
 ];
 

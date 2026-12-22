@@ -20,6 +20,7 @@ const GammaModule = lazy(() => import("@/modules/Gamma/GammaModule"));
 const DatawrapperModule = lazy(() => import("@/modules/Datawrapper/DatawrapperModule"));
 const CleanupModule = lazy(() => import("@/modules/Cleanup/CleanupModule"));
 const GoogleFontsModule = lazy(() => import("@/modules/GoogleFonts/GoogleFontsModule"));
+const ClassCentralModule = lazy(() => import("@/modules/ClassCentral/ClassCentralModule"));
 const LinkDirectoryModule = lazy(() => import("@/modules/LinkDirectory/LinkDirectoryModule"));
 const CommunityModule = lazy(() => import("@/modules/Community/CommunityModule"));
 const AccountModule = lazy(() => import("@/modules/Account/AccountModule"));
@@ -91,6 +92,8 @@ export function WorkspaceShell() {
         return <CleanupModule />;
       case "google-fonts":
         return <GoogleFontsModule />;
+      case "class-central":
+        return <ClassCentralModule />;
       case "links":
         return <LinkDirectoryModule />;
       case "community":

@@ -258,4 +258,11 @@ async function withServer(deps, fn) {
   ok(fontsModule.includes("CSS কপি করুন") && fontsModule.includes("লাইভ প্রিভিউ"), "Google Fonts preview + CSS copy UI");
 }
 
+{
+  const ccSrc = read("src/modules/ClassCentral/ClassCentralModule.tsx");
+  ok(ccSrc.includes("classcentral.com/search?q="), "Class Central search link");
+  ok(ccSrc.includes("ফ্রি সার্টিফিকেট"), "Class Central free certificate guidance");
+  ok(ccSrc.includes('target="_blank"'), "Class Central opens new tab");
+}
+
 console.log(`tools-new: ${checks} checks passed`);

@@ -50,7 +50,7 @@ export function Footer() {
               </li>
               <li>
                 <button type="button" onClick={() => setActiveModule("tools")} className="transition hover:text-[#10b981]">
-                  অনলাইন টুলস (৩৫টি)
+                  অনলাইন টুলস (৩৬টি)
                 </button>
               </li>
               <li>

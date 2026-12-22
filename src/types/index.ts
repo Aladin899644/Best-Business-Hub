@@ -10,6 +10,7 @@ export type ModuleId =
   | "datawrapper"
   | "cleanup"
   | "google-fonts"
+  | "class-central"
   | "links"
   | "community"
   | "account"

@@ -7741,6 +7741,7 @@ app.get([
   "/datawrapper",
   "/cleanup",
   "/google-fonts",
+  "/class-central",
   "/links",
   "/community",
   "/account",

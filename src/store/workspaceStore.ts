@@ -120,6 +120,7 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   datawrapper: "/datawrapper",
   cleanup: "/cleanup",
   "google-fonts": "/google-fonts",
+  "class-central": "/class-central",
   links: "/links",
   community: "/community",
   account: "/account",
