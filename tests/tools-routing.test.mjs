@@ -59,7 +59,7 @@ const moduleIdBlock = typesSrc.slice(typesSrc.indexOf("export type ModuleId"), t
 const moduleIds = all(moduleIdBlock, /"([^"]+)"/g);
 ok(moduleIds.length >= 10, `parsed ModuleIds: ${moduleIds.join(",")}`);
 const modulePaths = {};
-for (const m of storeSrc.matchAll(/"?([a-z-]+)"?: "(\/[a-z-]+)"/g)) modulePaths[m[1]] = m[2];
+for (const m of storeSrc.matchAll(/"?([a-z0-9-]+)"?: "(\/[a-z0-9-]+)"/g)) modulePaths[m[1]] = m[2];
 const pathValues = moduleIds.map((id) => modulePaths[id]);
 ok(pathValues.every(Boolean), `every ModuleId has a MODULE_PATHS entry: ${JSON.stringify(modulePaths)}`);
 ok(new Set(pathValues).size === pathValues.length, "duplicate module URL paths");

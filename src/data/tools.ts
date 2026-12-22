@@ -53,14 +53,13 @@ export const TOOL_ITEMS: ToolItem[] = [
   {
     id: "a4-print-copy",
     title: "A4 প্রিন্ট কপি",
-    shortDesc: "যে কোনো তথ্য ও বিবরণ পরিষ্কার A4 পেজে সাজিয়ে প্রিন্ট করুন।",
+    shortDesc: "ছবি বা ডকুমেন্টের ছবি A4 পেজে ১–১২ কপি সাজিয়ে প্রিন্ট/PDF করুন।",
     category: "ফটো ও প্রিন্ট",
     commandCategory: "tools",
     iconName: "Printer",
-    actionType: "doc-generator",
-    docTemplateId: "a4-print-note",
-    isUnofficialHelper: true,
-    keywords: ["a4", "print", "copy", "প্রিন্ট"]
+    actionType: "module",
+    targetModule: "a4-print-copy",
+    keywords: ["a4", "print", "copy", "photo print", "document print", "প্রিন্ট", "কপি", "ছবি প্রিন্ট"]
   },
   {
     id: "nid-print-helper",
@@ -545,20 +544,6 @@ export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
     ],
     renderHeading: (d) => d.certTitle || "সার্টিফিকেট / প্রশংসাপত্র",
     renderSubheading: (d) => d.orgName || "প্রতিষ্ঠানের নাম"
-  },
-  "a4-print-note": {
-    id: "a4-print-note",
-    title: "A4 প্রিন্ট কপি",
-    subtitle: "যেকোনো লেখা, তালিকা বা বিজ্ঞপ্তি পরিষ্কার A4 পেজে প্রিন্ট করুন",
-    unofficialNote: "সরাসরি ব্রাউজার প্রিন্ট দিয়ে PDF হিসেবেও সংরক্ষণ করা যাবে।",
-    fields: [
-      { key: "heading", label: "শিরোনাম", type: "text", placeholder: "বিজ্ঞপ্তি / তালিকা / তথ্য শীট", required: true },
-      { key: "date", label: "তারিখ", type: "date" },
-      { key: "body", label: "মূল বিবরণ", type: "textarea", placeholder: "আপনার প্রয়োজনীয় বাংলা বা ইংরেজি লেখা এখানে দিন...", required: true },
-      { key: "footer", label: "ফুটার / যোগাযোগ (ঐচ্ছিক)", type: "text" }
-    ],
-    renderHeading: (d) => d.heading || "A4 প্রিন্ট নোট",
-    renderSubheading: (d) => d.date || "প্রিন্ট উপযোগী A4 শীট"
   },
   "nid-info-draft": {
     id: "nid-info-draft",

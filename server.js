@@ -7740,6 +7740,7 @@ app.get([
   "/photo-studio",
   "/joint-photo",
   "/nid-scanner",
+  "/a4-print-copy",
   "/ocr",
   "/gamma",
   "/datawrapper",

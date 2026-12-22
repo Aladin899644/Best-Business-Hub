@@ -15,6 +15,7 @@ const AIPhotoStudioModule = lazy(() => import("@/modules/AIPhotoStudio/AIPhotoSt
 const PhotoStudioBDModule = lazy(() => import("@/modules/PhotoStudioBD/PhotoStudioBDModule"));
 const JointPhotoModule = lazy(() => import("@/modules/JointPhoto/JointPhotoModule"));
 const NidScannerModule = lazy(() => import("@/modules/NidScanner/NidScannerModule"));
+const A4PrintCopyModule = lazy(() => import("@/modules/A4PrintCopy/A4PrintCopyModule"));
 const OcrModule = lazy(() => import("@/modules/Ocr/OcrModule"));
 const GammaModule = lazy(() => import("@/modules/Gamma/GammaModule"));
 const DatawrapperModule = lazy(() => import("@/modules/Datawrapper/DatawrapperModule"));
@@ -82,6 +83,8 @@ export function WorkspaceShell() {
         return <JointPhotoModule />;
       case "nid-scanner":
         return <NidScannerModule />;
+      case "a4-print-copy":
+        return <A4PrintCopyModule />;
       case "ocr":
         return <OcrModule />;
       case "gamma":

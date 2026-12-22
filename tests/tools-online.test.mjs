@@ -54,7 +54,7 @@ check("merged keywords kept on the surviving merge/info entries", () => {
 });
 
 check("every docTemplateId in TOOL_ITEMS exists in DOCUMENT_TEMPLATES", () => {
-  assert.ok(docTemplateIds.length >= 15);
+  assert.ok(docTemplateIds.length >= 14); // a4-print-note became a module 2026-12-22
   for (const id of docTemplateIds) {
     assert.ok(templateIds.includes(id), `missing template: ${id}`);
   }

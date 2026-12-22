@@ -115,6 +115,7 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   "photo-studio": "/photo-studio",
   "joint-photo": "/joint-photo",
   "nid-scanner": "/nid-scanner",
+  "a4-print-copy": "/a4-print-copy",
   ocr: "/ocr",
   gamma: "/gamma",
   datawrapper: "/datawrapper",
@@ -188,6 +189,9 @@ export function parseHubLocation(pathname: string, search: string): HubRoute {
   const toolId = params.get("tool");
   // Legacy redirect: আইডি কার্ড প্রিন্ট merged into NID scanner
   // (2026-12-21) — old ?tool=/ ?template= links land on the scanner.
+  if (params.get("template") === "a4-print-note") {
+    return { module: "a4-print-copy", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
   if (toolId === "id-card-print" || params.get("template") === "id-card-sheet") {
     return { module: "nid-scanner", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
   }
