@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, FileSearch, Loader2, RotateCcw, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
+import { jsonpRequest, withDeadline } from "@/services/aiPhotoJob";
 
 const MAX_BYTES = 1024 * 1024; // OCR.space free limit
 
@@ -13,30 +14,55 @@ async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-/** Compress images under the 1MB OCR limit; PDFs pass through. */
+/** Compress images safely under the 1MB OCR limit; PDFs pass through.
+ * Live 2026-12-22 a 2.16MB photo spun >120s: always re-encode
+ * images over ~700KB down to <=900KB binary before upload. */
+const TARGET_BYTES = 900 * 1024;
 async function prepareUpload(file: File): Promise<string> {
   const dataUrl = await fileToDataUrl(file);
-  if (file.type === "application/pdf" || file.size <= MAX_BYTES) return dataUrl;
+  if (file.type === "application/pdf") {
+    if (file.size > MAX_BYTES) throw new Error("PDFটি ১ এমবির বেশি। OCR.space ফ্রি সীমা ১ এমবি — ছোট PDF দিন।");
+    return dataUrl;
+  }
+  if (file.size <= 700 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type)) return dataUrl;
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
     i.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
     i.src = dataUrl;
   });
-  for (const maxEdge of [2200, 1800, 1400, 1100]) {
-    const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) break;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const out = canvas.toDataURL("image/jpeg", 0.85);
-    if (out.length * 0.75 <= MAX_BYTES) return out;
+  for (const maxEdge of [2200, 1800, 1500, 1200, 1000, 850]) {
+    for (const quality of [0.85, 0.75, 0.65]) {
+      const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) break;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = canvas.toDataURL("image/jpeg", quality);
+      if (out.length * 0.75 <= TARGET_BYTES) return out;
+    }
   }
   throw new Error("ছবিটি অনেক বড়। ১ এমবির ছোট ছবি দিন।");
+}
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) return null;
+  try {
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: match[1] });
+  } catch { return null; }
+}
+
+interface OcrJobView {
+  ok?: boolean; jobId?: string; status?: string; text?: string;
+  warning?: string; demo?: boolean; error?: string;
 }
 
 export default function OcrModule() {
@@ -52,6 +78,7 @@ export default function OcrModule() {
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<boolean | null>(null);
+  const [preparedKb, setPreparedKb] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -83,6 +110,7 @@ export default function OcrModule() {
     try {
       const prepared = await prepareUpload(file);
       setDataUrl(prepared);
+      setPreparedKb(Math.round(prepared.length * 0.75 / 1024));
       setFileName(file.name);
       setPreviewUrl(file.type.startsWith("image/") ? prepared : "");
       setText("");
@@ -98,30 +126,66 @@ export default function OcrModule() {
     }
     setBusy(true);
     setError("");
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 75_000);
+    const startedAt = Date.now();
+    const DEADLINE_MS = 65_000; // server OCR timeout is 45s
     try {
-      const res = await fetch("/api/hub/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        signal: controller.signal,
-        body: JSON.stringify({ fileDataUrl: dataUrl, language, engine, scale, isTable })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (typeof data.demo === "boolean") setDemo(data.demo);
-      if (!res.ok) throw new Error(data.error || "লেখা পড়া যায়নি। আবার চেষ্টা করুন।");
-      setText(String(data.text || ""));
-      if (data.warning) pushToast("warning", data.warning);
+      // Multipart simple-request start (binary file), then poll a
+      // simple GET with JSONP fallback — one long-held JSON POST
+      // spun >120s live in the applet proxy (2026-12-22).
+      const blob = dataUrlToBlob(dataUrl);
+      if (!blob) throw new Error("ফাইলটি পড়া যায়নি। আবার আপলোড করুন।");
+      if (blob.size > MAX_BYTES) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
+      const form = new FormData();
+      form.append("file", blob, fileName || "ocr-upload.jpg");
+      form.append("language", language);
+      form.append("engine", String(engine));
+      form.append("scale", String(scale));
+      form.append("isTable", String(isTable));
+      let startData: OcrJobView;
+      try {
+        const res = await withDeadline(
+          fetch("/api/hub/ocr", { method: "POST", credentials: "same-origin", body: form }),
+          20_000, "FETCH_TIMEOUT"
+        );
+        const textBody = await res.text().catch(() => "");
+        try { startData = JSON.parse(textBody) as OcrJobView; } catch { startData = {}; }
+        if (res.status >= 400) {
+          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (HTTP ${res.status})। আবার চেষ্টা করুন।`);
+        }
+      } catch (err) {
+        if ((err as Error).message === "FETCH_TIMEOUT") {
+          throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে। আবার চেষ্টা করুন।");
+        }
+        throw err;
+      }
+      if (!startData.jobId) throw new Error(startData.error || "OCR কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
+      const pollUrl = `/api/hub/ocr/jobs/${startData.jobId}`;
+      let view: OcrJobView | null = null;
+      while (Date.now() - startedAt < DEADLINE_MS) {
+        await new Promise((r) => window.setTimeout(r, 2000));
+        view = null;
+        try {
+          const res = await withDeadline(fetch(pollUrl, { credentials: "same-origin" }), 8_000, "FETCH_TIMEOUT");
+          view = (await res.json().catch(() => null)) as OcrJobView | null;
+        } catch {
+          try { view = await jsonpRequest<OcrJobView>(pollUrl, 8_000); } catch { view = null; }
+        }
+        if (!view) continue;
+        if (view.status === "done") break;
+        if (view.status === "error") throw new Error(view.error || "লেখা পড়া যায়নি। আবার চেষ্টা করুন।");
+      }
+      if (!view || view.status !== "done") {
+        throw new Error("OCR-এ বেশি সময় লেগেছে, তাই অপেক্ষা বন্ধ করা হয়েছে। ছোট/পরিষ্কার ফাইল দিয়ে আবার চেষ্টা করুন।");
+      }
+      if (typeof view.demo === "boolean") setDemo(view.demo);
+      setText(String(view.text || ""));
+      if (view.warning) pushToast("warning", view.warning);
       else pushToast("success", "লেখা বের করা হয়েছে!");
     } catch (err) {
-      const msg = (err as Error).name === "AbortError"
-        ? "OCR-এ বেশি সময় লেগেছে। ছোট ফাইল দিয়ে আবার চেষ্টা করুন।"
-        : (err as Error).message || "OCR সার্ভারের সাথে সংযোগ করা যায়নি।";
+      const msg = (err as Error).message || "OCR সার্ভারের সাথে সংযোগ করা যায়নি। আবার চেষ্টা করুন।";
       setError(msg);
       pushToast("error", msg);
     } finally {
-      window.clearTimeout(timer);
       setBusy(false);
     }
   };
@@ -180,7 +244,7 @@ export default function OcrModule() {
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#334155] px-4 py-8 text-sm text-[#cbd5e1] transition hover:border-[#10b981]/60"
           >
             <Upload className="h-5 w-5 text-[#10b981]" />
-            {fileName || "ছবি বা PDF আপলোড করুন (সর্বোচ্চ ১ এমবি)"}
+            {fileName ? `${fileName} (${preparedKb} KB পাঠানো হবে)` : "ছবি বা PDF আপলোড করুন (ছবি নিজে থেকে ১ এমবির নিচে কমপ্রেস হবে)"}
           </button>
           {previewUrl && (
             <img src={previewUrl} alt="আপলোড করা ছবি" className="max-h-64 w-full rounded-lg object-contain" />

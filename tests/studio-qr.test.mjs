@@ -180,7 +180,7 @@ assert.ok(modalSrc.indexOf('attempt("get")') < modalSrc.indexOf('attempt("post")
   "plain GET create must be attempted before POST fallback");
 // Server: My QR API excluded from gzip; owner resolution wired to the
 // real in-memory workspace session lookup (bounded, synchronous).
-assert.match(serverSrc, /startsWith\("\/api\/hub\/myqr\/"\)/);
+assert.match(serverSrc, /startsWith\("\/api\/hub\/"\)/);
 assert.match(serverSrc, /resolveWorkspaceSession\(match\[1\]\)/);
 assert.ok(!serverSrc.includes("getWorkspaceSession"), "dead getWorkspaceSession call removed");
 // Gateway security-state save must be async: it runs on the /api

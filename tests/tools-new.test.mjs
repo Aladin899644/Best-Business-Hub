@@ -36,6 +36,23 @@ async function withServer(deps, fn) {
   }
 }
 
+
+// OCR is an async job: POST starts (202), poll GET until done/error.
+async function ocrRun(base, init) {
+  const res = await fetch(`${base}/api/hub/ocr`, init);
+  const start = await res.json();
+  const cookie = res.headers.get("set-cookie") || "";
+  if (!start.jobId) return { status: res.status, data: start, cookie };
+  for (let i = 0; i < 50; i += 1) {
+    const poll = await fetch(`${base}/api/hub/ocr/jobs/${start.jobId}`, { headers: { cookie } });
+    const data = await poll.json();
+    if (data.status === "done") return { status: 200, data, cookie, startStatus: res.status };
+    if (data.status === "error") return { status: 502, data, cookie, startStatus: res.status };
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error("OCR job never settled");
+}
+
 // OCR: demo key fallback, ben language, parsed text; error + size guard
 {
   let seenBody = "";
@@ -54,32 +71,32 @@ async function withServer(deps, fn) {
   }, async (base) => {
     const status = await (await fetch(`${base}/api/hub/ocr/status`)).json();
     ok(status.demo === true, "OCR demo mode without env key");
-    const res = await fetch(`${base}/api/hub/ocr`, {
+    const { status: ocrStatus, data, startStatus } = await ocrRun(base, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileDataUrl: img, language: "ben", engine: 1, scale: true })
     });
-    const data = await res.json();
-    ok(res.status === 200 && data.text.includes("বাংলা লেখা"), "OCR returns Bengali text");
+    ok(startStatus === 202, "OCR start answers 202 immediately (async job)");
+    ok(ocrStatus === 200 && data.text.includes("বাংলা লেখা"), "OCR returns Bengali text");
     ok(data.demo === true, "OCR response flags demo");
     const form = new URLSearchParams(seenBody);
     ok(form.get("language") === "ben", "OCR sends ben language");
     ok(form.get("apikey") === "helloworld", "OCR demo key used when env absent");
     ok(form.get("scale") === "true", "OCR scale option sent");
-    const bad = await fetch(`${base}/api/hub/ocr`, {
+    const bad = await ocrRun(base, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileDataUrl: "data:text/plain;base64,eA==" })
     });
-    ok(bad.status === 400, "OCR rejects non-image/PDF");
+    ok(bad.status === 502 && bad.data.error.includes("JPG"), "OCR rejects non-image/PDF with Bengali error");
     const big = "data:application/pdf;base64," + "A".repeat(1_500_000);
-    const bigRes = await fetch(`${base}/api/hub/ocr`, {
+    const bigRes = await ocrRun(base, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileDataUrl: big })
     });
-    ok(bigRes.status === 413, "OCR rejects >1MB with Bengali limit error");
-    ok((await bigRes.json()).error.includes("১ এমবি"), "OCR size error in Bengali");
+    ok(bigRes.status === 502, "OCR >1MB job errors instead of hanging");
+    ok(bigRes.data.error.includes("১ এমবি"), "OCR size error in Bengali");
   });
   // Own key from env/deps is used and never echoed.
   let seenKey = "";
@@ -93,7 +110,7 @@ async function withServer(deps, fn) {
     const status = await (await fetch(`${base}/api/hub/ocr/status`)).json();
     ok(status.demo === false, "OCR not demo with owner key");
     ok(!JSON.stringify(status).includes("owner-key"), "OCR key never echoed");
-    await fetch(`${base}/api/hub/ocr`, {
+    await ocrRun(base, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileDataUrl: img, language: "eng" })
@@ -263,6 +280,79 @@ async function withServer(deps, fn) {
   ok(ccSrc.includes("classcentral.com/search?q="), "Class Central search link");
   ok(ccSrc.includes("ফ্রি সার্টিফিকেট"), "Class Central free certificate guidance");
   ok(ccSrc.includes('target="_blank"'), "Class Central opens new tab");
+}
+
+
+// Transport fix 2026-12-22: multipart simple-request starts for AI
+// jobs + OCR, text/plain fallback, OCR timeout, gzip exclusion.
+{
+  await withServer({
+    getGeminiClient: () => ({
+      interactions: { create: async () => ({ output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } }) }
+    }),
+    getConfiguredGeminiApiKey: () => "test",
+    ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "multipart লেখা" }] }) })
+  }, async (base) => {
+    const form = new FormData();
+    form.append("mode", "bg-remove");
+    form.append("bgColor", "#ffffff");
+    form.append("idempotencyKey", "mp1");
+    form.append("image", new Blob([Buffer.from("x")], { type: "image/png" }), "photo.png");
+    const startRes = await fetch(`${base}/api/hub/ai-photo/jobs`, { method: "POST", body: form });
+    const start = await startRes.json();
+    ok(startRes.status === 202 && start.jobId, "AI job multipart start accepted");
+    ok(start.balance === 23, "AI job multipart debits 2");
+    const cookie = startRes.headers.get("set-cookie") || "";
+    await new Promise((r) => setTimeout(r, 80));
+    const poll = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}`, { headers: { cookie } })).json();
+    ok(poll.status === "done" && poll.imageDataUrl, "AI job multipart poll done");
+    // text/plain JSON fallback (also a simple request)
+    const tpRes = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8", cookie },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "tp1" })
+    });
+    ok(tpRes.status === 202, "AI job text/plain start accepted");
+    // OCR multipart
+    const oform = new FormData();
+    oform.append("file", new Blob([Buffer.from("x")], { type: "image/png" }), "scan.png");
+    oform.append("language", "ben");
+    oform.append("engine", "1");
+    oform.append("scale", "true");
+    oform.append("isTable", "false");
+    const ocr = await ocrRun(base, { method: "POST", body: oform });
+    ok(ocr.data.text.includes("multipart"), "OCR multipart returns text");
+    // Oversize body: JSON Bengali 413, not HTML
+    const huge = await fetch(`${base}/api/hub/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: "A".repeat(3_500_000)
+    });
+    ok(huge.status === 413, "oversize OCR body 413");
+    ok((await huge.json()).error.includes("বড়"), "oversize error Bengali JSON");
+  });
+  // OCR upstream hang -> 45s server timeout (injected short) Bengali error
+  await withServer({
+    ocrTimeoutMs: 200,
+    ocrFetch: () => new Promise(() => {})
+  }, async (base) => {
+    const t0 = Date.now();
+    const ocr = await ocrRun(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: img, language: "ben" })
+    });
+    ok(Date.now() - t0 < 5000, "OCR timeout settles quickly in test");
+    ok(ocr.data.error.includes("বেশি সময়"), "OCR timeout Bengali error");
+  });
+  const serverSrc = read("server.js");
+  ok(serverSrc.includes('req.path.startsWith("/api/hub/")'), "hub API excluded from gzip");
+  const jobClient = read("src/services/aiPhotoJob.ts");
+  ok(jobClient.includes("buildJobForm") && jobClient.includes("text/plain"), "AI client multipart + text fallback");
+  ok(jobClient.includes("HTTP ${start.status}"), "AI client diagnostic HTTP error");
+  const ocrClient = read("src/modules/Ocr/OcrModule.tsx");
+  ok(ocrClient.includes("TARGET_BYTES") && ocrClient.includes("/api/hub/ocr/jobs/"), "OCR client compresses + polls job");
+  ok(ocrClient.includes("DEADLINE_MS = 65_000"), "OCR client hard deadline");
 }
 
 console.log(`tools-new: ${checks} checks passed`);

@@ -36,7 +36,7 @@ const POLL_INTERVAL_MS = 2_500;
 
 let jsonpCounter = 0;
 
-function jsonpRequest<T>(url: string, timeoutMs: number): Promise<T> {
+export function jsonpRequest<T>(url: string, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     jsonpCounter += 1;
     const callbackName = `__sbhAiJobCb${Date.now().toString(36)}_${jsonpCounter}`;
@@ -76,7 +76,7 @@ function jsonpRequest<T>(url: string, timeoutMs: number): Promise<T> {
 
 // Race a promise against a hard deadline. Unlike AbortController
 // alone, this settles the UI even if the underlying fetch never does.
-function withDeadline<T>(promise: Promise<T>, ms: number, code: string): Promise<T> {
+export function withDeadline<T>(promise: Promise<T>, ms: number, code: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => reject(new Error(code)), ms);
     promise.then(
@@ -96,7 +96,13 @@ async function fetchJson(url: string, init: RequestInit, deadlineMs: number): Pr
     try { controller.abort(); } catch { /* noop */ }
     throw err;
   });
-  const data = (await withDeadline(res.json().catch(() => ({})), deadlineMs, "FETCH_TIMEOUT")) as AiJobResult;
+  const text = await withDeadline(res.text().catch(() => ""), deadlineMs, "FETCH_TIMEOUT");
+  let data: AiJobResult = {};
+  try { data = JSON.parse(text) as AiJobResult; } catch { data = {}; }
+  if (!data || typeof data !== "object") data = {};
+  if (res.status >= 400 && !data.error) {
+    data.error = `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (HTTP ${res.status})। আবার চেষ্টা করুন।`;
+  }
   return { status: res.status, data };
 }
 
@@ -123,6 +129,41 @@ export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quali
   } catch {
     return dataUrl;
   }
+}
+
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) return null;
+  try {
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: match[1] });
+  } catch { return null; }
+}
+
+/**
+ * Multipart simple-request start: binary image, no custom headers,
+ * no CORS preflight. Live 2026-12-22 the application/json base64
+ * POST failed within seconds in the applet proxy (balance
+ * unchanged = request never debited); My QR evidence showed simple
+ * requests behave like navigation there.
+ */
+function buildJobForm(body: Record<string, unknown>): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(body)) {
+    if (value === undefined || value === null) continue;
+    if ((key === "imageDataUrl" || key === "maskDataUrl") && typeof value === "string") {
+      const blob = dataUrlToBlob(value);
+      if (blob) {
+        form.append(key === "imageDataUrl" ? "image" : "mask", blob, key === "imageDataUrl" ? "photo.jpg" : "mask.png");
+        continue;
+      }
+    }
+    form.append(key, String(value));
+  }
+  return form;
 }
 
 export interface RunAiJobOptions {
@@ -155,19 +196,39 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
 
   const work = (async (): Promise<AiJobResult> => {
     options.onStatus?.("AI সার্ভারে ছবি পাঠানো হচ্ছে...");
-    let start: { status: number; data: AiJobResult };
-    try {
-      start = await fetchJson(
-        "/api/hub/ai-photo/jobs",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(options.body)
-        },
-        Math.min(START_DEADLINE_MS, Math.max(5_000, remaining()))
-      );
-    } catch {
-      throw new Error("সার্ভারে কাজ শুরু করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।");
+    const body: Record<string, unknown> = { ...options.body };
+    if (!body.idempotencyKey) {
+      body.idempotencyKey = `job_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    const startDeadline = () => Math.min(START_DEADLINE_MS, Math.max(5_000, remaining()));
+    let start: { status: number; data: AiJobResult } | null = null;
+    let startNetworkError = "";
+    // Attempt 1: multipart simple request (binary image).
+    // Attempt 2 (only on transport failure, same idempotency key so
+    // no double debit): text/plain JSON, also a simple request.
+    for (const attempt of ["multipart", "text"] as const) {
+      try {
+        start = await fetchJson(
+          "/api/hub/ai-photo/jobs",
+          attempt === "multipart"
+            ? { method: "POST", body: buildJobForm(body) }
+            : { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(body) },
+          startDeadline()
+        );
+        break;
+      } catch (err) {
+        startNetworkError = (err as Error).message || "NETWORK";
+        start = null;
+      }
+    }
+    if (!start) {
+      const why = startNetworkError === "FETCH_TIMEOUT"
+        ? "সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে"
+        : "সার্ভারের সাথে সংযোগ করা যায়নি";
+      throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
+    }
+    if (start.status >= 400) {
+      throw new Error(start.data.error || `সার্ভার কাজ শুরু করতে পারেনি (HTTP ${start.status})। আবার চেষ্টা করুন।`);
     }
     const job = start.data;
     if (typeof job.balance === "number" && Array.isArray(job.transactions)) {

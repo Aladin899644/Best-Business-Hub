@@ -26,10 +26,11 @@ app.use((req, res, next) => {
   if (req.method === "HEAD" || req.headers.range) return next();
   const ae = String(req.headers["accept-encoding"] || "");
   if (!/\bgzip\b/i.test(ae)) return next();
-  // My QR API responses are tiny JSON / photos: never gzip them, so a
+  // Hub API responses (My QR, AI jobs, OCR) are small JSON: never
+  // gzip them (live 2026-12-22 job-start/OCR stalls), so a
   // 201 + Set-Cookie response always ends immediately (round-4
   // timeout diagnosis, 2026-12-21).
-  if (req.path.startsWith("/api/cloud/") || req.path.startsWith("/api/admin/export-zip") || req.path.startsWith("/api/workspace/stream") || req.path.startsWith("/api/hub/myqr/")) {
+  if (req.path.startsWith("/api/cloud/") || req.path.startsWith("/api/admin/export-zip") || req.path.startsWith("/api/workspace/stream") || req.path.startsWith("/api/hub/")) {
     return next();
   }
   const origWrite = res.write.bind(res);
