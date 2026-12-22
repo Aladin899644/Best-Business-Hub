@@ -469,4 +469,29 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
     "brush canvas pointer painting (mouse+touch)");
 }
 
+
+{
+  // Alpha closing fills a 2px sleeve notch, keeps silhouette + pocket.
+  const W = 60, H = 60;
+  const alpha = new Float32Array(W * H).fill(0);
+  for (let y = 10; y < 50; y++) for (let x = 15; x < 45; x++) alpha[y * W + x] = 1;
+  for (let y = 28; y < 32; y++) for (let x = 43; x < 45; x++) alpha[y * W + x] = 0; // notch
+  for (let y = 20; y < 40; y++) for (let x = 20; x < 30; x++) alpha[y * W + x] = 0; // big pocket
+  const closed = refine.closeAlpha(alpha, W, H);
+  ok(closed[30 * W + 44] > 0.9, "closing fills sleeve notch");
+  ok(closed[30 * W + 25] < 0.1, "closing does not fill large pocket");
+  ok(closed[30 * W + 46] < 0.1, "closing does not grow silhouette");
+  ok(bgSrc.includes("closeAlpha(alphaFull, w, h)"), "closing wired in composite");
+}
+{
+  // Premium AI bg-remove UI wiring in Photo Studio BD.
+  ok(studioSrc.includes("AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ"), "premium Bengali label present");
+  ok(studioSrc.includes('mode: "bg-remove"'), "premium posts bg-remove mode");
+  ok(studioSrc.includes("/api/hub/ai-photo/process"), "premium uses server endpoint");
+  ok(studioSrc.includes("premiumCost") && studioSrc.includes("AI Coin"), "premium coin cost shown");
+  ok(studioSrc.includes("স্বচ্ছ (Transparent) PNG লাগলে"), "transparent note points to free mode");
+  ok(studioSrc.includes("AbortController") && studioSrc.includes("120_000"), "premium client timeout");
+  ok(studioSrc.includes("setCreditsAndTx(data.balance"), "premium updates coin balance");
+}
+
 console.log(`tools-photo: ${n} checks passed`);

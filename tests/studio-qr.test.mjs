@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { MyQrStore, detectImageMime, MAX_PHOTOS, MAX_PHOTO_BYTES } = require("../lib/myqr-sessions.js");
-const { composeAiInstructions, sanitizeInstructions } = require("../lib/ai-photo-prompt.js");
+const { composeAiInstructions, sanitizeInstructions, composeBgRemoveInstructions, sanitizeBgColor } = require("../lib/ai-photo-prompt.js");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-test-"));
 let now = 1_700_000_000_000;
@@ -421,6 +421,79 @@ try {
 } finally {
   server.close();
   fs.rmSync(routeTmp, { recursive: true, force: true });
+}
+
+
+// Premium bg-remove prompt: pockets, preserve person, solid color, no beautify
+{
+  const bgPrompt = composeBgRemoveInstructions({ bgColor: "#BFE3FF" });
+  assert.match(bgPrompt, /#bfe3ff/, "bg-remove uses selected solid color");
+  assert.match(bgPrompt, /enclosed background pockets/i, "bg-remove prompt names arm/torso pockets");
+  assert.match(bgPrompt, /between the arms and the torso/i);
+  assert.match(bgPrompt, /same face/i, "bg-remove preserves identity");
+  assert.match(bgPrompt, /Do not beautify/i, "bg-remove forbids beautify/change");
+  assert.match(bgPrompt, /no ragged notches/i, "bg-remove demands clean sleeve edges");
+  assert.equal(sanitizeBgColor("red;evil"), "#ffffff", "invalid bg color falls back to white");
+  assert.equal(sanitizeBgColor(""), "#ffffff");
+}
+
+// Premium bg-remove route: 2-coin debit, prompt sent, refund on failure
+{
+  const routeTmp2 = fs.mkdtempSync(path.join(os.tmpdir(), "bgremove-route-"));
+  let seenPrompt = "";
+  let failNext = false;
+  const fakeAi = {
+    interactions: {
+      create: async (req) => {
+        seenPrompt = req.input[1].text;
+        if (failNext) throw new Error("boom");
+        return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } };
+      }
+    }
+  };
+  const app2 = express();
+  registerHubRoutes(app2, {
+    storageDir: routeTmp2,
+    getGeminiClient: () => fakeAi,
+    getConfiguredGeminiApiKey: () => "test",
+    getSessionUser: () => null
+  });
+  const server2 = app2.listen(0);
+  try {
+    const base2 = `http://127.0.0.1:${server2.address().port}`;
+    const status = await (await fetch(`${base2}/api/hub/ai-photo/status`)).json();
+    assert.equal(status.costs.bgRemove, 2, "status exposes bgRemove cost 2");
+    const img = "data:image/png;base64," + Buffer.from("x").toString("base64");
+    const okRes = await fetch(`${base2}/api/hub/ai-photo/process`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "bg1" })
+    });
+    const okData = await okRes.json();
+    assert.equal(okRes.status, 200, "bg-remove success");
+    assert.equal(okData.cost, 2, "bg-remove costs 2 coins");
+    assert.equal(okData.balance, 23, "2 coins debited from 25 starter");
+    assert.ok(okData.imageDataUrl.startsWith("data:image/png;base64,"));
+    assert.match(seenPrompt, /enclosed background pockets/i, "route sends pocket prompt");
+    const cookie2 = okRes.headers.get("set-cookie") || "";
+    failNext = true;
+    const failRes = await fetch(`${base2}/api/hub/ai-photo/process`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookie2 },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "bg2" })
+    });
+    const failData = await failRes.json();
+    assert.equal(failRes.status, 502, "bg-remove failure status");
+    assert.equal(failData.refunded, true, "bg-remove failure refunds");
+    assert.equal(failData.balance, 23, "balance restored after refund");
+    assert.match(failData.error, /ফেরত/, "Bengali refund error");
+  } finally {
+    server2.close();
+    fs.rmSync(routeTmp2, { recursive: true, force: true });
+  }
+  // Server timeout guard wired (90s race + Bengali timeout error).
+  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 90_000/);
+  assert.match(hubSrc, /Promise\.race/);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

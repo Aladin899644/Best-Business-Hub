@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckSquare,
+  Coins,
   Download,
   Eraser,
   FileDown,
@@ -149,6 +150,8 @@ export default function PhotoStudioBDModule() {
   const updateSettingsRaw = useWorkspaceStore((s) => s.updatePhotoSettings);
   const resetSettingsRaw = useWorkspaceStore((s) => s.resetPhotoSettings);
   const pushToast = useWorkspaceStore((s) => s.pushToast);
+  const credits = useWorkspaceStore((s) => s.credits);
+  const setCreditsAndTx = useWorkspaceStore((s) => s.setCreditsAndTx);
 
   const previewRef = useRef<HTMLCanvasElement>(null);
   const sheetPreviewRef = useRef<HTMLCanvasElement>(null);
@@ -173,6 +176,14 @@ export default function PhotoStudioBDModule() {
   const brushCanvasRef = useRef<HTMLCanvasElement>(null);
   const brushPaintingRef = useRef(false);
   const brushLastRef = useRef<{ x: number; y: number } | null>(null);
+  // Premium server AI background removal (Gemini, 2 AI Coin): the
+  // model re-renders the scene, so arm/torso pockets and ragged
+  // sleeve edges come out clean where the free browser cutout cannot.
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [premiumStatus, setPremiumStatus] = useState("");
+  const [premiumError, setPremiumError] = useState("");
+  const [premiumCost, setPremiumCost] = useState(2);
+  const [premiumDone, setPremiumDone] = useState(false);
 
   // Undo / Redo stacks
   const [past, setPast] = useState<PhotoEditSettings[]>([]);
@@ -264,6 +275,15 @@ export default function PhotoStudioBDModule() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    void fetch("/api/hub/ai-photo/status", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (typeof d?.costs?.bgRemove === "number") setPremiumCost(d.costs.bgRemove);
+      })
+      .catch(() => {});
+  }, []);
+
   // Persist print history
   useEffect(() => {
     lsSetJson(PRINT_HISTORY_KEY, printHistory);
@@ -323,6 +343,9 @@ export default function PhotoStudioBDModule() {
     setBrushUndo([]);
     setAiBgStatus("");
     setAiBgError("");
+    setPremiumStatus("");
+    setPremiumError("");
+    setPremiumDone(false);
   }, []);
 
   const handleUploadFiles = async (files: FileList | null) => {
@@ -407,6 +430,67 @@ export default function PhotoStudioBDModule() {
     }
   };
 
+
+  const handlePremiumAiBgRemove = async () => {
+    const targetInput = originalBackupUrl || sourceUrl;
+    if (!targetInput) {
+      pushToast("warning", "প্রথমে একটি ছবি আপলোড করুন।");
+      return;
+    }
+    if (credits < premiumCost) {
+      pushToast("warning", `পর্যাপ্ত AI কয়েন নেই (প্রয়োজন: ${premiumCost}, বর্তমান: ${credits})।`);
+      return;
+    }
+    setPremiumBusy(true);
+    setPremiumError("");
+    setPremiumStatus("AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ হচ্ছে... একটু অপেক্ষা করুন।");
+    if (!originalBackupUrl) setOriginalBackupUrl(sourceUrl);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 120_000);
+    try {
+      const res = await fetch("/api/hub/ai-photo/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        signal: controller.signal,
+        body: JSON.stringify({
+          mode: "bg-remove",
+          idempotencyKey: `bg-remove_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          imageDataUrl: targetInput,
+          bgColor: settings.bgColor || "#ffffff"
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (typeof data.balance === "number" && Array.isArray(data.transactions)) {
+        setCreditsAndTx(data.balance, data.transactions);
+      }
+      if (!res.ok || !data.imageDataUrl) {
+        throw new Error(data.error || "AI ব্যাকগ্রাউন্ড রিমুভ সফল হয়নি। কয়েন ফেরত দেওয়া হয়েছে কিনা ব্যাল্যান্স দেখুন।");
+      }
+      // Solid-background result replaces the cutout for preview,
+      // print sheet and downloads. Transparent PNG stays a free-mode
+      // feature, so the free cutout/brush state is cleared.
+      setPhotoSource(data.imageDataUrl, sourceName || "ai-bg-remove.png");
+      setAiCutoutPngUrl(null);
+      setBrushOn(false);
+      setBrushUndo([]);
+      updateSettingsRaw({ simulatedBgReplace: false });
+      setPremiumDone(true);
+      setPremiumStatus("নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
+      pushToast("success", "AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
+    } catch (err) {
+      const msg =
+        (err as Error).name === "AbortError"
+          ? "AI প্রসেসিংয়ে বেশি সময় লেগেছে। সার্ভারে ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে — ব্যাল্যান্স দেখে আবার চেষ্টা করুন।"
+          : (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
+      setPremiumStatus("");
+      setPremiumError(msg);
+      pushToast("error", msg);
+    } finally {
+      window.clearTimeout(timer);
+      setPremiumBusy(false);
+    }
+  };
 
   // --- ফাঁক পরিষ্কার ব্রাশ: paint over leftover background pocket ---
   useEffect(() => {
@@ -979,7 +1063,7 @@ export default function PhotoStudioBDModule() {
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    disabled={!sourceUrl || aiBgBusy}
+                    disabled={!sourceUrl || aiBgBusy || premiumBusy}
                     onClick={() => void handleFreeAiBgRemove()}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#10b981] px-3 py-2 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white disabled:opacity-50"
                   >
@@ -1097,6 +1181,47 @@ export default function PhotoStudioBDModule() {
                       </>
                     )}
                   </div>
+                )}
+              </div>
+
+
+              {/* Premium server AI background removal (Gemini, coins) */}
+              <div className="space-y-2.5 rounded-xl border border-[#f59e0b]/40 bg-[#f59e0b]/10 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#fbbf24]">
+                    <Coins className="h-3.5 w-3.5" />
+                    <span>AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ</span>
+                  </div>
+                  <span className="rounded bg-[#f59e0b]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#fbbf24]">
+                    {premiumCost} AI Coin
+                  </span>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#cbd5e1]">
+                  সার্ভারের শক্তিশালী AI পুরো ব্যাকগ্রাউন্ড সরিয়ে বাছাই করা রঙ বসায় — বাহু ও শরীরের ফাঁকের অংশসহ। মানুষ, মুখ, চুল ও পোশাক হুবহু থাকে। ফলাফল সলিড রঙের ব্যাকগ্রাউন্ডে আসে; স্বচ্ছ (Transparent) PNG লাগলে উপরের ফ্রি মোড ব্যবহার করুন। ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে। ব্যাল্যান্স: {credits} কয়েন।
+                </p>
+                <button
+                  type="button"
+                  disabled={!sourceUrl || premiumBusy || aiBgBusy}
+                  onClick={() => void handlePremiumAiBgRemove()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#f59e0b] px-3 py-2 text-xs font-semibold text-[#0b1117] transition hover:bg-[#d97706] hover:text-white disabled:opacity-50"
+                >
+                  {premiumBusy ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>AI কাজ করছে...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{premiumDone ? "আবার নিখুঁত রিমুভ করুন" : `নিখুঁত রিমুভ করুন (${premiumCost} AI Coin)`}</span>
+                    </>
+                  )}
+                </button>
+                {premiumStatus && (
+                  <p className="text-[10px] font-medium text-[#fde68a]">{premiumStatus}</p>
+                )}
+                {premiumError && (
+                  <p className="text-[10px] font-medium text-rose-400">{premiumError}</p>
                 )}
               </div>
 
@@ -1485,7 +1610,7 @@ export default function PhotoStudioBDModule() {
               <div className="mt-4 flex w-full flex-col gap-2">
                 <button
                   type="button"
-                  disabled={!sourceUrl || aiBgBusy}
+                  disabled={!sourceUrl || aiBgBusy || premiumBusy}
                   onClick={() => void handleFreeAiBgRemove()}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#10b981]/50 bg-[#10b981]/15 py-2 text-xs font-semibold text-[#10b981] transition hover:bg-[#10b981] hover:text-[#0b1117] disabled:opacity-50"
                 >

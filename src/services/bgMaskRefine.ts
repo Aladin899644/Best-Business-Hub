@@ -290,6 +290,49 @@ export function erodeAlpha(
 }
 
 /**
+ * Morphological closing (dilate then erode, 2px): fills narrow
+ * notches the real MODNet mask bites into sleeve/arm edges without
+ * growing the silhouette overall. Large enclosed pockets (arm/torso
+ * triangles, many px wide) are far bigger than the 2px notch width
+ * this can fill (notches up to ~4px wide), and the shirt interior
+ * is untouched, so pocket and
+ * shirt metrics are unaffected.
+ */
+export function closeAlpha(
+  alpha: Float32Array,
+  width: number,
+  height: number
+): Float32Array {
+  if (alpha.length !== width * height || width === 0 || height === 0) {
+    return new Float32Array(alpha);
+  }
+  const maxPass = (src: Float32Array): Float32Array => {
+    const tmp = new Float32Array(src.length);
+    const out = new Float32Array(src.length);
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      for (let x = 0; x < width; x += 1) {
+        tmp[row + x] = Math.max(
+          src[row + Math.max(0, x - 1)],
+          src[row + x],
+          src[row + Math.min(width - 1, x + 1)]
+        );
+      }
+    }
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      const up = Math.max(0, y - 1) * width;
+      const down = Math.min(height - 1, y + 1) * width;
+      for (let x = 0; x < width; x += 1) {
+        out[row + x] = Math.max(tmp[up + x], tmp[row + x], tmp[down + x]);
+      }
+    }
+    return out;
+  };
+  return erodeAlpha(maxPass(maxPass(alpha)), width, height, 2);
+}
+
+/**
  * Remove isolated alpha islands at output resolution (ear/shoulder
  * remnants the model kept as separate blobs) plus their soft halo.
  * Keeps the largest component and any component that is plausibly

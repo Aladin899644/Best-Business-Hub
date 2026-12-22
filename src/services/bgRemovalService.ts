@@ -4,6 +4,7 @@ import {
   boxBlur,
   cleanupMaskProbs,
   clearColorPockets,
+  closeAlpha,
   clearEnclosedPockets,
   decontaminateEdges,
   erodeAlpha,
@@ -340,6 +341,9 @@ function compositeAlpha(
     w,
     h
   );
+  // Closing fills narrow notches the real MODNet mask bites into
+  // sleeve edges (live check) without growing the silhouette.
+  alphaFull = closeAlpha(alphaFull, w, h);
   alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
   alphaFull = erodeAlpha(alphaFull, w, h, 1.8);
   for (let i = 0; i < alphaFull.length; i += 1) {
