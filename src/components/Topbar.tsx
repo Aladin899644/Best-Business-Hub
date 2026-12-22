@@ -49,6 +49,7 @@ export function Topbar() {
     gamma: "Gamma — AI প্রেজেন্টেশন",
     datawrapper: "Datawrapper — চার্ট তৈরি",
     cleanup: "Cleanup — ছবি থেকে মুছুন",
+    "google-fonts": "Google Fonts — ফন্ট বাছাই",
     links: "গুরুত্বপূর্ণ লিংক",
     community: "কমিউনিটি",
     account: "অ্যাকাউন্ট",

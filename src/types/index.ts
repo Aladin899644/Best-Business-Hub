@@ -9,6 +9,7 @@ export type ModuleId =
   | "gamma"
   | "datawrapper"
   | "cleanup"
+  | "google-fonts"
   | "links"
   | "community"
   | "account"

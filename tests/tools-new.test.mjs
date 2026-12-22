@@ -247,4 +247,15 @@ async function withServer(deps, fn) {
   ok(toolsSrc.includes("PSD"), "Photopea PSD description");
 }
 
+{
+  const fontsSrc = read("src/services/googleFonts.ts");
+  for (const fam of ["Hind Siliguri", "Noto Sans Bengali", "Baloo Da 2", "Tiro Bangla", "Roboto", "Poppins"]) {
+    ok(fontsSrc.includes(fam), `Google Fonts includes ${fam}`);
+  }
+  ok(fontsSrc.includes("fonts.googleapis.com/css2"), "Google Fonts CSS URL builder");
+  ok(fontsSrc.includes("fonts.google.com/specimen"), "Google Fonts specimen link");
+  const fontsModule = read("src/modules/GoogleFonts/GoogleFontsModule.tsx");
+  ok(fontsModule.includes("CSS কপি করুন") && fontsModule.includes("লাইভ প্রিভিউ"), "Google Fonts preview + CSS copy UI");
+}
+
 console.log(`tools-new: ${checks} checks passed`);

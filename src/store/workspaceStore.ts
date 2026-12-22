@@ -119,6 +119,7 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   gamma: "/gamma",
   datawrapper: "/datawrapper",
   cleanup: "/cleanup",
+  "google-fonts": "/google-fonts",
   links: "/links",
   community: "/community",
   account: "/account",

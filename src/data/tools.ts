@@ -411,6 +411,18 @@ export const TOOL_ITEMS: ToolItem[] = [
     externalUrl: "https://www.photopea.com/",
     keywords: ["photopea", "psd", "photoshop", "ফটো এডিটর", "ফটোশপ"],
     badge: "নতুন"
+  },
+  {
+    id: "google-fonts",
+    title: "Google Fonts — ফন্ট বাছাই",
+    shortDesc: "বাংলা ও জনপ্রিয় ফন্ট নিজের লেখা দিয়ে দেখে CSS কোড কপি করুন।",
+    category: "ইউটিলিটি",
+    commandCategory: "tools",
+    iconName: "Type",
+    actionType: "module",
+    targetModule: "google-fonts",
+    keywords: ["google fonts", "fonts", "font", "ফন্ট", "বাংলা ফন্ট"],
+    badge: "নতুন"
   }
 ];
 

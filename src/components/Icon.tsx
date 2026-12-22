@@ -44,6 +44,7 @@ import {
   Signature,
   Sparkles,
   Store,
+  Type,
   UserSquare2,
   Users,
   Wrench
@@ -95,6 +96,7 @@ const ICON_MAP: Record<string, typeof Wrench> = {
   Signature,
   Sparkles,
   Store,
+  Type,
   UserSquare2,
   Users,
   Wrench

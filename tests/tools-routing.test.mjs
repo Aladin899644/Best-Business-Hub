@@ -114,7 +114,7 @@ ok(
 // --- NID scanner discoverability in Home grid (live bug 2026-12-21:
 // grid showed 29 tools, "Scanner" search empty — stale bundle) ---
 // + OCR/Gamma/Datawrapper/Cleanup/Photopea added 2026-12-22 (34 tools)
-ok(tools.length === 34, `grid tool count is 34, parsed ${tools.length}`);
+ok(tools.length === 35, `grid tool count is 35, parsed ${tools.length}`);
 ok(!toolIds.includes("id-card-print"), "আইডি কার্ড প্রিন্ট removed (merged into NID scanner)");
 ok(storeSrc.includes('toolId === "id-card-print"') && storeSrc.includes('params.get("template") === "id-card-sheet"'),
   "legacy id-card links redirect to NID scanner");
@@ -126,7 +126,7 @@ ok(toolIds.includes("nid-card-scanner"), "NID scanner present in TOOL_ITEMS (gri
   }
   ok(!nidChunk.includes("isExpandable"), "NID scanner is a primary (non-expandable) grid tool");
 }
-for (const [id, terms] of [["ocr-text",["ocr","লেখা"]],["gamma-presentation",["gamma","প্রেজেন্টেশন"]],["datawrapper-chart",["datawrapper","চার্ট"]],["cleanup-remove",["cleanup","মুছুন"]],["photopea-editor",["photopea","psd","ফটো এডিটর"]]]) {
+for (const [id, terms] of [["ocr-text",["ocr","লেখা"]],["gamma-presentation",["gamma","প্রেজেন্টেশন"]],["datawrapper-chart",["datawrapper","চার্ট"]],["cleanup-remove",["cleanup","মুছুন"]],["photopea-editor",["photopea","psd","ফটো এডিটর"]],["google-fonts",["google fonts","ফন্ট"]]]) {
   const chunk = toolChunks.find((c) => c.includes(`id: "${id}"`)) || "";
   ok(chunk.length > 0, `${id} present in TOOL_ITEMS`);
   for (const term of terms) ok(chunk.toLowerCase().includes(term), `${id} searchable by "${term}"`);

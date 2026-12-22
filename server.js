@@ -7740,6 +7740,7 @@ app.get([
   "/gamma",
   "/datawrapper",
   "/cleanup",
+  "/google-fonts",
   "/links",
   "/community",
   "/account",
