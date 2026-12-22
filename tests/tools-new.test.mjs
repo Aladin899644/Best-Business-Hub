@@ -348,11 +348,11 @@ async function ocrRun(base, init) {
   const serverSrc = read("server.js");
   ok(serverSrc.includes('req.path.startsWith("/api/hub/")'), "hub API excluded from gzip");
   const jobClient = read("src/services/aiPhotoJob.ts");
-  ok(jobClient.includes("uploadDataUrlChunked") && jobClient.includes("CHUNK_CHARS = 48 * 1024"), "AI client chunked upload");
+  ok(jobClient.includes("uploadDataUrlChunked") && jobClient.includes("CHUNK_CHARS = 6000"), "AI client JSONP chunked upload");
   ok(jobClient.includes("HTTP ${start.status}"), "AI client diagnostic HTTP error");
   const ocrClient = read("src/modules/Ocr/OcrModule.tsx");
   ok(ocrClient.includes("TARGET_BYTES") && ocrClient.includes("/api/hub/ocr/jobs/"), "OCR client compresses + polls job");
-  ok(ocrClient.includes("DEADLINE_MS = 95_000") && ocrClient.includes("uploadDataUrlChunked"), "OCR client chunked + hard deadline");
+  ok(ocrClient.includes("DEADLINE_MS = 150_000") && ocrClient.includes("uploadDataUrlChunked") && ocrClient.includes("ocr-jsonp"), "OCR client JSONP chunked + hard deadline");
 }
 
 
@@ -368,7 +368,7 @@ async function ocrRun(base, init) {
     ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "chunk লেখা" }] }) })
   }, async (base) => {
     const ping = await (await fetch(`${base}/api/hub/transport/ping?callback=cb9`)).text();
-    ok(ping.startsWith("cb9(") && ping.includes("chunk-upload-v1"), "transport ping JSONP version");
+    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v2"), "transport ping JSONP version");
     const echo = await (await fetch(`${base}/api/hub/transport/echo`, {
       method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ data: "A".repeat(40000) })
@@ -442,7 +442,87 @@ async function ocrRun(base, init) {
   const hubSrc = read("lib/hub-routes.js");
   ok(hubSrc.includes("/api/hub/upload/chunk") && hubSrc.includes("UPLOAD_INCOMPLETE"), "server chunk routes + diagnostic");
   const jobClient2 = read("src/services/aiPhotoJob.ts");
-  ok(jobClient2.includes("pingTransport") && jobClient2.includes("/api/hub/upload/chunk"), "client ping + chunk fallback chain");
+  ok(jobClient2.includes("pingTransport") && jobClient2.includes("/api/hub/upload/chunk-jsonp") && jobClient2.includes("jobs-jsonp"), "client ping + JSONP chunk/start primary");
+}
+
+// GET JSONP chunk transport round 3: assembly, idempotency,
+// missing chunk, CSRF, weak id, OCR start — no double debit.
+{
+  let geminiCalls = 0;
+  await withServer({
+    getGeminiClient: () => ({
+      interactions: { create: async () => { geminiCalls += 1; return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } }; } }
+    }),
+    getConfiguredGeminiApiKey: () => "test",
+    ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "jsonp লেখা" }] }) })
+  }, async (base) => {
+    const parseJsonp = (t) => JSON.parse(t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")));
+    // ping plants guest cookie
+    const pingRes = await fetch(`${base}/api/hub/transport/ping?callback=cbp`);
+    const cookie = pingRes.headers.get("set-cookie") || "";
+    ok(cookie.includes("sbh_guest_id"), "ping plants guest cookie");
+    const bigImg = "data:image/jpeg;base64," + "QUJD".repeat(20000); // ~80KB data-url
+    const CH = 6000;
+    const parts = [];
+    for (let i = 0; i < bigImg.length; i += CH) parts.push(bigImg.slice(i, i + CH));
+    const uploadId = "a".repeat(64);
+    // out-of-order GET JSONP chunks + duplicate resend
+    const order = parts.map((_, i) => i).reverse();
+    for (const idx of order) {
+      const qs = new URLSearchParams({ uploadId, index: String(idx), total: String(parts.length), data: parts[idx], callback: "cbc" });
+      const r = await fetch(`${base}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } });
+      const ack = parseJsonp(await r.text());
+      ok(r.status === 200 && !ack.code, `jsonp chunk ${idx} ack`);
+    }
+    const dupQs = new URLSearchParams({ uploadId, index: "0", total: String(parts.length), data: parts[0], callback: "cbc" });
+    const dup = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${dupQs}`, { headers: { cookie } })).text());
+    ok(dup.complete === true && dup.received === parts.length, "jsonp chunk assembly complete, duplicate idempotent");
+    // cross-site blocked, weak upload id rejected
+    const xsQs = new URLSearchParams({ uploadId: "b".repeat(64), index: "0", total: "1", data: parts[0], callback: "cbc" });
+    const xs = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${xsQs}`, { headers: { cookie, "sec-fetch-site": "cross-site" } })).text());
+    ok(xs.code === "CSRF_BLOCKED" && xs.httpStatus === 403, "jsonp chunk cross-site blocked");
+    const weakQs = new URLSearchParams({ uploadId: "short123", index: "0", total: "1", data: parts[0], callback: "cbc" });
+    const weak = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${weakQs}`, { headers: { cookie } })).text());
+    ok(weak.code === "BAD_CHUNK", "jsonp chunk weak upload id rejected");
+    // job start via JSONP twice, same idempotency = one debit
+    const startQs = new URLSearchParams({ mode: "bg-remove", bgColor: "#ffffff", imageUploadId: uploadId, idempotencyKey: "jsonp1", callback: "cbs" });
+    const j1 = parseJsonp(await (await fetch(`${base}/api/hub/ai-photo/jobs-jsonp?${startQs}`, { headers: { cookie } })).text());
+    ok(j1.jobId && j1.balance === 23 && j1.httpStatus === 202, "jsonp job start debits 2");
+    const j2 = parseJsonp(await (await fetch(`${base}/api/hub/ai-photo/jobs-jsonp?${startQs}`, { headers: { cookie } })).text());
+    ok(j2.jobId === j1.jobId && j2.balance === 23, "jsonp job retry no double debit");
+    await new Promise((r) => setTimeout(r, 80));
+    const poll = await (await fetch(`${base}/api/hub/ai-photo/jobs/${j1.jobId}`, { headers: { cookie } })).json();
+    ok(poll.status === "done" && geminiCalls === 1, "jsonp-started job done once");
+    // missing chunk via JSONP start -> 409 payload, no debit
+    const up2 = "c".repeat(64);
+    const oneQs = new URLSearchParams({ uploadId: up2, index: "0", total: "3", data: parts[0], callback: "cbc" });
+    await fetch(`${base}/api/hub/upload/chunk-jsonp?${oneQs}`, { headers: { cookie } });
+    const incQs = new URLSearchParams({ mode: "bg-remove", imageUploadId: up2, idempotencyKey: "jsonp2", callback: "cbs" });
+    const inc = parseJsonp(await (await fetch(`${base}/api/hub/ai-photo/jobs-jsonp?${incQs}`, { headers: { cookie } })).text());
+    ok(inc.code === "UPLOAD_INCOMPLETE" && inc.httpStatus === 409 && inc.received === 1 && inc.total === 3, "jsonp missing chunk 409 diagnostic");
+    const credits = await (await fetch(`${base}/api/hub/credits`, { headers: { cookie } })).json();
+    ok(credits.balance === 23, "jsonp incomplete upload no debit");
+    // OCR via JSONP chunks + JSONP start
+    const ocrUp = "d".repeat(64);
+    const ocrParts = [];
+    for (let i = 0; i < img.length; i += 10) ocrParts.push(img.slice(i, i + 10));
+    for (let i = 0; i < ocrParts.length; i += 1) {
+      const qs = new URLSearchParams({ uploadId: ocrUp, index: String(i), total: String(ocrParts.length), data: ocrParts[i], callback: "cbc" });
+      await fetch(`${base}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } });
+    }
+    const ocrQs = new URLSearchParams({ fileUploadId: ocrUp, language: "ben", engine: "1", callback: "cbo" });
+    const ocrStart = parseJsonp(await (await fetch(`${base}/api/hub/ocr-jsonp?${ocrQs}`, { headers: { cookie } })).text());
+    ok(ocrStart.jobId && ocrStart.httpStatus === 202, "ocr jsonp start 202");
+    let ocrView = null;
+    for (let i = 0; i < 50; i += 1) {
+      ocrView = await (await fetch(`${base}/api/hub/ocr/jobs/${ocrStart.jobId}`, { headers: { cookie } })).json();
+      if (ocrView.status === "done" || ocrView.status === "error") break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    ok(ocrView.status === "done" && ocrView.text.includes("jsonp"), "OCR via JSONP chunks returns text");
+  });
+  const hubSrc2 = read("lib/hub-routes.js");
+  ok(hubSrc2.includes("/api/hub/upload/chunk-jsonp") && hubSrc2.includes("jobs-jsonp") && hubSrc2.includes("ocr-jsonp"), "server JSONP chunk/start routes");
 }
 
 console.log(`tools-new: ${checks} checks passed`);

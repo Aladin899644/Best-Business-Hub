@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, FileSearch, Loader2, RotateCcw, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
-import { jsonpRequest, pingTransport, uploadDataUrlChunked, withDeadline } from "@/services/aiPhotoJob";
+import { jsonpRequest, pingTransport, startJobJsonp, uploadDataUrlChunked, withDeadline } from "@/services/aiPhotoJob";
 
 const MAX_BYTES = 1024 * 1024; // OCR.space free limit
 
@@ -50,7 +50,7 @@ async function prepareUpload(file: File): Promise<string> {
 }
 
 interface OcrJobView {
-  ok?: boolean; jobId?: string; status?: string; text?: string;
+  ok?: boolean; jobId?: string; status?: string; text?: string; httpStatus?: number;
   warning?: string; demo?: boolean; error?: string; code?: string;
 }
 
@@ -68,6 +68,7 @@ export default function OcrModule() {
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<boolean | null>(null);
   const [preparedKb, setPreparedKb] = useState(0);
+  const [progress, setProgress] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export default function OcrModule() {
     setBusy(true);
     setError("");
     const startedAt = Date.now();
-    const DEADLINE_MS = 95_000; // chunk upload + 45s server OCR timeout
+    const DEADLINE_MS = 150_000; // JSONP chunk upload + 45s server OCR timeout
     try {
       // Chunked upload (48KB slices) + small job-start POST: even a
       // 215KB multipart POST timed out live in the applet proxy
@@ -126,27 +127,43 @@ export default function OcrModule() {
         if (dataUrl.length > 1_500_000) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
       }
       await pingTransport();
-      const fileUploadId = await uploadDataUrlChunked(dataUrl);
+      const fileUploadId = await uploadDataUrlChunked(dataUrl, (sent, total) => {
+        if (total > 1) setProgress(`ফাইল পাঠানো হচ্ছে... (${sent}/${total})`);
+      });
+      setProgress("লেখা পড়া হচ্ছে...");
       let startData: OcrJobView;
+      // Primary: JSONP GET start (POST transport is broken live);
+      // POST fallback only on transport failure.
       try {
-        const res = await withDeadline(
-          fetch("/api/hub/ocr", {
-            method: "POST", credentials: "same-origin",
-            headers: { "Content-Type": "text/plain;charset=UTF-8" },
-            body: JSON.stringify({ fileUploadId, language, engine, scale, isTable })
-          }),
-          20_000, "FETCH_TIMEOUT"
-        );
-        const textBody = await res.text().catch(() => "");
-        try { startData = JSON.parse(textBody) as OcrJobView; } catch { startData = {}; }
-        if (res.status >= 400) {
-          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${res.status})। আবার চেষ্টা করুন।`);
+        startData = await startJobJsonp<OcrJobView>("/api/hub/ocr-jsonp", {
+          fileUploadId, language, engine, scale, isTable
+        });
+        if ((startData.httpStatus ?? 202) >= 400) {
+          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${startData.httpStatus})। আবার চেষ্টা করুন।`);
         }
       } catch (err) {
-        if ((err as Error).message === "FETCH_TIMEOUT") {
-          throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে (কোড: FETCH_TIMEOUT)। আবার চেষ্টা করুন।");
+        const msg = (err as Error).message || "";
+        if (!/JSONP_TIMEOUT|JSONP_ERROR/.test(msg)) throw err;
+        try {
+          const res = await withDeadline(
+            fetch("/api/hub/ocr", {
+              method: "POST", credentials: "same-origin",
+              headers: { "Content-Type": "text/plain;charset=UTF-8" },
+              body: JSON.stringify({ fileUploadId, language, engine, scale, isTable })
+            }),
+            20_000, "FETCH_TIMEOUT"
+          );
+          const textBody = await res.text().catch(() => "");
+          try { startData = JSON.parse(textBody) as OcrJobView; } catch { startData = {}; }
+          if (res.status >= 400) {
+            throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${res.status})। আবার চেষ্টা করুন।`);
+          }
+        } catch (err2) {
+          if ((err2 as Error).message === "FETCH_TIMEOUT") {
+            throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে (কোড: FETCH_TIMEOUT)। আবার চেষ্টা করুন।");
+          }
+          throw err2;
         }
-        throw err;
       }
       if (!startData.jobId) throw new Error(startData.error || "OCR কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
       const pollUrl = `/api/hub/ocr/jobs/${startData.jobId}`;
@@ -177,6 +194,7 @@ export default function OcrModule() {
       pushToast("error", msg);
     } finally {
       setBusy(false);
+      setProgress("");
     }
   };
 
@@ -283,7 +301,7 @@ export default function OcrModule() {
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSearch className="h-4 w-4" />}
             {busy ? "লেখা পড়া হচ্ছে..." : text ? "আবার লেখা বের করুন" : "লেখা বের করুন"}
           </button>
-          {busy && <p className="text-center text-xs text-[#94a3b8]">একটু অপেক্ষা করুন, সাধারণত কয়েক সেকেন্ড লাগে।</p>}
+          {busy && <p className="text-center text-xs text-[#94a3b8]">{progress || "একটু অপেক্ষা করুন, সাধারণত কয়েক সেকেন্ড লাগে।"}</p>}
         </div>
 
         <div className="space-y-3 rounded-xl border border-[#263445] bg-[#17212d] p-4">

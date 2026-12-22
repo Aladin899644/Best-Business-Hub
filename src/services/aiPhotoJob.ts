@@ -15,6 +15,7 @@
 import type { CreditTransaction } from "@/types";
 
 export interface AiJobResult {
+  httpStatus?: number;
   ok?: boolean;
   jobId?: string;
   status?: "running" | "done" | "error";
@@ -135,13 +136,15 @@ export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quali
 }
 
 
-// ---- Chunked upload transport (live fix round 2, 2026-12-22) ----
-// Even a 215KB multipart POST timed out in the applet proxy, while
-// tiny GET/JSONP works (My QR evidence). The data-URL is split into
-// 48KB slices; each slice is one small text/plain POST (urlencoded
-// fallback), server assembles by upload id, and job start then
-// carries only small fields + upload id.
-export const CHUNK_CHARS = 48 * 1024;
+// ---- Chunked upload transport (live fix round 3, 2026-12-22) ----
+// POST chunks still hit FETCH_TIMEOUT at chunk 1/6 through the AI
+// Studio applet proxy; My QR script-tag GET (JSONP) is the only
+// transport proven live. Primary: ~6000-char JSONP GET chunks
+// (URL-encoded data-URL slices), 6 in flight, retries per chunk,
+// POST chunk as fallback. Job start likewise JSONP GET with upload
+// ids + scalar params; idempotency key makes fallback debit-safe.
+export const CHUNK_CHARS = 6000;
+const CHUNK_CONCURRENCY = 6;
 
 export async function pingTransport(): Promise<boolean> {
   try {
@@ -150,21 +153,45 @@ export async function pingTransport(): Promise<boolean> {
   } catch { return false; }
 }
 
-async function postChunk(uploadId: string, index: number, total: number, data: string): Promise<void> {
-  const payload = { uploadId, index, total, data };
+function randomUploadId(): string {
+  // 32-byte random (64 hex chars): unguessable capability + owner scope.
+  try {
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return Array.from({ length: 64 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+  }
+}
+
+interface ChunkAck { ok?: boolean; code?: string; error?: string; httpStatus?: number; received?: number; total?: number }
+
+async function sendChunk(uploadId: string, index: number, total: number, data: string): Promise<void> {
   let lastError = "";
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    for (const mode of ["text", "form"] as const) {
-      try {
-        const init: RequestInit = mode === "text"
-          ? { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(payload) }
-          : { method: "POST", body: new URLSearchParams({ uploadId, index: String(index), total: String(total), data }) };
-        const { status, data: resp } = await fetchJson("/api/hub/upload/chunk", init, 12_000);
-        if (status < 400) return;
-        throw new Error(resp.error || `HTTP ${status}`);
-      } catch (err) {
-        lastError = (err as Error).message || "NETWORK";
-      }
+    // Primary: JSONP GET script-tag.
+    try {
+      const qs = new URLSearchParams({ uploadId, index: String(index), total: String(total), data });
+      const ack = await jsonpRequest<ChunkAck>(`/api/hub/upload/chunk-jsonp?${qs.toString()}`, 10_000);
+      if (!ack.code && (ack.httpStatus === undefined || ack.httpStatus < 400)) return;
+      throw new Error(ack.error || ack.code || "BAD_CHUNK");
+    } catch (err) {
+      lastError = (err as Error).message || "JSONP_ERROR";
+      // Server answered with a real rejection: retrying other
+      // transports will not help (except transient timeouts).
+      if (!/JSONP_TIMEOUT|JSONP_ERROR/.test(lastError)) break;
+    }
+    // Fallback: small POST chunk (same id/index/total/data).
+    try {
+      const { status, data: resp } = await fetchJson(
+        "/api/hub/upload/chunk",
+        { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ uploadId, index, total, data }) },
+        10_000
+      );
+      if (status < 400) return;
+      throw new Error(resp.error || `HTTP ${status}`);
+    } catch (err) {
+      lastError = (err as Error).message || "NETWORK";
     }
   }
   throw new Error(`ছবির অংশ (${index + 1}/${total}) পাঠানো যায়নি: ${lastError}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`);
@@ -175,12 +202,45 @@ export async function uploadDataUrlChunked(
   onProgress?: (sent: number, total: number) => void
 ): Promise<string> {
   const total = Math.max(1, Math.ceil(dataUrl.length / CHUNK_CHARS));
-  const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-  for (let index = 0; index < total; index += 1) {
-    await postChunk(uploadId, index, total, dataUrl.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS));
-    onProgress?.(index + 1, total);
-  }
+  const uploadId = randomUploadId();
+  let sent = 0;
+  let next = 0;
+  let failure: Error | null = null;
+  const worker = async () => {
+    while (!failure) {
+      const index = next;
+      next += 1;
+      if (index >= total) return;
+      try {
+        await sendChunk(uploadId, index, total, dataUrl.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS));
+        sent += 1;
+        onProgress?.(sent, total);
+      } catch (err) {
+        failure = err as Error;
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CHUNK_CONCURRENCY, total) }, () => worker()));
+  if (failure) throw failure;
   return uploadId;
+}
+
+/**
+ * Start a job via JSONP GET (primary). Resolves the server payload
+ * (including error payloads with httpStatus); rejects only on
+ * transport failure so callers can fall back to POST safely.
+ */
+export async function startJobJsonp<T extends { httpStatus?: number }>(
+  path: string,
+  params: Record<string, string | number | boolean | undefined>
+): Promise<T> {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "") continue;
+    qs.set(key, String(value));
+  }
+  return jsonpRequest<T>(`${path}?${qs.toString()}`, 15_000);
 }
 
 export interface RunAiJobOptions {
@@ -231,6 +291,31 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     const startDeadline = () => Math.min(START_DEADLINE_MS, Math.max(5_000, remaining()));
     let start: { status: number; data: AiJobResult } | null = null;
     let startNetworkError = "";
+    // Primary: JSONP GET job start (upload ids + scalar params).
+    // Long free-text instructions stay on the POST path.
+    const longText = String(body.instructions || "").length > 1500 || String(body.customPrompt || "").length > 1500;
+    if (!longText) {
+      try {
+        const data = await startJobJsonp<AiJobResult>("/api/hub/ai-photo/jobs-jsonp", {
+          mode: String(body.mode || "enhance"),
+          bgColor: String(body.bgColor || ""),
+          outfitPreset: String(body.outfitPreset || ""),
+          faceEnhance: body.faceEnhance as boolean | undefined,
+          preserveSkinTone: body.preserveSkinTone as boolean | undefined,
+          lightingCorrection: body.lightingCorrection as boolean | undefined,
+          instructions: String(body.instructions || ""),
+          customPrompt: String(body.customPrompt || ""),
+          imageUploadId: String(body.imageUploadId || ""),
+          maskUploadId: String(body.maskUploadId || ""),
+          idempotencyKey: String(body.idempotencyKey || "")
+        });
+        start = { status: data.httpStatus ?? 202, data };
+      } catch (err) {
+        startNetworkError = (err as Error).message || "JSONP_ERROR";
+        start = null;
+      }
+    }
+    // Fallback: POST start (same idempotency key, no double debit).
     for (let attempt = 0; attempt < 2 && !start; attempt += 1) {
       try {
         start = await fetchJson(
@@ -244,7 +329,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       }
     }
     if (!start) {
-      const why = startNetworkError === "FETCH_TIMEOUT"
+      const why = /TIMEOUT/.test(startNetworkError)
         ? "সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে"
         : "সার্ভারের সাথে সংযোগ করা যায়নি";
       throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why}, কোড: ${startNetworkError || "NETWORK"})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
