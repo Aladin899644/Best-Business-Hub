@@ -289,6 +289,26 @@ export function erodeAlpha(
   return cur;
 }
 
+/** Dilate alpha (max-filter): slight mask expansion so hair/sleeve
+ * edges are preserved, never eaten (user correction 2026-12-22:
+ * only background removed, person/clothes/hair must not be cut). */
+export function dilateAlpha(alpha: Float32Array, width: number, height: number, amount = 1): Float32Array {
+  if (amount <= 0 || alpha.length !== width * height) return new Float32Array(alpha);
+  const whole = Math.floor(amount), frac = amount - whole;
+  let cur: Float32Array = new Float32Array(alpha);
+  const maxPass = (src: Float32Array): Float32Array => {
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let y = 0; y < height; y++) { const r=y*width;
+      for (let x = 0; x < width; x++) tmp[r+x]=Math.max(src[r+Math.max(0,x-1)],src[r+x],src[r+Math.min(width-1,x+1)]); }
+    for (let y = 0; y < height; y++) { const r=y*width, u=Math.max(0,y-1)*width, d=Math.min(height-1,y+1)*width;
+      for (let x = 0; x < width; x++) out[r+x]=Math.max(tmp[u+x],tmp[r+x],tmp[d+x]); }
+    return out;
+  };
+  for (let i=0;i<whole;i++) cur=maxPass(cur);
+  if (frac>0){ const n=maxPass(cur); for(let i=0;i<cur.length;i++) cur[i]=cur[i]*(1-frac)+n[i]*frac; }
+  return cur;
+}
+
 /**
  * Morphological closing (dilate then erode): fills narrow notches
  * the real MODNet mask bites into sleeve/arm edges without growing

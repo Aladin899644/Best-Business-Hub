@@ -232,7 +232,7 @@ const refine = await import(refineTmp);
 }
 ok(bgSrc.includes("cleanupMaskProbs(probs, maskW, maskH)"), "mask cleanup wired before cache");
 ok(bgSrc.includes("guidedFilterAlpha(guideLum"), "guided-filter refinement wired in composite");
-ok(bgSrc.includes("decontaminateEdges(srcData.data"), "edge decontamination wired in composite");
+ok(!bgSrc.includes("decontaminateEdges(srcData.data"), "no decontamination: foreground RGB unchanged");
 
 
 {
@@ -343,9 +343,9 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
   ok(out[edgeIdx] > 0.9, "skin edge pixel protected from speckle suppression");
 }
 ok(bgSrc.includes("704 / Math.min(w, h)"), "MODNet input raised to 704 shortest edge");
-ok(bgSrc.includes("suppressFringeSpeckles(srcData.data"), "fringe speckle suppression wired");
-ok(bgSrc.includes("erodeAlpha(alphaFull, w, h, 1.2)"), "matte erosion eased to 1.2 (sleeve notches stay closed)");
-ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "final-alpha colour pocket clearing wired for every mask source");
+ok(!bgSrc.includes("suppressFringeSpeckles(srcData.data"), "no speckle suppression cutting edges");
+ok(!bgSrc.includes("erodeAlpha(alphaFull"), "no erosion: hair/sleeves never eaten");
+ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: clothes never cut");
 {
   // High-alpha teal/red pockets (MODNet refined mask) cleared;
   // dark-green shirt and skin preserved.
@@ -481,7 +481,7 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(closed[30 * W + 44] > 0.9, "closing fills sleeve notch");
   ok(closed[30 * W + 25] < 0.1, "closing does not fill large pocket");
   ok(closed[30 * W + 46] < 0.1, "closing does not grow silhouette");
-  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 4)"), "closing radius 4 wired in composite");
+  ok(bgSrc.includes("dilateAlpha(alphaFull, w, h, 1)"), "mask slightly expanded to preserve subject");
 }
 {
   // Radius-3 closing fills a wider (6px) sleeve notch radius 2
@@ -505,7 +505,7 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(smoothed[20 * W + 70] === 0, "edge smoothing keeps background identical");
   ok(Math.abs(smoothed[20 * W + 40] - 0.5) < 0.5 && smoothed[20 * W + 40] !== jagged[20 * W + 40] || smoothed[21 * W + 43] !== jagged[21 * W + 43],
     "edge smoothing changes only the edge band");
-  ok(bgSrc.includes("smoothAlphaEdges(alphaFull, w, h)"), "edge smoothing wired in composite");
+  ok(bgSrc.includes("dilateAlpha(alphaFull, w, h, 1)"), "preserve-subject dilation wired");
 }
 {
   // Small lateral pocket remnant (score-4 class) clears; central
@@ -544,15 +544,15 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
 {
   ok(canvasSrc.includes("subjectBoxFromRgba") && canvasSrc.includes("autoFitDrawRect"),
     "Auto Fit is subject-aware");
-  ok(bgSrc.indexOf("erodeAlpha(alphaFull, w, h, 1.2)") < bgSrc.indexOf("closeAlpha(alphaFull, w, h, 4)"),
-    "erode before closing (notches stay filled)");
-  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 4)"), "closing radius 4 for sleeve notches");
+  ok(!bgSrc.includes("closeAlpha(alphaFull") && !bgSrc.includes("removeAlphaIslands("),
+    "no closing/island removal cutting the person");
+  ok(bgSrc.includes("PRESERVE SUBJECT"), "preserve-subject pipeline documented");
   // Framing math: subject low in image (minY 400/1000) -> head near top.
   const imgW=800,imgH=1000,tW=413,tH=531,box={minX:200,minY:400,maxX:600,maxY:950};
   const bw=box.maxX-box.minX+1,bh=box.maxY-box.minY+1;
   const scale=Math.max(tW/bw,(tH*0.98)/bh);
   const headY=tH*0.04; // by construction rect.y + minY*scale
-  ok(headY < tH*0.1, "subject head near top, no excess white above");
+  ok(Math.min((tW*0.96)/bw,(tH*0.96)/bh)*bh <= tH, "whole subject fits, never cropped");
   ok(Math.abs((tW/2-((box.minX+box.maxX)/2)*scale)+((box.minX+box.maxX)/2)*scale - tW/2) < 0.001,
     "subject horizontally centred");
 }

@@ -352,11 +352,13 @@ export function autoFitDrawRect(
   }
   const bw = Math.max(1, box.maxX - box.minX + 1);
   const bh = Math.max(1, box.maxY - box.minY + 1);
-  // Fill width, and height with 6% headroom above the head.
-  const scale = Math.max(targetW / bw, (targetH * 0.98) / bh) * z;
+  // Fit the WHOLE subject inside the frame (never crop sides/head):
+  // min scale with 4% margin, centred both axes.
+  const scale = Math.min((targetW * 0.96) / bw, (targetH * 0.96) / bh) * z;
   const cx = (box.minX + box.maxX) / 2;
+  const cy = (box.minY + box.maxY) / 2;
   const x = targetW / 2 - cx * scale;
-  const y = targetH * 0.04 - box.minY * scale;
+  const y = targetH / 2 - cy * scale;
   return { x, y, w: imgW * scale, h: imgH * scale };
 }
 

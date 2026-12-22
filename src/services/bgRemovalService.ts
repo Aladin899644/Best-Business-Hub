@@ -3,18 +3,10 @@ import {
   alphaFromProbs,
   boxBlur,
   cleanupMaskProbs,
-  clearColorPockets,
-  closeAlpha,
-  clearEnclosedPockets,
-  decontaminateEdges,
-  erodeAlpha,
-  estimateBackgroundColor,
+  dilateAlpha,
   foregroundBox,
   guidedFilterAlpha,
   mergeCropMask,
-  removeAlphaIslands,
-  smoothAlphaEdges,
-  suppressFringeSpeckles,
   smoothstep
 } from "./bgMaskRefine";
 import BgRemovalWorker from "./bgRemovalWorker?worker";
@@ -328,46 +320,23 @@ function compositeAlpha(
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = fullAlphaData[i * 4 + 3] / 255;
   }
-  // Quality round 2: kill ear/shoulder remnant islands and enclosed
-  // background pockets (arm/torso triangle), erode the matte ~1.3px
-  // to shed the coloured halo ring, steepen the alpha curve, then a
-  // light feather so the edge still looks natural.
-  // Colour-aware pocket clearing runs here, on the FINAL alpha, so
-  // it applies to every mask source (instant MediaPipe and MODNet
-  // refined alike — compositeAlpha is the shared exit path). Round 2
-  // live check: MODNet alpha inside arm/torso pockets is >0.65, so
-  // the low-alpha pocket pass alone left teal/red triangles behind.
-  alphaFull = removeAlphaIslands(
-    clearColorPockets(srcData.data, clearEnclosedPockets(alphaFull, w, h), w, h),
-    w,
-    h
-  );
-  // Closing (radius 3) fills the sleeve/shoulder notches the real
-  // MODNet mask bites in (live check 2026-12-22: radius 2 left
-  // white notches) without growing the silhouette. Erosion eased
-  // 1.8 -> 1.2 so it no longer re-opens those notches or eats the
-  // sleeve edge; fringe halo is handled by speckle suppression +
-  // decontamination. Edge-band smoothing anti-aliases the jagged
-  // sleeve stair-steps.
-  // Erode BEFORE closing: erosion after closing re-opened the
-  // sleeve notches closing had just filled (live 2026-12-22).
-  // Closing radius 4 fills wider sleeve bites; a second colour-
-  // pocket pass then clears teal/red remnants closing may have
-  // re-solidified at the lower arm/torso edge.
-  alphaFull = erodeAlpha(alphaFull, w, h, 1.2);
-  alphaFull = closeAlpha(alphaFull, w, h, 4);
-  alphaFull = clearColorPockets(srcData.data, alphaFull, w, h);
-  alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
+  // PRESERVE SUBJECT (user correction 2026-12-22): only the
+  // background is removed. No erosion, no pocket clearing, no
+  // closing, no island removal, no decontamination — those cut
+  // clothes/sleeves/hair. Model alpha (MODNet refined / MediaPipe)
+  // is slightly EXPANDED (dilate 1px) so edges/hair survive, with
+  // a gentle alpha curve + light feather. Foreground RGB is the
+  // original photo, byte-for-byte: face/clothing never change.
+  // A small background remnant is acceptable; a cut person is not.
+  alphaFull = dilateAlpha(alphaFull, w, h, 1);
   for (let i = 0; i < alphaFull.length; i += 1) {
-    alphaFull[i] = smoothstep(0.32, 0.75, alphaFull[i]);
+    alphaFull[i] = smoothstep(0.06, 0.82, alphaFull[i]);
   }
-  alphaFull = smoothAlphaEdges(alphaFull, w, h);
   const feathered = boxBlur(alphaFull, w, h, 1);
   for (let i = 0; i < alphaFull.length; i += 1) {
-    alphaFull[i] = alphaFull[i] * 0.75 + feathered[i] * 0.25;
+    alphaFull[i] = Math.max(alphaFull[i], feathered[i] * 0.9);
   }
-  const bgColor = estimateBackgroundColor(srcData.data, alphaFull);
-  const cleanRgba = decontaminateEdges(srcData.data, alphaFull, bgColor, 0.98, w, h);
+  const cleanRgba = new Uint8ClampedArray(srcData.data);
   for (let i = 0; i < alphaFull.length; i += 1) {
     cleanRgba[i * 4 + 3] = Math.round(alphaFull[i] * 255);
   }
