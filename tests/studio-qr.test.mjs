@@ -531,6 +531,84 @@ try {
   } finally { serverF.close(); fs.rmSync(routeTmpF, { recursive: true, force: true }); }
 }
 
+
+// Gemini 429 fallback: lite interactions rate-limited -> brief
+// backoff -> gemini-2.5-flash-image via generateContent succeeds,
+// one debit only; lite then cools down so the next job prefers
+// 2.5-flash-image first. All-429 -> exact Bengali quota error,
+// refund, balance restored.
+{
+  const routeTmpQ = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-429-"));
+  const callsQ = [];
+  let liteLimited = true;
+  const fakeAiQ = {
+    interactions: { create: async (req) => {
+      callsQ.push(`interactions:${req.model}`);
+      if (liteLimited && req.model === "gemini-3.1-flash-lite-image") {
+        const e = new Error("RESOURCE_EXHAUSTED: rate limit"); e.status = 429; throw e;
+      }
+      return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } };
+    } },
+    models: { generateContent: async (req) => {
+      callsQ.push(`generateContent:${req.model}`);
+      return { candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: Buffer.from("png").toString("base64") } }] } }] };
+    } }
+  };
+  const appQ = express();
+  registerHubRoutes(appQ, { storageDir: routeTmpQ, getGeminiClient: () => fakeAiQ, getConfiguredGeminiApiKey: () => "test", getSessionUser: () => null });
+  const serverQ = appQ.listen(0);
+  try {
+    const baseQ = `http://127.0.0.1:${serverQ.address().port}`;
+    const imgQ = "data:image/png;base64," + Buffer.from("x").toString("base64");
+    const postQ = (key, cookie) => fetch(`${baseQ}/api/hub/ai-photo/process`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: imgQ, bgColor: "#ffffff", idempotencyKey: key })
+    });
+    const tQ = Date.now();
+    const resQ = await postQ("q1");
+    const dataQ = await resQ.json();
+    assert.equal(resQ.status, 200, "429 fallback success");
+    assert.equal(dataQ.model, "gemini-2.5-flash-image", "429 falls to 2.5 flash image");
+    assert.equal(dataQ.balance, 23, "429 fallback debits once (25 -> 23)");
+    assert.deepEqual(callsQ, [
+      "interactions:gemini-3.1-flash-lite-image",
+      "generateContent:gemini-2.5-flash-image"
+    ], "429 skips lite generateContent, next is 2.5 generateContent");
+    assert.ok(Date.now() - tQ >= 1000, "brief backoff before fallback model");
+    const cookieQ = resQ.headers.get("set-cookie") || "";
+    liteLimited = false;
+    callsQ.length = 0;
+    const resQ2 = await postQ("q2", cookieQ);
+    const dataQ2 = await resQ2.json();
+    assert.equal(resQ2.status, 200, "post-429 job success");
+    assert.equal(dataQ2.balance, 21, "second job debits once more");
+    assert.ok(callsQ[0].endsWith(":gemini-2.5-flash-image"), "lite cooling down: 2.5 preferred first");
+  } finally { serverQ.close(); fs.rmSync(routeTmpQ, { recursive: true, force: true }); }
+
+  const routeTmpQ2 = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-429-all-"));
+  const limited = async () => { const e = new Error("RESOURCE_EXHAUSTED"); e.status = 429; throw e; };
+  const appQ2 = express();
+  registerHubRoutes(appQ2, {
+    storageDir: routeTmpQ2,
+    getGeminiClient: () => ({ interactions: { create: limited }, models: { generateContent: limited } }),
+    getConfiguredGeminiApiKey: () => "test", getSessionUser: () => null
+  });
+  const serverQ2 = appQ2.listen(0);
+  try {
+    const baseQ2 = `http://127.0.0.1:${serverQ2.address().port}`;
+    const resQ3 = await fetch(`${baseQ2}/api/hub/ai-photo/process`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: "data:image/png;base64," + Buffer.from("x").toString("base64"), bgColor: "#ffffff", idempotencyKey: "q3" })
+    });
+    const dataQ3 = await resQ3.json();
+    assert.equal(resQ3.status, 502, "all-429 failure status");
+    assert.equal(dataQ3.errorCode || dataQ3.code, "GEMINI_QUOTA", "all-429 quota code");
+    assert.match(dataQ3.error, /সব ইমেজ মডেল এখন রেট-লিমিটে \(429\)/, "exact Bengali all-429 quota error");
+    assert.equal(dataQ3.refunded, true, "all-429 refunds");
+    assert.equal(dataQ3.balance, 25, "all-429 balance restored 23 -> 25");
+  } finally { serverQ2.close(); fs.rmSync(routeTmpQ2, { recursive: true, force: true }); }
+}
+
 // Async AI job lifecycle: start answers immediately, poll to done,
 // idempotent retry = same job/no double debit, failure + timeout refund.
 {
