@@ -455,7 +455,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       try {
         view = await jsonpRequest<AiJobResult>(
           `/api/hub/ai-photo/jobs/${job.jobId}/drive`,
-          Math.min(80_000, Math.max(10_000, remaining())));
+          Math.min(100_000, Math.max(10_000, remaining())));
         driveFailures = 0;
       } catch {
         driveFailures += 1;

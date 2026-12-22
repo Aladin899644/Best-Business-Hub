@@ -275,7 +275,7 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
     "BiRefNet-Lite pinned revision (MIT, commercial-safe; RMBG rejected NC)");
   ok(birefSrc.includes("model_fp16.onnx") && birefSrc.includes("input_image"),
     "BiRefNet fp16 512 model with input_image tensor");
-  ok(birefSrc.includes("1 / (1 + Math.exp(-logits[i]))"),
+  ok(birefSrc.includes("1 / (1 + Math.exp(-outcome.logits[i]))"),
     "sigmoid applied to BiRefNet logits");
   ok(birefSrc.includes("MODEL_CACHE_NAME") && birefSrc.includes("caches.open"),
     "BiRefNet bytes cached after one-time download");
@@ -285,8 +285,13 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
     "progressive chain instant -> MODNet -> BiRefNet");
   ok(bgSrc.includes("সেরা মানের AI নামছে") && bgSrc.includes("সেরা মানের ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন"),
     "Bengali download/complete progress for best-quality pass");
-  ok(bgSrc.includes("birefnetReady ? 120000 : 300000"),
-    "BiRefNet hard deadline (cold download / warm inference)");
+  ok(bgSrc.includes("120000") && !bgSrc.includes("300000"),
+    "BiRefNet hard 120s deadline even cold");
+  ok(birefSrc.includes("requestAdapter") && birefSrc.includes("384") &&
+     birefSrc.includes("crossOriginIsolated") && birefSrc.includes("infer-seconds"),
+    "BiRefNet WebGPU adapter check, WASM 384px, threaded when isolated, elapsed progress");
+  ok(bgSrc.includes("সেরা মানের AI সময়মতো শেষ হয়নি"),
+    "BiRefNet Bengali fallback note keeps MODNet result");
 }
 
 

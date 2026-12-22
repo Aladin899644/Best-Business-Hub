@@ -517,6 +517,10 @@ function birefnetRequest(
           entry.onProgress?.("সেরা মানের AI চালু হচ্ছে…");
         } else if (reply.stage === "infer") {
           entry.onProgress?.("সেরা মানের AI দিয়ে ব্যাকগ্রাউন্ড সরানো হচ্ছে…");
+        } else if (reply.stage === "infer-seconds" && typeof reply.percent === "number") {
+          entry.onProgress?.(`সেরা মানের AI কাজ করছে… ${reply.percent} সেকেন্ড`);
+        } else if (reply.stage === "wasm") {
+          entry.onProgress?.("সেরা মানের AI (CPU মোডে) চালু হচ্ছে…");
         }
         return;
       }
@@ -572,8 +576,10 @@ async function refineWithBirefnet(
   const reply = await birefnetRequest(
     { type: "refine", width: S, height: S, buffer: pixels.data.buffer },
     [pixels.data.buffer],
-    // Cold includes the one-time ~94 MB download; warm is inference.
-    birefnetReady ? 120000 : 300000,
+    // Hard 120s cap even cold: past that the MODNet result the
+    // user already sees is kept, with a Bengali note (live fp16
+    // WASM inference exceeded 300s without finishing).
+    120000,
     onProgress
   );
   if (!reply.buffer || !reply.width || !reply.height) {
@@ -617,6 +623,7 @@ function runRefinementChain(
     })
     .catch((err) => {
       console.info("[bg-removal] BiRefNet refinement skipped:", err?.message || err);
+      onProgress?.("সেরা মানের AI সময়মতো শেষ হয়নি — আগের পরিষ্কার ফলটাই রাখা হয়েছে।");
     });
 }
 

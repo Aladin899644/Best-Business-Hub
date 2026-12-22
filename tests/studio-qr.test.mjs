@@ -492,10 +492,44 @@ try {
     fs.rmSync(routeTmp2, { recursive: true, force: true });
   }
   // Server timeout guard wired (90s race + Bengali timeout error).
-  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 75_000/);
+  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 110_000/);
   assert.match(hubSrc, /Promise\.race/);
 }
 
+
+
+// Gemini fallback chain: lite model unavailable -> generateContent
+// on gemini-2.5-flash-image still returns the edited image.
+{
+  const routeTmpF = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-fallback-"));
+  const calls = [];
+  const fakeAiF = {
+    interactions: { create: async (req) => { calls.push(`interactions:${req.model}`); const e = new Error("model not found"); e.status = 404; throw e; } },
+    models: { generateContent: async (req) => {
+      calls.push(`generateContent:${req.model}`);
+      if (req.model !== "gemini-2.5-flash-image") { const e = new Error("unsupported"); e.status = 404; throw e; }
+      assert.equal(req.config.responseModalities[0], "IMAGE");
+      assert.match(req.contents[0].parts.at(-1).text, /pure white/i);
+      return { candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: Buffer.from("png").toString("base64") } }] } }] };
+    } }
+  };
+  const appF = express();
+  registerHubRoutes(appF, { storageDir: routeTmpF, getGeminiClient: () => fakeAiF, getConfiguredGeminiApiKey: () => "test", getSessionUser: () => null });
+  const serverF = appF.listen(0);
+  try {
+    const baseF = `http://127.0.0.1:${serverF.address().port}`;
+    const img = "data:image/png;base64," + Buffer.from("x").toString("base64");
+    const res = await fetch(`${baseF}/api/hub/ai-photo/process`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "fb1" })
+    });
+    const data = await res.json();
+    assert.equal(res.status, 200, "Gemini fallback success");
+    assert.equal(data.model, "gemini-2.5-flash-image", "fallback model reported");
+    assert.equal(data.balance, 23, "fallback debits once");
+    assert.ok(calls.includes("generateContent:gemini-2.5-flash-image"), "fallback chain reached 2.5 flash image");
+  } finally { serverF.close(); fs.rmSync(routeTmpF, { recursive: true, force: true }); }
+}
 
 // Async AI job lifecycle: start answers immediately, poll to done,
 // idempotent retry = same job/no double debit, failure + timeout refund.
