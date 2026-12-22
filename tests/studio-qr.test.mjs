@@ -492,8 +492,109 @@ try {
     fs.rmSync(routeTmp2, { recursive: true, force: true });
   }
   // Server timeout guard wired (90s race + Bengali timeout error).
-  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 90_000/);
+  assert.match(hubSrc, /AI_PROCESS_TIMEOUT_MS = 75_000/);
   assert.match(hubSrc, /Promise\.race/);
+}
+
+
+// Async AI job lifecycle: start answers immediately, poll to done,
+// idempotent retry = same job/no double debit, failure + timeout refund.
+{
+  const routeTmp3 = fs.mkdtempSync(path.join(os.tmpdir(), "aijob-route-"));
+  let releaseGemini;
+  let geminiMode = "pending";
+  const fakeAi3 = {
+    interactions: {
+      create: async () => {
+        if (geminiMode === "pending") {
+          await new Promise((r) => { releaseGemini = r; });
+          return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } };
+        }
+        if (geminiMode === "fail") throw new Error("boom");
+        return new Promise(() => {}); // hang forever -> server timeout
+      }
+    }
+  };
+  const app3 = express();
+  registerHubRoutes(app3, {
+    storageDir: routeTmp3,
+    getGeminiClient: () => fakeAi3,
+    getConfiguredGeminiApiKey: () => "test",
+    getSessionUser: () => null,
+    aiProcessTimeoutMs: 300
+  });
+  const server3 = app3.listen(0);
+  try {
+    const base3 = `http://127.0.0.1:${server3.address().port}`;
+    const img = "data:image/png;base64," + Buffer.from("x").toString("base64");
+    const t0 = Date.now();
+    const startRes = await fetch(`${base3}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "job1" })
+    });
+    const startData = await startRes.json();
+    assert.equal(startRes.status, 202, "job start accepted");
+    assert.ok(Date.now() - t0 < 2000, "job start answers immediately, not held by Gemini");
+    assert.equal(startData.status, "running", "job running");
+    assert.equal(startData.balance, 23, "2 coins debited at start");
+    assert.ok(startData.jobId, "job id returned");
+    const cookie3 = startRes.headers.get("set-cookie") || "";
+    // Idempotent retry returns same job, no second debit.
+    const retryRes = await fetch(`${base3}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookie3 },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "job1" })
+    });
+    const retryData = await retryRes.json();
+    assert.equal(retryData.jobId, startData.jobId, "retry returns same job");
+    assert.equal(retryData.balance, 23, "retry does not debit again");
+    // Poll while running, then release Gemini and poll to done.
+    const poll1 = await (await fetch(`${base3}/api/hub/ai-photo/jobs/${startData.jobId}`, { headers: { cookie: cookie3 } })).json();
+    assert.equal(poll1.status, "running", "poll shows running");
+    releaseGemini();
+    await new Promise((r) => setTimeout(r, 100));
+    const poll2 = await (await fetch(`${base3}/api/hub/ai-photo/jobs/${startData.jobId}`, { headers: { cookie: cookie3 } })).json();
+    assert.equal(poll2.status, "done", "poll shows done");
+    assert.ok(poll2.imageDataUrl.startsWith("data:image/png;base64,"), "result image in poll");
+    assert.equal(poll2.balance, 23, "balance stays debited on success");
+    // JSONP poll fallback shape.
+    const jsonpText = await (await fetch(`${base3}/api/hub/ai-photo/jobs/${startData.jobId}?callback=cb1`, { headers: { cookie: cookie3 } })).text();
+    assert.match(jsonpText, /^cb1\(\{.*"status":"done"/, "JSONP poll callback");
+    // Other owner cannot read the job.
+    const otherRes = await fetch(`${base3}/api/hub/ai-photo/jobs/${startData.jobId}`);
+    assert.equal(otherRes.status, 404, "job owner-scoped");
+    // Failure job refunds.
+    geminiMode = "fail";
+    const failStart = await (await fetch(`${base3}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookie3 },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "job2" })
+    })).json();
+    await new Promise((r) => setTimeout(r, 100));
+    const failPoll = await (await fetch(`${base3}/api/hub/ai-photo/jobs/${failStart.jobId}`, { headers: { cookie: cookie3 } })).json();
+    assert.equal(failPoll.status, "error", "failure job error status");
+    assert.equal(failPoll.refunded, true, "failure job refunded");
+    assert.equal(failPoll.balance, 23, "failure refund restores balance");
+    assert.match(failPoll.error, /ফেরত/, "Bengali refund error in poll");
+    // Hanging Gemini: server timeout ends job + refunds.
+    geminiMode = "hang";
+    const hangStart = await (await fetch(`${base3}/api/hub/ai-photo/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookie3 },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, bgColor: "#ffffff", idempotencyKey: "job3" })
+    })).json();
+    assert.equal(hangStart.balance, 21, "hang job debited");
+    await new Promise((r) => setTimeout(r, 700));
+    const hangPoll = await (await fetch(`${base3}/api/hub/ai-photo/jobs/${hangStart.jobId}`, { headers: { cookie: cookie3 } })).json();
+    assert.equal(hangPoll.status, "error", "timeout job error status");
+    assert.equal(hangPoll.refunded, true, "timeout job refunded");
+    assert.equal(hangPoll.balance, 23, "timeout refund restores balance");
+    assert.match(hangPoll.error, /বেশি সময়/, "Bengali timeout error");
+  } finally {
+    server3.close();
+    fs.rmSync(routeTmp3, { recursive: true, force: true });
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

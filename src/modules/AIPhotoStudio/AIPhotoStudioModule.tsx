@@ -22,6 +22,7 @@ import { useWorkspaceStore } from "@/store/workspaceStore";
 import { loadImage, readFileAsDataUrl, triggerDownload } from "@/services/canvasService";
 import { idbDeleteImage, idbGetImage, idbSetImage, lsGetJson, lsSetJson } from "@/services/storageService";
 import MyQrModal, { type MyQrPhoto } from "./MyQrModal";
+import { compressForAiUpload, refreshAiBalance, runAiPhotoJob } from "@/services/aiPhotoJob";
 
 const BG_SWATCHES = [
   { label: "হালকা নীল", hex: "#e0f2fe" },
@@ -224,20 +225,16 @@ export default function AIPhotoStudioModule() {
       pushToast("warning", `পর্যাপ্ত AI কয়েন নেই (প্রয়োজন: ${cost}, বর্তমান: ${credits})।`);
       return;
     }
-
     setProcessing(true);
     updateAIStudio({ lastError: null });
     const idempotencyKey = `${mode}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
     try {
-      const res = await fetch("/api/hub/ai-photo/process", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
+      const uploadImage = await compressForAiUpload(aiStudio.sourceImageDataUrl);
+      const data = await runAiPhotoJob({
+        body: {
           mode,
           idempotencyKey,
-          imageDataUrl: aiStudio.sourceImageDataUrl,
+          imageDataUrl: uploadImage,
           bgColor: aiStudio.bgColor,
           outfitPreset: aiStudio.outfitPreset,
           faceEnhance: aiStudio.faceEnhance,
@@ -245,33 +242,28 @@ export default function AIPhotoStudioModule() {
           lightingCorrection: aiStudio.lightingCorrection,
           instructions: aiStudio.instructions || [],
           customPrompt: aiStudio.customPrompt
-        })
+        },
+        onBalance: (balance, transactions) => setCreditsAndTx(balance, transactions)
       });
-      const data = await res.json();
-
-      if (typeof data.balance === "number" && Array.isArray(data.transactions)) {
-        setCreditsAndTx(data.balance, data.transactions);
-      }
-
-      if (!res.ok) {
+      if (!data.imageDataUrl) {
         updateAIStudio({ lastError: data.error || "AI প্রসেসিং সফল হয়নি।" });
         pushToast("error", data.error || "AI প্রসেসিং সফল হয়নি।");
         return;
       }
-
       updateAIStudio({
         resultImageDataUrl: data.imageDataUrl,
         lastModelUsed: data.model || "Gemini",
         verificationCode: data.verificationCode || null,
         lastError: null
       });
-      if (data.imageDataUrl) void addToHistory(data.imageDataUrl);
+      void addToHistory(data.imageDataUrl);
       pushToast("success", "AI ফটো সফলভাবে তৈরি হয়েছে!");
-    } catch {
-      const msg = "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
+    } catch (err) {
+      const msg = (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
       updateAIStudio({ lastError: msg });
       pushToast("error", msg);
     } finally {
+      void refreshAiBalance((balance, transactions) => setCreditsAndTx(balance, transactions));
       setProcessing(false);
     }
   };

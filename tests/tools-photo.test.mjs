@@ -487,11 +487,18 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   // Premium AI bg-remove UI wiring in Photo Studio BD.
   ok(studioSrc.includes("AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ"), "premium Bengali label present");
   ok(studioSrc.includes('mode: "bg-remove"'), "premium posts bg-remove mode");
-  ok(studioSrc.includes("/api/hub/ai-photo/process"), "premium uses server endpoint");
+  ok(studioSrc.includes("runAiPhotoJob"), "premium uses async job client");
+  ok(studioSrc.includes("compressForAiUpload"), "premium compresses upload");
   ok(studioSrc.includes("premiumCost") && studioSrc.includes("AI Coin"), "premium coin cost shown");
   ok(studioSrc.includes("স্বচ্ছ (Transparent) PNG লাগলে"), "transparent note points to free mode");
-  ok(studioSrc.includes("AbortController") && studioSrc.includes("120_000"), "premium client timeout");
-  ok(studioSrc.includes("setCreditsAndTx(data.balance"), "premium updates coin balance");
+  ok(studioSrc.includes("refreshAiBalance"), "premium refreshes balance after finish/refund");
+  const jobSrc = readFileSync(new URL("../src/services/aiPhotoJob.ts", import.meta.url), "utf8");
+  ok(jobSrc.includes("/api/hub/ai-photo/jobs"), "job client posts to jobs endpoint");
+  ok(jobSrc.includes("AI_JOB_DEADLINE_MS = 100_000"), "client hard deadline 100s");
+  ok(jobSrc.includes("setInterval"), "client interval watchdog");
+  ok(jobSrc.includes('document.createElement("script")'), "JSONP poll fallback");
+  ok(jobSrc.includes("maxEdge = 1536"), "upload resized to max 1536px");
+  ok(jobSrc.includes("image/jpeg"), "upload compressed as JPEG");
 }
 
 console.log(`tools-photo: ${n} checks passed`);

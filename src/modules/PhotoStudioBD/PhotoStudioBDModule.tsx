@@ -27,6 +27,7 @@ import {
   X
 } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
+import { compressForAiUpload, refreshAiBalance, runAiPhotoJob } from "@/services/aiPhotoJob";
 import {
   computeSheetCapacity,
   createPrintSheet,
@@ -431,6 +432,7 @@ export default function PhotoStudioBDModule() {
   };
 
 
+  const premiumKeyRef = useRef<string>("");
   const handlePremiumAiBgRemove = async () => {
     const targetInput = originalBackupUrl || sourceUrl;
     if (!targetInput) {
@@ -445,28 +447,28 @@ export default function PhotoStudioBDModule() {
     setPremiumError("");
     setPremiumStatus("AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ হচ্ছে... একটু অপেক্ষা করুন।");
     if (!originalBackupUrl) setOriginalBackupUrl(sourceUrl);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 120_000);
+    // Reuse the idempotency key on retry: if the start POST actually
+    // reached the server but its answer hung, the retry returns the
+    // same job instead of debiting twice.
+    if (!premiumKeyRef.current) {
+      premiumKeyRef.current = `bg-remove_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
     try {
-      const res = await fetch("/api/hub/ai-photo/process", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        signal: controller.signal,
-        body: JSON.stringify({
+      const uploadImage = await compressForAiUpload(targetInput);
+      const data = await runAiPhotoJob({
+        body: {
           mode: "bg-remove",
-          idempotencyKey: `bg-remove_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          imageDataUrl: targetInput,
+          idempotencyKey: premiumKeyRef.current,
+          imageDataUrl: uploadImage,
           bgColor: settings.bgColor || "#ffffff"
-        })
+        },
+        onStatus: (label) => setPremiumStatus(label),
+        onBalance: (balance, transactions) => setCreditsAndTx(balance, transactions)
       });
-      const data = await res.json().catch(() => ({}));
-      if (typeof data.balance === "number" && Array.isArray(data.transactions)) {
-        setCreditsAndTx(data.balance, data.transactions);
-      }
-      if (!res.ok || !data.imageDataUrl) {
+      if (!data.imageDataUrl) {
         throw new Error(data.error || "AI ব্যাকগ্রাউন্ড রিমুভ সফল হয়নি। কয়েন ফেরত দেওয়া হয়েছে কিনা ব্যাল্যান্স দেখুন।");
       }
+      premiumKeyRef.current = "";
       // Solid-background result replaces the cutout for preview,
       // print sheet and downloads. Transparent PNG stays a free-mode
       // feature, so the free cutout/brush state is cleared.
@@ -479,15 +481,14 @@ export default function PhotoStudioBDModule() {
       setPremiumStatus("নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
       pushToast("success", "AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
     } catch (err) {
-      const msg =
-        (err as Error).name === "AbortError"
-          ? "AI প্রসেসিংয়ে বেশি সময় লেগেছে। সার্ভারে ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে — ব্যাল্যান্স দেখে আবার চেষ্টা করুন।"
-          : (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
+      const msg = (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
       setPremiumStatus("");
       setPremiumError(msg);
       pushToast("error", msg);
     } finally {
-      window.clearTimeout(timer);
+      // Hard deadline inside runAiPhotoJob guarantees we land here;
+      // refresh balance so a refund is visible immediately.
+      void refreshAiBalance((balance, transactions) => setCreditsAndTx(balance, transactions));
       setPremiumBusy(false);
     }
   };
