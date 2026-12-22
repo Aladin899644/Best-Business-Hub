@@ -463,7 +463,8 @@ export default function PhotoStudioBDModule() {
           bgColor: settings.bgColor || "#ffffff"
         },
         onStatus: (label) => setPremiumStatus(label),
-        onBalance: (balance, transactions) => setCreditsAndTx(balance, transactions)
+        onBalance: (balance, transactions) => setCreditsAndTx(balance, transactions),
+        deadlineMs: 90_000
       });
       if (!data.imageDataUrl) {
         throw new Error(data.error || "AI ব্যাকগ্রাউন্ড রিমুভ সফল হয়নি। কয়েন ফেরত দেওয়া হয়েছে কিনা ব্যাল্যান্স দেখুন।");
@@ -481,10 +482,37 @@ export default function PhotoStudioBDModule() {
       setPremiumStatus("নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
       pushToast("success", "AI দিয়ে নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
     } catch (err) {
-      const msg = (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।";
-      setPremiumStatus("");
-      setPremiumError(msg);
-      pushToast("error", msg);
+      // No client-side Gemini key exists in this app (Jarvis and AI
+      // photo both call Gemini server-side; exposing the server key
+      // to the browser would let anyone spend it). When the server
+      // path times out live, apply the enhanced free MODNet cutout
+      // so the user still gets a result — honestly labeled, and no
+      // coin is kept for a failed premium job (auto-refund).
+      const msg = (err as Error).message || "সার্ভারের সাথে সংযোগ করা যায়নি।";
+      premiumKeyRef.current = "";
+      try {
+        setPremiumStatus("প্রিমিয়াম AI সার্ভার সাড়া দেয়নি। ফ্রি উন্নত AI দিয়ে ব্যাকগ্রাউন্ড রিমুভ করা হচ্ছে...");
+        const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
+        const cutoutPng = await removeBackgroundFreeAI(targetInput, {
+          edgeSoftness: aiEdgeSoftness,
+          onProgress: (label) => setPremiumStatus(label),
+          onRefined: (refinedPng) => {
+            setAiCutoutPngUrl(refinedPng);
+            setPhotoSource(refinedPng, sourceName || "cutout.png");
+          }
+        });
+        setAiCutoutPngUrl(cutoutPng);
+        setPhotoSource(cutoutPng, sourceName || "cutout.png");
+        updateSettingsRaw({ simulatedBgReplace: false });
+        setPremiumDone(false);
+        setPremiumError("");
+        setPremiumStatus("প্রিমিয়াম AI সার্ভার সাড়া দেয়নি, তাই কয়েন কাটা হয়নি/ফেরত যাবে। ফ্রি উন্নত AI-এর ফল বসানো হয়েছে — ফাঁক থাকলে ফাঁক পরিষ্কার ব্রাশ ব্যবহার করুন।");
+        pushToast("warning", "প্রিমিয়াম AI হয়নি, ফ্রি উন্নত AI-এর ফল বসানো হয়েছে। কয়েন ফেরত যাবে।");
+      } catch {
+        setPremiumStatus("");
+        setPremiumError(msg);
+        pushToast("error", msg);
+      }
     } finally {
       // Hard deadline inside runAiPhotoJob guarantees we land here;
       // refresh balance so a refund is visible immediately.

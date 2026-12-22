@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, FileSearch, Loader2, RotateCcw, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { jsonpRequest, pingTransport, startJobJsonp, uploadDataUrlChunked, withDeadline } from "@/services/aiPhotoJob";
+import { runTesseractOcr, tesseractAcceptable } from "@/services/tesseractOcr";
 
 const MAX_BYTES = 1024 * 1024; // OCR.space free limit
 
@@ -155,7 +156,7 @@ export default function OcrModule() {
     setBusy(true);
     setError("");
     const startedAt = Date.now();
-    const DEADLINE_MS = 90_000; // direct OCR (30s) or chunk upload + 45s server job
+    const DEADLINE_MS = 240_000; // browser Tesseract (150s) + 20s fallback + server job
     try {
       // Chunked upload (48KB slices) + small job-start POST: even a
       // 215KB multipart POST timed out live in the applet proxy
@@ -164,17 +165,40 @@ export default function OcrModule() {
         // prepared image already compressed; guard anyway
         if (dataUrl.length > 1_500_000) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
       }
-      // Primary (demo mode): direct browser -> OCR.space, no applet
-      // proxy. Owner-key mode stays server-side so the key is never
-      // exposed; direct failure falls back to the server job.
+      // Primary: Tesseract.js fully in the browser (ben+eng) — no
+      // proxy, no upload. Live 2026-12-22 every server/direct
+      // OCR.space path timed out. OCR.space is a 20s fallback only;
+      // the server job remains for owner-key mode / PDFs.
+      const isPdf = dataUrl.startsWith("data:application/pdf");
+      let localText = "";
+      if (!isPdf) {
+        try {
+          const local = await runTesseractOcr(dataUrl, { language, isTable }, setProgress);
+          if (tesseractAcceptable(local)) {
+            setText(local.text);
+            pushToast("success", "লেখা বের করা হয়েছে! (ব্রাউজার OCR)");
+            return;
+          }
+          if (local.text.trim()) {
+            // Weak result: keep it if the fallback also fails.
+            localText = local.text;
+            setText(local.text);
+          }
+          setProgress("ব্রাউজার OCR-এ লেখা কম পাওয়া গেছে, OCR.space দিয়ে চেষ্টা হচ্ছে...");
+        } catch {
+          setProgress("ব্রাউজার OCR হয়নি, OCR.space দিয়ে চেষ্টা হচ্ছে...");
+        }
+      }
       if (demo !== false) {
-        setProgress("লেখা পড়া হচ্ছে... (সরাসরি OCR)");
-        const direct = await directOcr(dataUrl, { language, engine, scale, isTable }, 30_000);
-        if (direct) {
+        const direct = await directOcr(dataUrl, { language, engine, scale, isTable }, 20_000);
+        if (direct && direct.text.trim()) {
           setDemo(true);
           setText(direct.text);
-          if (direct.warning) pushToast("warning", direct.warning);
-          else pushToast("success", "লেখা বের করা হয়েছে!");
+          pushToast("success", "লেখা বের করা হয়েছে!");
+          return;
+        }
+        if (localText.trim()) {
+          pushToast("warning", "ব্রাউজার OCR-এর ফল দেখানো হচ্ছে; আরও পরিষ্কার ছবি দিলে ভালো ফল পাবেন।");
           return;
         }
         setProgress("সরাসরি হয়নি, সার্ভার দিয়ে চেষ্টা হচ্ছে...");
@@ -292,7 +316,7 @@ export default function OcrModule() {
           ছবি বা PDF থেকে বাংলা/ইংরেজি লেখা বের করে কপি বা ডাউনলোড করুন।
         </p>
         <p className="mt-1 text-xs text-[#f59e0b]">
-          গোপনীয়তা: লেখা পড়ার জন্য ফাইলটি OCR.space সার্ভারে পাঠানো হয়। গোপন নথি দেবেন না।
+          গোপনীয়তা: ছবির লেখা আপনার ব্রাউজারেই পড়া হয় (Tesseract), ফাইল কোথাও পাঠানো হয় না। ব্রাউজারে না হলে তবেই OCR.space-এ পাঠানো হয় — গোপন নথি দেবেন না।
         </p>
         {demo && (
           <p className="mt-1 text-xs text-[#94a3b8]">
@@ -330,7 +354,7 @@ export default function OcrModule() {
                 onChange={(e) => setLanguage(e.target.value as "ben" | "eng")}
                 className="mt-1 w-full rounded-lg border border-[#263445] bg-[#0b1117] px-2 py-2 text-sm text-[#f8fafc]"
               >
-                <option value="ben">বাংলা</option>
+                <option value="ben">বাংলা + English</option>
                 <option value="eng">English</option>
               </select>
             </label>
@@ -341,7 +365,7 @@ export default function OcrModule() {
                 onChange={(e) => setEngine(Number(e.target.value) as 1 | 2)}
                 className="mt-1 w-full rounded-lg border border-[#263445] bg-[#0b1117] px-2 py-2 text-sm text-[#f8fafc]"
               >
-                <option value={1}>Engine 1 (বাংলার জন্য ভালো)</option>
+                <option value={1}>Engine 1 (OCR.space ফলব্যাক)</option>
                 <option value={2}>Engine 2</option>
               </select>
             </label>

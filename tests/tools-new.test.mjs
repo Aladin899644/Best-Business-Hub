@@ -242,7 +242,7 @@ async function ocrRun(base, init) {
 // Client wiring contracts
 {
   const ocrSrc = read("src/modules/Ocr/OcrModule.tsx");
-  ok(ocrSrc.includes("OCR.space সার্ভারে পাঠানো হয়"), "OCR privacy note");
+  ok(ocrSrc.includes("ব্রাউজারেই পড়া হয়") && ocrSrc.includes("OCR.space"), "OCR privacy note browser-first");
   ok(ocrSrc.includes("OCR_SPACE_API_KEY"), "OCR key setup note");
   ok(ocrSrc.includes("ocr-text.txt"), "OCR txt download");
   const gammaSrc = read("src/modules/Gamma/GammaModule.tsx");
@@ -352,7 +352,7 @@ async function ocrRun(base, init) {
   ok(jobClient.includes("HTTP ${start.status}"), "AI client diagnostic HTTP error");
   const ocrClient = read("src/modules/Ocr/OcrModule.tsx");
   ok(ocrClient.includes("TARGET_BYTES") && ocrClient.includes("/api/hub/ocr/jobs/"), "OCR client compresses + polls job");
-  ok(ocrClient.includes("DEADLINE_MS = 90_000") && ocrClient.includes("uploadDataUrlChunked") && ocrClient.includes("ocr-jsonp"), "OCR client JSONP chunked + hard deadline");
+  ok(ocrClient.includes("DEADLINE_MS = 240_000") && ocrClient.includes("uploadDataUrlChunked") && ocrClient.includes("ocr-jsonp"), "OCR client JSONP chunked + hard deadline");
 }
 
 
@@ -814,12 +814,21 @@ async function ocrRun(base, init) {
   const hubSrc3 = read("lib/hub-routes.js");
   ok(hubSrc3.includes("/drive") && hubSrc3.includes("enforceAiDeadline") && hubSrc3.includes("enforceOcrDeadline"), "server drive + poll deadlines");
   const ocrClient2 = read("src/modules/Ocr/OcrModule.tsx");
-  ok(ocrClient2.includes("api.ocr.space/parse/image") && ocrClient2.includes("helloworld"), "OCR client direct demo primary");
+  ok(ocrClient2.includes("api.ocr.space/parse/image") && ocrClient2.includes("helloworld"), "OCR.space kept as fallback");
+  ok(ocrClient2.includes("runTesseractOcr") && ocrClient2.includes("20_000"), "OCR Tesseract primary, OCR.space 20s fallback");
+  const tessSrc = read("src/services/tesseractOcr.ts");
+  ok(tessSrc.includes("ben+eng") && tessSrc.includes("createWorker") && tessSrc.includes("cacheMethod"), "Tesseract ben+eng worker + cache");
+  ok(tessSrc.includes("TESSERACT_TIMEOUT") && tessSrc.includes("terminate"), "Tesseract hard deadline + terminate");
+  ok(tessSrc.includes("__SBH_TESSERACT__"), "Tesseract mock injection point for tests");
+  const photoSrc = read("src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx");
+  ok(photoSrc.includes("removeBackgroundFreeAI") && photoSrc.includes("কয়েন কাটা হয়নি/ফেরত যাবে"), "premium failure applies free MODNet, honest no-coin label");
+  ok(photoSrc.includes("deadlineMs: 90_000"), "premium server attempt hard deadline 90s");
   ok(ocrClient2.includes("/drive"), "OCR client drives server job");
   const jobClient2 = read("src/services/aiPhotoJob.ts");
   ok(jobClient2.includes("/drive") && jobClient2.includes("result-chunk"), "AI client drive + result chunks");
   const serverSrc2 = read("server.js");
   ok(serverSrc2.includes("https://api.ocr.space"), "CSP allows direct OCR.space");
+  ok(serverSrc2.includes("tessdata.projectnaptha.com") && serverSrc2.includes("worker-src"), "CSP allows Tesseract data + worker");
 }
 
 
