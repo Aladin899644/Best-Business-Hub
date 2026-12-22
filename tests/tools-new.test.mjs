@@ -41,7 +41,7 @@ async function withServer(deps, fn) {
 async function ocrRun(base, init) {
   const res = await fetch(`${base}/api/hub/ocr`, init);
   const start = await res.json();
-  const cookie = res.headers.get("set-cookie") || "";
+  const cookie = res.headers.get("set-cookie") || init?.headers?.cookie || "";
   if (!start.jobId) return { status: res.status, data: start, cookie };
   for (let i = 0; i < 50; i += 1) {
     const poll = await fetch(`${base}/api/hub/ocr/jobs/${start.jobId}`, { headers: { cookie } });
@@ -348,11 +348,101 @@ async function ocrRun(base, init) {
   const serverSrc = read("server.js");
   ok(serverSrc.includes('req.path.startsWith("/api/hub/")'), "hub API excluded from gzip");
   const jobClient = read("src/services/aiPhotoJob.ts");
-  ok(jobClient.includes("buildJobForm") && jobClient.includes("text/plain"), "AI client multipart + text fallback");
+  ok(jobClient.includes("uploadDataUrlChunked") && jobClient.includes("CHUNK_CHARS = 48 * 1024"), "AI client chunked upload");
   ok(jobClient.includes("HTTP ${start.status}"), "AI client diagnostic HTTP error");
   const ocrClient = read("src/modules/Ocr/OcrModule.tsx");
   ok(ocrClient.includes("TARGET_BYTES") && ocrClient.includes("/api/hub/ocr/jobs/"), "OCR client compresses + polls job");
-  ok(ocrClient.includes("DEADLINE_MS = 65_000"), "OCR client hard deadline");
+  ok(ocrClient.includes("DEADLINE_MS = 95_000") && ocrClient.includes("uploadDataUrlChunked"), "OCR client chunked + hard deadline");
+}
+
+
+// Chunked upload transport round 2: assembly, missing chunk,
+// owner scope, idempotency/no double debit, OCR via chunks, ping.
+{
+  let geminiCalls = 0;
+  await withServer({
+    getGeminiClient: () => ({
+      interactions: { create: async () => { geminiCalls += 1; return { output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } }; } }
+    }),
+    getConfiguredGeminiApiKey: () => "test",
+    ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "chunk লেখা" }] }) })
+  }, async (base) => {
+    const ping = await (await fetch(`${base}/api/hub/transport/ping?callback=cb9`)).text();
+    ok(ping.startsWith("cb9(") && ping.includes("chunk-upload-v1"), "transport ping JSONP version");
+    const echo = await (await fetch(`${base}/api/hub/transport/echo`, {
+      method: "POST", headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ data: "A".repeat(40000) })
+    })).json();
+    ok(echo.receivedChars === 40000, "transport echo small payload");
+    const bigImg = "data:image/jpeg;base64," + "QUJD".repeat(30000); // ~120KB data-url
+    const CH = 48 * 1024;
+    const parts = [];
+    for (let i = 0; i < bigImg.length; i += CH) parts.push(bigImg.slice(i, i + CH));
+    const uploadId = "up_testchunk_123456";
+    let cookie = "";
+    // out-of-order chunks, text/plain + one urlencoded
+    for (const idx of [2, 0, 1].filter((i) => i < parts.length)) {
+      const init = idx === 1
+        ? { method: "POST", headers: { cookie }, body: new URLSearchParams({ uploadId, index: String(idx), total: String(parts.length), data: parts[idx] }) }
+        : { method: "POST", headers: { "Content-Type": "text/plain", cookie }, body: JSON.stringify({ uploadId, index: idx, total: parts.length, data: parts[idx] }) };
+      const r = await fetch(`${base}/api/hub/upload/chunk`, init);
+      if (!cookie) cookie = r.headers.get("set-cookie") || "";
+      ok(r.status === 200, `chunk ${idx} accepted`);
+    }
+    const status = await (await fetch(`${base}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+    ok(status.complete === true && status.received === parts.length, "chunk assembly complete");
+    const otherStatus = await fetch(`${base}/api/hub/upload/${uploadId}/status`);
+    ok(otherStatus.status === 404, "chunk upload owner-scoped");
+    // job start via upload id, twice same idempotency key = one debit
+    const startInit = {
+      method: "POST",
+      headers: { "Content-Type": "text/plain", cookie },
+      body: JSON.stringify({ mode: "bg-remove", bgColor: "#ffffff", imageUploadId: uploadId, idempotencyKey: "chunk1" })
+    };
+    const s1 = await fetch(`${base}/api/hub/ai-photo/jobs`, startInit);
+    const d1 = await s1.json();
+    ok(s1.status === 202 && d1.balance === 23, "chunked bg-remove debits 2");
+    const s2 = await fetch(`${base}/api/hub/ai-photo/jobs`, startInit);
+    const d2 = await s2.json();
+    ok(d2.jobId === d1.jobId && d2.balance === 23, "idempotent retry no double debit");
+    await new Promise((r) => setTimeout(r, 80));
+    const poll = await (await fetch(`${base}/api/hub/ai-photo/jobs/${d1.jobId}`, { headers: { cookie } })).json();
+    ok(poll.status === "done" && geminiCalls === 1, "chunked job done once");
+    // missing chunk -> 409 UPLOAD_INCOMPLETE with counts, no debit
+    const up2 = "up_testchunk_654321";
+    await fetch(`${base}/api/hub/upload/chunk`, {
+      method: "POST", headers: { "Content-Type": "text/plain", cookie },
+      body: JSON.stringify({ uploadId: up2, index: 0, total: 3, data: parts[0] })
+    });
+    const inc = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST", headers: { "Content-Type": "text/plain", cookie },
+      body: JSON.stringify({ mode: "bg-remove", imageUploadId: up2, idempotencyKey: "chunk2" })
+    });
+    const incData = await inc.json();
+    ok(inc.status === 409 && incData.code === "UPLOAD_INCOMPLETE" && incData.received === 1 && incData.total === 3, "missing chunk 409 diagnostic");
+    const credits = await (await fetch(`${base}/api/hub/credits`, { headers: { cookie } })).json();
+    ok(credits.balance === 23, "incomplete upload no debit");
+    // OCR via chunks
+    const ocrUp = "up_testocr_1234567";
+    const ocrParts = [];
+    for (let i = 0; i < img.length; i += 10) ocrParts.push(img.slice(i, i + 10));
+    for (let i = 0; i < ocrParts.length; i += 1) {
+      await fetch(`${base}/api/hub/upload/chunk`, {
+        method: "POST", headers: { "Content-Type": "text/plain", cookie },
+        body: JSON.stringify({ uploadId: ocrUp, index: i, total: ocrParts.length, data: ocrParts[i] })
+      });
+    }
+    const ocr = await ocrRun(base, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain", cookie },
+      body: JSON.stringify({ fileUploadId: ocrUp, language: "ben", engine: 1 })
+    });
+    ok(ocr.data.text.includes("chunk"), "OCR via chunked upload returns text");
+  });
+  const hubSrc = read("lib/hub-routes.js");
+  ok(hubSrc.includes("/api/hub/upload/chunk") && hubSrc.includes("UPLOAD_INCOMPLETE"), "server chunk routes + diagnostic");
+  const jobClient2 = read("src/services/aiPhotoJob.ts");
+  ok(jobClient2.includes("pingTransport") && jobClient2.includes("/api/hub/upload/chunk"), "client ping + chunk fallback chain");
 }
 
 console.log(`tools-new: ${checks} checks passed`);

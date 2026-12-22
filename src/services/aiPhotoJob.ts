@@ -27,6 +27,9 @@ export interface AiJobResult {
   error?: string;
   refunded?: boolean;
   pollAfterMs?: number;
+  code?: string;
+  received?: number;
+  total?: number;
 }
 
 export const AI_JOB_DEADLINE_MS = 100_000;
@@ -132,38 +135,52 @@ export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quali
 }
 
 
-function dataUrlToBlob(dataUrl: string): Blob | null {
-  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!match) return null;
+// ---- Chunked upload transport (live fix round 2, 2026-12-22) ----
+// Even a 215KB multipart POST timed out in the applet proxy, while
+// tiny GET/JSONP works (My QR evidence). The data-URL is split into
+// 48KB slices; each slice is one small text/plain POST (urlencoded
+// fallback), server assembles by upload id, and job start then
+// carries only small fields + upload id.
+export const CHUNK_CHARS = 48 * 1024;
+
+export async function pingTransport(): Promise<boolean> {
   try {
-    const binary = atob(match[2]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new Blob([bytes], { type: match[1] });
-  } catch { return null; }
+    const data = await jsonpRequest<{ ok?: boolean }>("/api/hub/transport/ping", 6_000);
+    return Boolean(data?.ok);
+  } catch { return false; }
 }
 
-/**
- * Multipart simple-request start: binary image, no custom headers,
- * no CORS preflight. Live 2026-12-22 the application/json base64
- * POST failed within seconds in the applet proxy (balance
- * unchanged = request never debited); My QR evidence showed simple
- * requests behave like navigation there.
- */
-function buildJobForm(body: Record<string, unknown>): FormData {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(body)) {
-    if (value === undefined || value === null) continue;
-    if ((key === "imageDataUrl" || key === "maskDataUrl") && typeof value === "string") {
-      const blob = dataUrlToBlob(value);
-      if (blob) {
-        form.append(key === "imageDataUrl" ? "image" : "mask", blob, key === "imageDataUrl" ? "photo.jpg" : "mask.png");
-        continue;
+async function postChunk(uploadId: string, index: number, total: number, data: string): Promise<void> {
+  const payload = { uploadId, index, total, data };
+  let lastError = "";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (const mode of ["text", "form"] as const) {
+      try {
+        const init: RequestInit = mode === "text"
+          ? { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(payload) }
+          : { method: "POST", body: new URLSearchParams({ uploadId, index: String(index), total: String(total), data }) };
+        const { status, data: resp } = await fetchJson("/api/hub/upload/chunk", init, 12_000);
+        if (status < 400) return;
+        throw new Error(resp.error || `HTTP ${status}`);
+      } catch (err) {
+        lastError = (err as Error).message || "NETWORK";
       }
     }
-    form.append(key, String(value));
   }
-  return form;
+  throw new Error(`ছবির অংশ (${index + 1}/${total}) পাঠানো যায়নি: ${lastError}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`);
+}
+
+export async function uploadDataUrlChunked(
+  dataUrl: string,
+  onProgress?: (sent: number, total: number) => void
+): Promise<string> {
+  const total = Math.max(1, Math.ceil(dataUrl.length / CHUNK_CHARS));
+  const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+  for (let index = 0; index < total; index += 1) {
+    await postChunk(uploadId, index, total, dataUrl.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS));
+    onProgress?.(index + 1, total);
+  }
+  return uploadId;
 }
 
 export interface RunAiJobOptions {
@@ -200,22 +217,27 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     if (!body.idempotencyKey) {
       body.idempotencyKey = `job_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     }
+    // Chunked upload first (48KB slices), then a small job-start POST.
+    await pingTransport();
+    for (const [dataField, idField] of [["imageDataUrl", "imageUploadId"], ["maskDataUrl", "maskUploadId"]] as const) {
+      const value = body[dataField];
+      if (typeof value === "string" && value.startsWith("data:")) {
+        body[idField] = await uploadDataUrlChunked(value, (sent, total) => {
+          if (total > 1) options.onStatus?.(`ছবি পাঠানো হচ্ছে... (${sent}/${total})`);
+        });
+        delete body[dataField];
+      }
+    }
     const startDeadline = () => Math.min(START_DEADLINE_MS, Math.max(5_000, remaining()));
     let start: { status: number; data: AiJobResult } | null = null;
     let startNetworkError = "";
-    // Attempt 1: multipart simple request (binary image).
-    // Attempt 2 (only on transport failure, same idempotency key so
-    // no double debit): text/plain JSON, also a simple request.
-    for (const attempt of ["multipart", "text"] as const) {
+    for (let attempt = 0; attempt < 2 && !start; attempt += 1) {
       try {
         start = await fetchJson(
           "/api/hub/ai-photo/jobs",
-          attempt === "multipart"
-            ? { method: "POST", body: buildJobForm(body) }
-            : { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(body) },
+          { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(body) },
           startDeadline()
         );
-        break;
       } catch (err) {
         startNetworkError = (err as Error).message || "NETWORK";
         start = null;
@@ -225,10 +247,10 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       const why = startNetworkError === "FETCH_TIMEOUT"
         ? "সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে"
         : "সার্ভারের সাথে সংযোগ করা যায়নি";
-      throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
+      throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why}, কোড: ${startNetworkError || "NETWORK"})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
     }
     if (start.status >= 400) {
-      throw new Error(start.data.error || `সার্ভার কাজ শুরু করতে পারেনি (HTTP ${start.status})। আবার চেষ্টা করুন।`);
+      throw new Error(start.data.error || `সার্ভার কাজ শুরু করতে পারেনি (কোড: ${start.data.code || "START_FAILED"}, HTTP ${start.status})। আবার চেষ্টা করুন।`);
     }
     const job = start.data;
     if (typeof job.balance === "number" && Array.isArray(job.transactions)) {

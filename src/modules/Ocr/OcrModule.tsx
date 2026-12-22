@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, FileSearch, Loader2, RotateCcw, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
-import { jsonpRequest, withDeadline } from "@/services/aiPhotoJob";
+import { jsonpRequest, pingTransport, uploadDataUrlChunked, withDeadline } from "@/services/aiPhotoJob";
 
 const MAX_BYTES = 1024 * 1024; // OCR.space free limit
 
@@ -49,20 +49,9 @@ async function prepareUpload(file: File): Promise<string> {
   throw new Error("ছবিটি অনেক বড়। ১ এমবির ছোট ছবি দিন।");
 }
 
-function dataUrlToBlob(dataUrl: string): Blob | null {
-  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!match) return null;
-  try {
-    const binary = atob(match[2]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new Blob([bytes], { type: match[1] });
-  } catch { return null; }
-}
-
 interface OcrJobView {
   ok?: boolean; jobId?: string; status?: string; text?: string;
-  warning?: string; demo?: boolean; error?: string;
+  warning?: string; demo?: boolean; error?: string; code?: string;
 }
 
 export default function OcrModule() {
@@ -127,34 +116,35 @@ export default function OcrModule() {
     setBusy(true);
     setError("");
     const startedAt = Date.now();
-    const DEADLINE_MS = 65_000; // server OCR timeout is 45s
+    const DEADLINE_MS = 95_000; // chunk upload + 45s server OCR timeout
     try {
-      // Multipart simple-request start (binary file), then poll a
-      // simple GET with JSONP fallback — one long-held JSON POST
-      // spun >120s live in the applet proxy (2026-12-22).
-      const blob = dataUrlToBlob(dataUrl);
-      if (!blob) throw new Error("ফাইলটি পড়া যায়নি। আবার আপলোড করুন।");
-      if (blob.size > MAX_BYTES) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
-      const form = new FormData();
-      form.append("file", blob, fileName || "ocr-upload.jpg");
-      form.append("language", language);
-      form.append("engine", String(engine));
-      form.append("scale", String(scale));
-      form.append("isTable", String(isTable));
+      // Chunked upload (48KB slices) + small job-start POST: even a
+      // 215KB multipart POST timed out live in the applet proxy
+      // (2026-12-22 round 2); tiny requests traverse it (My QR).
+      if (dataUrl.length * 0.75 > MAX_BYTES && !dataUrl.startsWith("data:application/pdf")) {
+        // prepared image already compressed; guard anyway
+        if (dataUrl.length > 1_500_000) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
+      }
+      await pingTransport();
+      const fileUploadId = await uploadDataUrlChunked(dataUrl);
       let startData: OcrJobView;
       try {
         const res = await withDeadline(
-          fetch("/api/hub/ocr", { method: "POST", credentials: "same-origin", body: form }),
+          fetch("/api/hub/ocr", {
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: JSON.stringify({ fileUploadId, language, engine, scale, isTable })
+          }),
           20_000, "FETCH_TIMEOUT"
         );
         const textBody = await res.text().catch(() => "");
         try { startData = JSON.parse(textBody) as OcrJobView; } catch { startData = {}; }
         if (res.status >= 400) {
-          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (HTTP ${res.status})। আবার চেষ্টা করুন।`);
+          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${res.status})। আবার চেষ্টা করুন।`);
         }
       } catch (err) {
         if ((err as Error).message === "FETCH_TIMEOUT") {
-          throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে। আবার চেষ্টা করুন।");
+          throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে (কোড: FETCH_TIMEOUT)। আবার চেষ্টা করুন।");
         }
         throw err;
       }
