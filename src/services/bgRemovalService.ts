@@ -13,6 +13,7 @@ import {
   guidedFilterAlpha,
   mergeCropMask,
   removeAlphaIslands,
+  smoothAlphaEdges,
   suppressFringeSpeckles,
   smoothstep
 } from "./bgMaskRefine";
@@ -341,14 +342,20 @@ function compositeAlpha(
     w,
     h
   );
-  // Closing fills narrow notches the real MODNet mask bites into
-  // sleeve edges (live check) without growing the silhouette.
-  alphaFull = closeAlpha(alphaFull, w, h);
+  // Closing (radius 3) fills the sleeve/shoulder notches the real
+  // MODNet mask bites in (live check 2026-12-22: radius 2 left
+  // white notches) without growing the silhouette. Erosion eased
+  // 1.8 -> 1.2 so it no longer re-opens those notches or eats the
+  // sleeve edge; fringe halo is handled by speckle suppression +
+  // decontamination. Edge-band smoothing anti-aliases the jagged
+  // sleeve stair-steps.
+  alphaFull = closeAlpha(alphaFull, w, h, 3);
   alphaFull = suppressFringeSpeckles(srcData.data, alphaFull, w, h);
-  alphaFull = erodeAlpha(alphaFull, w, h, 1.8);
+  alphaFull = erodeAlpha(alphaFull, w, h, 1.2);
   for (let i = 0; i < alphaFull.length; i += 1) {
-    alphaFull[i] = smoothstep(0.35, 0.78, alphaFull[i]);
+    alphaFull[i] = smoothstep(0.32, 0.75, alphaFull[i]);
   }
+  alphaFull = smoothAlphaEdges(alphaFull, w, h);
   const feathered = boxBlur(alphaFull, w, h, 1);
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = alphaFull[i] * 0.75 + feathered[i] * 0.25;

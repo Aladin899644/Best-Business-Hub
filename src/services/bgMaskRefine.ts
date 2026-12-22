@@ -290,18 +290,20 @@ export function erodeAlpha(
 }
 
 /**
- * Morphological closing (dilate then erode, 2px): fills narrow
- * notches the real MODNet mask bites into sleeve/arm edges without
- * growing the silhouette overall. Large enclosed pockets (arm/torso
- * triangles, many px wide) are far bigger than the 2px notch width
- * this can fill (notches up to ~4px wide), and the shirt interior
- * is untouched, so pocket and
- * shirt metrics are unaffected.
+ * Morphological closing (dilate then erode): fills narrow notches
+ * the real MODNet mask bites into sleeve/arm edges without growing
+ * the silhouette overall. Radius 3 (2026-12-22, user: background
+ * removal must work well) fills notches up to ~6px wide — the live
+ * sleeve/shoulder notches survived radius 2. Large enclosed
+ * pockets (arm/torso triangles, many px wide) are far bigger than
+ * the notch width this can fill, and the shirt interior is
+ * untouched, so pocket and shirt metrics are unaffected.
  */
 export function closeAlpha(
   alpha: Float32Array,
   width: number,
-  height: number
+  height: number,
+  radius = 2
 ): Float32Array {
   if (alpha.length !== width * height || width === 0 || height === 0) {
     return new Float32Array(alpha);
@@ -329,7 +331,32 @@ export function closeAlpha(
     }
     return out;
   };
-  return erodeAlpha(maxPass(maxPass(alpha)), width, height, 2);
+  let dilated: Float32Array = new Float32Array(alpha);
+  const r = Math.max(1, Math.round(radius));
+  for (let i = 0; i < r; i += 1) dilated = maxPass(dilated);
+  return erodeAlpha(dilated, width, height, r);
+}
+
+/**
+ * Smooth only the matte edge band (0.05 < alpha < 0.95): blends the
+ * alpha toward a radius-2 blur there so jagged sleeve/shoulder
+ * stair-steps anti-alias, while confident interior (shirt/face)
+ * and clear background are bit-identical. Run after the alpha
+ * curve steepening, before the final light feather.
+ */
+export function smoothAlphaEdges(
+  alpha: Float32Array,
+  width: number,
+  height: number
+): Float32Array {
+  const out = new Float32Array(alpha);
+  if (alpha.length !== width * height || width === 0 || height === 0) return out;
+  const blurred = boxBlur(alpha, width, height, 2);
+  for (let i = 0; i < alpha.length; i += 1) {
+    const a = alpha[i];
+    if (a > 0.05 && a < 0.95) out[i] = a * 0.5 + blurred[i] * 0.5;
+  }
+  return out;
 }
 
 /**
@@ -648,9 +675,13 @@ export function clearColorPockets(
     if (nearShare >= 0.25) score += 2; else if (nearShare >= 0.1) score += 1;
     if (skinShare >= 0.05) score += 2; else if (skinShare > 0) score += 1;
     if (relY >= 0.25) score += 1;
+    // Small, clearly lateral components (armpit pocket remnants the
+    // score-5 gate missed live) clear at score 4; torso protection
+    // and the total budget still apply, so the shirt cannot be eaten.
+    const smallLateral = sizeFrac <= 0.015 && lateral >= 0.26 && score >= 4;
     const eligible =
       !touchesBorder && !torsoLike && sizeFrac <= 0.035 &&
-      bw <= width * 0.3 && bh <= height * 0.45 && score >= 5;
+      bw <= width * 0.3 && bh <= height * 0.45 && (score >= 5 || smallLateral);
     if (eligible) cands.push({ members, score });
   }
   cands.sort((a, b) => b.score - a.score || a.members.length - b.members.length);

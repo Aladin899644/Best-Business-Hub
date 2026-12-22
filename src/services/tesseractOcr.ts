@@ -106,7 +106,7 @@ async function preprocess(dataUrl: string): Promise<string> {
 
 export async function runTesseractOcr(
   dataUrl: string,
-  opts: { language: string; isTable?: boolean },
+  opts: { language: string; isTable?: boolean; preprocessed?: boolean },
   onProgress?: (label: string) => void,
   deadlineMs: number = TESSERACT_DEADLINE_MS
 ): Promise<TesseractResult> {
@@ -129,7 +129,9 @@ export async function runTesseractOcr(
         preserve_interword_spaces: "1"
       }).catch(() => undefined);
     }
-    const image = await preprocess(dataUrl);
+    // "লেখা স্পষ্ট করুন" already enhanced/upscaled the image in the
+    // OCR module; don't grayscale/contrast it a second time.
+    const image = opts.preprocessed ? dataUrl : await preprocess(dataUrl);
     const { data } = await worker.recognize(image);
     return {
       text: String(data.text || "").trim(),

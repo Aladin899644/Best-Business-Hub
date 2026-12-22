@@ -344,7 +344,7 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
 }
 ok(bgSrc.includes("704 / Math.min(w, h)"), "MODNet input raised to 704 shortest edge");
 ok(bgSrc.includes("suppressFringeSpeckles(srcData.data"), "fringe speckle suppression wired");
-ok(bgSrc.includes("erodeAlpha(alphaFull, w, h, 1.8)"), "matte erosion wired in composite");
+ok(bgSrc.includes("erodeAlpha(alphaFull, w, h, 1.2)"), "matte erosion eased to 1.2 (sleeve notches stay closed)");
 ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "final-alpha colour pocket clearing wired for every mask source");
 {
   // High-alpha teal/red pockets (MODNet refined mask) cleared;
@@ -481,7 +481,47 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(closed[30 * W + 44] > 0.9, "closing fills sleeve notch");
   ok(closed[30 * W + 25] < 0.1, "closing does not fill large pocket");
   ok(closed[30 * W + 46] < 0.1, "closing does not grow silhouette");
-  ok(bgSrc.includes("closeAlpha(alphaFull, w, h)"), "closing wired in composite");
+  ok(bgSrc.includes("closeAlpha(alphaFull, w, h, 3)"), "closing radius 3 wired in composite");
+}
+{
+  // Radius-3 closing fills a wider (6px) sleeve notch radius 2
+  // missed live; edge smoothing anti-aliases jagged steps while
+  // interior/background stay identical.
+  const W = 80, H = 80;
+  const alpha = new Float32Array(W * H).fill(0);
+  for (let y = 10; y < 70; y++) for (let x = 15; x < 65; x++) alpha[y * W + x] = 1;
+  for (let y = 38; y < 43; y++) for (let x = 59; x < 65; x++) alpha[y * W + x] = 0; // 6px-deep, 5px-tall notch
+  const closed3 = refine.closeAlpha(alpha, W, H, 3);
+  ok(closed3[40 * W + 62] > 0.9, "radius-3 closing fills 6px-deep sleeve notch");
+  ok(closed3[40 * W + 67] < 0.1, "radius-3 closing does not grow silhouette");
+  const jagged = new Float32Array(W * H).fill(0);
+  for (let y = 0; y < H; y++) {
+    const edge = 40 + (y % 2 === 0 ? 0 : 3); // stair-step edge
+    for (let x = 0; x < edge; x++) jagged[y * W + x] = 1;
+    jagged[y * W + edge] = 0.5;
+  }
+  const smoothed = refine.smoothAlphaEdges(jagged, W, H);
+  ok(smoothed[20 * W + 10] === 1, "edge smoothing keeps interior identical");
+  ok(smoothed[20 * W + 70] === 0, "edge smoothing keeps background identical");
+  ok(Math.abs(smoothed[20 * W + 40] - 0.5) < 0.5 && smoothed[20 * W + 40] !== jagged[20 * W + 40] || smoothed[21 * W + 43] !== jagged[21 * W + 43],
+    "edge smoothing changes only the edge band");
+  ok(bgSrc.includes("smoothAlphaEdges(alphaFull, w, h)"), "edge smoothing wired in composite");
+}
+{
+  // Small lateral pocket remnant (score-4 class) clears; central
+  // shirt of the same colour survives.
+  const W = 200, H = 200;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H).fill(0.02);
+  const set = (x, y, rgb, a) => { const i = y * W + x; rgba.set([...rgb, 255], i * 4); alpha[i] = a; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, [60, 102, 99], 0.02);
+  for (let y = 30; y < 195; y++) for (let x = 60; x < 145; x++) set(x, y, [57, 92, 92], 0.98); // shirt
+  for (let y = 35; y < 75; y++) for (let x = 85; x < 125; x++) set(x, y, [206, 140, 109], 0.98); // face
+  for (let y = 100; y < 118; y++) for (let x = 148; x < 162; x++) set(x, y, [64, 140, 132], 0.97); // small lateral pocket
+  const out = refine.clearColorPockets(rgba, alpha, W, H);
+  ok(out[109 * W + 155] < 0.1, "small lateral pocket remnant cleared");
+  ok(out[150 * W + 100] > 0.9, "central shirt preserved small-lateral pass");
+  ok(out[50 * W + 105] > 0.9, "face preserved small-lateral pass");
 }
 {
   // Premium AI bg-remove UI wiring in Photo Studio BD.

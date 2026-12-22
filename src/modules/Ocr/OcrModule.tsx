@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, FileSearch, Loader2, RotateCcw, Upload } from "lucide-react";
+import { Copy, Download, FileSearch, Loader2, RotateCcw, Sparkles, Upload } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { jsonpRequest, pingTransport, startJobJsonp, uploadDataUrlChunked, withDeadline } from "@/services/aiPhotoJob";
 import { runTesseractOcr, tesseractAcceptable } from "@/services/tesseractOcr";
+import {
+  DEFAULT_OCR_ENHANCE,
+  DOCUMENT_ENHANCE_OPTIONS,
+  enhanceImageDataUrl,
+  isEnhanceNeutral,
+  type OcrEnhanceMode,
+  type OcrEnhanceOptions
+} from "@/services/ocrEnhance";
 
 const MAX_BYTES = 1024 * 1024; // OCR.space free limit
 
@@ -108,7 +116,34 @@ export default function OcrModule() {
   const [demo, setDemo] = useState<boolean | null>(null);
   const [preparedKb, setPreparedKb] = useState(0);
   const [progress, setProgress] = useState("");
+  // "লেখা স্পষ্ট করুন" (user 2026-12-22): enhance before OCR with
+  // sensible auto defaults; preview updates live, OCR re-runs on the
+  // enhanced image.
+  const [enhance, setEnhance] = useState<OcrEnhanceOptions>(DEFAULT_OCR_ENHANCE);
+  const [enhancedUrl, setEnhancedUrl] = useState("");
+  const [enhancing, setEnhancing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const isImage = Boolean(dataUrl) && !dataUrl.startsWith("data:application/pdf");
+  useEffect(() => {
+    if (!isImage) {
+      setEnhancedUrl("");
+      return;
+    }
+    if (isEnhanceNeutral(enhance)) {
+      setEnhancedUrl("");
+      return;
+    }
+    let alive = true;
+    setEnhancing(true);
+    const timer = window.setTimeout(() => {
+      enhanceImageDataUrl(dataUrl, enhance)
+        .then((url) => { if (alive) setEnhancedUrl(url); })
+        .catch(() => { if (alive) setEnhancedUrl(""); })
+        .finally(() => { if (alive) setEnhancing(false); });
+    }, 250);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [dataUrl, enhance, isImage]);
 
   useEffect(() => {
     let alive = true;
@@ -170,10 +205,16 @@ export default function OcrModule() {
       // OCR.space path timed out. OCR.space is a 20s fallback only;
       // the server job remains for owner-key mode / PDFs.
       const isPdf = dataUrl.startsWith("data:application/pdf");
+      // OCR runs on the "লেখা স্পষ্ট করুন" enhanced image when set.
+      const ocrImage = !isPdf && enhancedUrl ? enhancedUrl : dataUrl;
       let localText = "";
       if (!isPdf) {
         try {
-          const local = await runTesseractOcr(dataUrl, { language, isTable }, setProgress);
+          const local = await runTesseractOcr(
+            ocrImage,
+            { language, isTable, preprocessed: Boolean(enhancedUrl) },
+            setProgress
+          );
           if (tesseractAcceptable(local)) {
             setText(local.text);
             pushToast("success", "লেখা বের করা হয়েছে! (ব্রাউজার OCR)");
@@ -190,7 +231,10 @@ export default function OcrModule() {
         }
       }
       if (demo !== false) {
-        const direct = await directOcr(dataUrl, { language, engine, scale, isTable }, 20_000);
+        // Enhanced PNG can exceed the 1MB free limit; fall back to
+        // the compressed original for the OCR.space path only.
+        const directImage = ocrImage.length * 0.75 <= MAX_BYTES ? ocrImage : dataUrl;
+        const direct = await directOcr(directImage, { language, engine, scale, isTable }, 20_000);
         if (direct && direct.text.trim()) {
           setDemo(true);
           setText(direct.text);
@@ -204,7 +248,8 @@ export default function OcrModule() {
         setProgress("সরাসরি হয়নি, সার্ভার দিয়ে চেষ্টা হচ্ছে...");
       }
       await pingTransport();
-      const fileUploadId = await uploadDataUrlChunked(dataUrl, (sent, total) => {
+      const serverImage = ocrImage.length * 0.75 <= MAX_BYTES ? ocrImage : dataUrl;
+      const fileUploadId = await uploadDataUrlChunked(serverImage, (sent, total) => {
         if (total > 1) setProgress(`ফাইল পাঠানো হচ্ছে... (${sent}/${total})`);
       });
       setProgress("লেখা পড়া হচ্ছে...");
@@ -287,6 +332,58 @@ export default function OcrModule() {
     }
   };
 
+  // Document background removal downloads: white page, black text.
+  const downloadEnhanced = async (format: "png" | "jpg" | "pdf") => {
+    if (!enhancedUrl) return;
+    try {
+      const save = (blob: Blob, name: string) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      if (format === "png") {
+        save(await (await fetch(enhancedUrl)).blob(), "document-clear.png");
+      } else if (format === "jpg") {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const i = new Image();
+          i.onload = () => resolve(i);
+          i.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
+          i.src = enhancedUrl;
+        });
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("ক্যানভাস তৈরি করা যায়নি।");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+        if (!blob) throw new Error("JPG তৈরি করা যায়নি।");
+        save(blob, "document-clear.jpg");
+      } else {
+        const { PDFDocument } = await import("pdf-lib");
+        const doc = await PDFDocument.create();
+        const png = await doc.embedPng(await (await fetch(enhancedUrl)).arrayBuffer());
+        const pageW = 595.28; // A4 pt
+        const pageH = 841.89;
+        const margin = 28;
+        const scale = Math.min((pageW - margin * 2) / png.width, (pageH - margin * 2) / png.height);
+        const w = png.width * scale;
+        const h = png.height * scale;
+        const page = doc.addPage([pageW, pageH]);
+        page.drawImage(png, { x: (pageW - w) / 2, y: (pageH - h) / 2, width: w, height: h });
+        save(new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" }), "document-clear.pdf");
+      }
+      pushToast("success", "ডকুমেন্ট ডাউনলোড হয়েছে!");
+    } catch (err) {
+      pushToast("error", (err as Error).message || "ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।");
+    }
+  };
+
   const copyText = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -343,8 +440,99 @@ export default function OcrModule() {
             <Upload className="h-5 w-5 text-[#10b981]" />
             {fileName ? `${fileName} (${preparedKb} KB পাঠানো হবে)` : "ছবি বা PDF আপলোড করুন (ছবি নিজে থেকে ১ এমবির নিচে কমপ্রেস হবে)"}
           </button>
-          {previewUrl && (
+          {previewUrl && !enhancedUrl && (
             <img src={previewUrl} alt="আপলোড করা ছবি" className="max-h-64 w-full rounded-lg object-contain" />
+          )}
+          {isImage && (
+            <div className="space-y-3 rounded-lg border border-[#263445] bg-[#0b1117] p-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-[#f8fafc]">
+                <Sparkles className="h-4 w-4 text-[#10b981]" /> লেখা স্পষ্ট করুন
+                {enhancing && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#94a3b8]" />}
+              </h3>
+              <p className="text-xs text-[#94a3b8]">
+                ঝাপসা বা হালকা লেখা স্পষ্ট করে তারপর OCR হবে। সেটিং বদলালে প্রিভিউ বদলাবে,
+                তারপর “আবার লেখা বের করুন” চাপুন।
+              </p>
+              <button type="button"
+                onClick={() => setEnhance(DOCUMENT_ENHANCE_OPTIONS)}
+                className="w-full rounded-lg border border-[#10b981]/60 bg-[#10b981]/10 px-3 py-2 text-sm font-semibold text-[#10b981] transition hover:bg-[#10b981]/20">
+                ডকুমেন্ট ব্যাকগ্রাউন্ড রিমুভ / লেখা স্পষ্ট
+              </button>
+              <p className="text-xs text-[#94a3b8]">
+                সনদ, ফর্ম, নোটিশের রঙিন/ছায়া পড়া ব্যাকগ্রাউন্ড সাদা করে লেখা কালো ও স্পষ্ট করে।
+                নিচে JPG, PNG বা PDF ডাউনলোড করা যাবে।
+              </p>
+              {previewUrl && enhancedUrl && (
+                <div className="grid grid-cols-2 gap-2">
+                  <figure>
+                    <img src={previewUrl} alt="আগের ছবি" className="max-h-48 w-full rounded-lg object-contain" />
+                    <figcaption className="mt-1 text-center text-xs text-[#94a3b8]">আগে</figcaption>
+                  </figure>
+                  <figure>
+                    <img src={enhancedUrl} alt="স্পষ্ট করা ছবি" className="max-h-48 w-full rounded-lg object-contain" />
+                    <figcaption className="mt-1 text-center text-xs text-[#10b981]">স্পষ্ট করার পর</figcaption>
+                  </figure>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-4 text-sm text-[#cbd5e1]">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={enhance.auto}
+                    onChange={(e) => setEnhance({ ...enhance, auto: e.target.checked })} />
+                  অটো স্পষ্ট (Auto)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={enhance.upscale2x}
+                    onChange={(e) => setEnhance({ ...enhance, upscale2x: e.target.checked })} />
+                  ২ গুণ বড় করুন (2x)
+                </label>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  ["color", "রঙিন"],
+                  ["grayscale", "সাদা-কালো ধূসর"],
+                  ["binarize", "পুরো সাদা-কালো"]
+                ] as Array<[OcrEnhanceMode, string]>).map(([mode, label]) => (
+                  <button key={mode} type="button"
+                    onClick={() => setEnhance({ ...enhance, mode })}
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+                      enhance.mode === mode
+                        ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
+                        : "border-[#263445] text-[#cbd5e1] hover:border-[#10b981]/50"
+                    }`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {([
+                ["sharpen", "শার্পনেস (ধার স্পষ্ট)", 0, 100],
+                ["contrast", "কনট্রাস্ট", -50, 100],
+                ["brightness", "উজ্জ্বলতা", -50, 50]
+              ] as Array<[keyof OcrEnhanceOptions, string, number, number]>).map(([key, label, min, max]) => (
+                <label key={key} className="block text-xs text-[#94a3b8]">
+                  <span className="flex justify-between">
+                    <span>{label}</span>
+                    <span className="text-[#cbd5e1]">{String(enhance[key])}</span>
+                  </span>
+                  <input type="range" min={min} max={max} value={Number(enhance[key])}
+                    onChange={(e) => setEnhance({ ...enhance, [key]: Number(e.target.value) })}
+                    className="w-full accent-[#10b981]" />
+                </label>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                {(["jpg", "png", "pdf"] as const).map((format) => (
+                  <button key={format} type="button" disabled={!enhancedUrl || enhancing}
+                    onClick={() => void downloadEnhanced(format)}
+                    className="flex items-center gap-1.5 rounded-lg border border-[#263445] px-3 py-2 text-xs font-medium text-[#cbd5e1] transition hover:border-[#10b981]/50 disabled:opacity-50">
+                    <Download className="h-4 w-4" /> {format.toUpperCase()} ডাউনলোড
+                  </button>
+                ))}
+              </div>
+              <button type="button"
+                onClick={() => setEnhance(DEFAULT_OCR_ENHANCE)}
+                className="text-xs font-medium text-[#94a3b8] underline-offset-2 transition hover:text-[#10b981] hover:underline">
+                ডিফল্ট সেটিংয়ে ফিরুন
+              </button>
+            </div>
           )}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-[#94a3b8]">

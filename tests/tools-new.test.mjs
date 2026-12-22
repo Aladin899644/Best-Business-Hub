@@ -832,4 +832,64 @@ async function ocrRun(base, init) {
 }
 
 
+{
+  // "লেখা স্পষ্ট করুন" + document background removal (2026-12-22):
+  // pure enhance math + Bengali UI wiring + JPG/PNG/PDF downloads.
+  const enhanceTmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ocr-enhance-")), "ocrEnhance.mts");
+  fs.writeFileSync(enhanceTmp, read("src/services/ocrEnhance.ts"));
+  const enh = await import(enhanceTmp);
+  ok(enh.DEFAULT_OCR_ENHANCE.auto === true && enh.DEFAULT_OCR_ENHANCE.upscale2x === true,
+    "enhance auto + 2x defaults on");
+  ok(enh.DOCUMENT_ENHANCE_OPTIONS.mode === "binarize",
+    "document preset binarizes (white page, black text)");
+  ok(enh.isEnhanceNeutral({ auto: false, sharpen: 0, contrast: 0, brightness: 0, upscale2x: false, mode: "color" }),
+    "neutral enhance detected");
+  // Coloured/shadowed document: grey-blue page, dark text strokes.
+  const W = 60, H = 40;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    const text = x >= 10 && x < 14 && y >= 8 && y < 32; // vertical stroke
+    rgba.set(text ? [70, 60, 55, 255] : [168, 178, 196, 255], i);
+  }
+  const doc = enh.enhancePixels(rgba, W, H, enh.DOCUMENT_ENHANCE_OPTIONS);
+  ok(doc[0] === 255 && doc[1] === 255 && doc[2] === 255,
+    "document background removed to pure white");
+  const stroke = (20 * W + 11) * 4;
+  ok(doc[stroke] === 0 && doc[stroke + 1] === 0 && doc[stroke + 2] === 0,
+    "document text solid black");
+  // Shadowed half must stay white (adaptive threshold, not global).
+  const shadow = new Uint8ClampedArray(rgba);
+  for (let y = 0; y < H; y++) for (let x = 30; x < W; x++) {
+    const i = (y * W + x) * 4;
+    shadow.set([120, 128, 142, 255], i); // shadowed page, no text
+  }
+  const docShadow = enh.enhancePixels(shadow, W, H, enh.DOCUMENT_ENHANCE_OPTIONS);
+  const shadowPx = (20 * W + 50) * 4;
+  ok(docShadow[shadowPx] === 255, "shadowed document background stays white");
+  ok(docShadow[stroke] === 0, "text stays black beside shadow");
+  const gray = enh.enhancePixels(rgba, W, H, { ...enh.DEFAULT_OCR_ENHANCE, sharpen: 0 });
+  ok(gray[0] === gray[1] && gray[1] === gray[2] && gray[0] > 168,
+    "grayscale + auto levels whiten the page");
+  ok(gray[stroke] < gray[0] - 60, "text/background contrast increased");
+  const bright = enh.enhancePixels(rgba, W, H,
+    { auto: false, sharpen: 0, contrast: 0, brightness: 40, upscale2x: false, mode: "color" });
+  ok(bright[0] > 168, "brightness slider brightens");
+  const t = enh.otsuThreshold(new Uint8Array([10, 12, 11, 240, 245, 250]));
+  ok(t >= 12 && t < 240, "Otsu threshold separates text from page");
+  const ocrUi = read("src/modules/Ocr/OcrModule.tsx");
+  ok(ocrUi.includes("লেখা স্পষ্ট করুন") && ocrUi.includes("ডকুমেন্ট ব্যাকগ্রাউন্ড রিমুভ / লেখা স্পষ্ট"),
+    "Bengali enhance + document mode labels");
+  ok(ocrUi.includes("শার্পনেস") && ocrUi.includes("কনট্রাস্ট") && ocrUi.includes("উজ্জ্বলতা") &&
+     ocrUi.includes("২ গুণ বড় করুন") && ocrUi.includes("পুরো সাদা-কালো"),
+    "sharpen/contrast/brightness/2x/binarize controls labelled");
+  ok(ocrUi.includes("স্পষ্ট করার পর") && ocrUi.includes("আগে"),
+    "before/after preview labels");
+  ok(ocrUi.includes("document-clear.png") && ocrUi.includes("document-clear.jpg") &&
+     ocrUi.includes("document-clear.pdf"),
+    "document JPG/PNG/PDF downloads wired");
+  ok(ocrUi.includes("preprocessed: Boolean(enhancedUrl)"),
+    "OCR re-runs on enhanced image");
+}
+
 console.log(`tools-new: ${checks} checks passed`);
