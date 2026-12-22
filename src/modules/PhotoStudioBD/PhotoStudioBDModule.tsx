@@ -515,8 +515,8 @@ export default function PhotoStudioBDModule() {
         updateSettingsRaw({ simulatedBgReplace: false });
         setPremiumDone(false);
         setPremiumError("");
-        setPremiumStatus("প্রিমিয়াম AI সার্ভার সাড়া দেয়নি, তাই কয়েন কাটা হয়নি/ফেরত যাবে। ফ্রি উন্নত AI-এর ফল বসানো হয়েছে — ফাঁক থাকলে ফাঁক পরিষ্কার ব্রাশ ব্যবহার করুন।");
-        pushToast("warning", "প্রিমিয়াম AI হয়নি, ফ্রি উন্নত AI-এর ফল বসানো হয়েছে। কয়েন ফেরত যাবে।");
+        setPremiumStatus(`প্রিমিয়াম AI ব্যর্থ: ${msg} কয়েন কাটা হয়নি/ফেরত যাবে। ফ্রি উন্নত AI-এর ফল বসানো হয়েছে — ফাঁক থাকলে ফাঁক পরিষ্কার ব্রাশ ব্যবহার করুন।`);
+        pushToast("warning", `প্রিমিয়াম AI ব্যর্থ: ${msg}`);
       } catch {
         setPremiumStatus("");
         setPremiumError(msg);

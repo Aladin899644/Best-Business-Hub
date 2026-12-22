@@ -1,549 +1,453 @@
 rules_version = '2';
-
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // Global Safety Net (Default Deny)
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    // Core Identity & Validation Primitives
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
-    function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'hmd582600@gmail.com'
-      );
-    }
-
-    function isOwnerData(data) {
-      return isVerifiedUser() && data.uid == request.auth.uid;
-    }
-
-    function isOptString(data, field, maxLen) {
-      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
-    }
-
-    function isReqString(data, field, minLen, maxLen) {
-      return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
-    }
-
-    function isNonNegNumber(data, field) {
-      return (field in data) && data[field] is number && data[field] >= 0;
-    }
-
-    function isValidPaymentMethod(val) {
-      return val in ['cash', 'bkash', 'nagad', 'due'];
-    }
-
-    function isValidServiceStatus(val) {
-      return val in ['pending', 'done', 'delivered'];
-    }
-
-    // 1. Products
-    function isValidProduct(data) {
-      return data.keys().hasAll(['uid', 'name', 'category', 'stock', 'buyPrice', 'sellPrice', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'category', 'barcode', 'productType', 'stock', 'buyPrice', 'sellPrice', 'img', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'category', 120)
-        && isOptString(data, 'barcode', 80)
-        && (!('productType' in data) || (data.productType in ['general', 'electronics']))
-        && isNonNegNumber(data, 'stock')
-        && isNonNegNumber(data, 'buyPrice')
-        && isNonNegNumber(data, 'sellPrice')
-        && isOptString(data, 'img', 900000)
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /products/{productId} {
-      allow get: if isValidId(productId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(productId) && isVerifiedUser() && isValidProduct(incoming());
-      allow update: if isValidId(productId) && isVerifiedUser() && isValidProduct(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'category', 'barcode', 'productType', 'stock', 'buyPrice', 'sellPrice', 'img'
-          ])
-        )
-      );
-      allow delete: if isValidId(productId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 2. Sales
-    function isValidSale(data) {
-      return data.keys().hasAll(['uid', 'productId', 'productName', 'quantity', 'buyPrice', 'sellPrice', 'profit', 'paymentMethod', 'date'])
-        && data.keys().hasOnly(['uid', 'productId', 'productName', 'quantity', 'buyPrice', 'sellPrice', 'profit', 'paymentMethod', 'trxId', 'customerPhone', 'date'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'productId', 1, 128)
-        && isReqString(data, 'productName', 1, 200)
-        && isNonNegNumber(data, 'quantity')
-        && isNonNegNumber(data, 'buyPrice')
-        && isNonNegNumber(data, 'sellPrice')
-        && (data.profit is number)
-        && isValidPaymentMethod(data.paymentMethod)
-        && isOptString(data, 'trxId', 100)
-        && isOptString(data, 'customerPhone', 32)
-        && isReqString(data, 'date', 1, 64);
-    }
-
-    match /sales/{saleId} {
-      allow get: if isValidId(saleId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(saleId) && isVerifiedUser() && isValidSale(incoming());
-      allow delete: if isValidId(saleId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 3. Computer Services
-    function isValidComputerService(data) {
-      return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'type', 40)
-        && (!('qty' in data) || (data.qty is number && data.qty >= 0))
-        && isOptString(data, 'details', 500)
-        && isNonNegNumber(data, 'price')
-        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
-        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
-        && (!('status' in data) || (isValidServiceStatus(data.status)))
-        && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /computerServices/{serviceId} {
-      allow get: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming());
-      allow update: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
-          ])
-        )
-      );
-      allow delete: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 4. School Students
-    function isValidSchoolStudent(data) {
-      return data.keys().hasAll(['uid', 'schoolName', 'name', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'schoolName', 1, 200)
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'phone', 32)
-        && isOptString(data, 'className', 80)
-        && (!('fee' in data) || (data.fee is number && data.fee >= 0))
-        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
-        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
-        && (!('status' in data) || (isValidServiceStatus(data.status)))
-        && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
-        && (!('answers' in data) || (data.answers is map && data.answers.size() <= 40))
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /schoolStudents/{studentId} {
-      allow get: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming());
-      allow update: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers'
-          ])
-        )
-      );
-      allow delete: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 5. School Form Questions
-    function isValidSchoolQuestion(data) {
-      return data.keys().hasAll(['uid', 'question', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'question', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'question', 1, 200)
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /schoolFormQuestions/{questionId} {
-      allow get: if isValidId(questionId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(questionId) && isVerifiedUser() && isValidSchoolQuestion(incoming());
-      allow delete: if isValidId(questionId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 6. School Documents
-    function isValidSchoolDocument(data) {
-      return data.keys().hasAll(['uid', 'schoolName', 'fileName', 'pages', 'pricePerPage', 'totalPrice', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'schoolName', 'fileName', 'blobId', 'storagePath', 'fileUrl', 'pages', 'pricePerPage', 'totalPrice', 'paymentMethod', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'schoolName', 1, 200)
-        && isReqString(data, 'fileName', 1, 255)
-        && isOptString(data, 'blobId', 128)
-        && isOptString(data, 'storagePath', 400)
-        && isOptString(data, 'fileUrl', 1000)
-        && isNonNegNumber(data, 'pages')
-        && isNonNegNumber(data, 'pricePerPage')
-        && isNonNegNumber(data, 'totalPrice')
-        && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /schoolDocuments/{documentId} {
-      allow get: if isValidId(documentId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(documentId) && isVerifiedUser() && isValidSchoolDocument(incoming());
-      allow delete: if isValidId(documentId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 7. Print Orders
-    function isValidPrintOrder(data) {
-      return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'phone', 32)
-        && isOptString(data, 'type', 120)
-        && (!('qty' in data) || (data.qty is number && data.qty >= 0))
-        && isNonNegNumber(data, 'price')
-        && (!('advance' in data) || (data.advance is number && data.advance >= 0))
-        && (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
-        && (!('status' in data) || (isValidServiceStatus(data.status)))
-        && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /printOrders/{orderId} {
-      allow get: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming());
-      allow update: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
-          ])
-        )
-      );
-      allow delete: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 8 & 9. Wallet Agent Transactions (bKash & Nagad)
-    function isValidWalletTx(data) {
-      return data.keys().hasAll(['uid', 'type', 'amount', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId', 'createdAt'])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isOptString(data, 'name', 200)
-        && isOptString(data, 'phone', 32)
-        && (data.type in ['cash-in', 'cash-out', 'payment', 'send-money', 'bill-pay', 'float'])
-        && isNonNegNumber(data, 'amount')
-        && isOptString(data, 'note', 400)
-        && isOptString(data, 'sourceColl', 64)
-        && isOptString(data, 'sourceId', 128)
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /bkashTransactions/{txId} {
-      allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
-      allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
-          ])
-        )
-      );
-      allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    match /nagadTransactions/{txId} {
-      allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
-      allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
-          ])
-        )
-      );
-      allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 10. Due Ledger
-    function isValidDueRecord(data) {
-      return data.keys().hasAll(['uid', 'name', 'amount', 'status', 'createdAt'])
-        && data.keys().hasOnly([
-          'uid', 'name', 'phone', 'amount', 'status', 'entryType',
-          'paymentMethod', 'note', 'receiptNo', 'sourceColl', 'sourceId',
-          'paidAt', 'updatedAt', 'createdAt'
-        ])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'phone', 32)
-        && isNonNegNumber(data, 'amount')
-        && (data.status in ['due', 'paid'])
-        && (!('entryType' in data) || (data.entryType in ['due', 'payment']))
-        && (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
-        && isOptString(data, 'note', 400)
-        && isOptString(data, 'receiptNo', 64)
-        && isOptString(data, 'sourceColl', 64)
-        && isOptString(data, 'sourceId', 128)
-        && isOptString(data, 'paidAt', 64)
-        && isOptString(data, 'updatedAt', 64)
-        && isReqString(data, 'createdAt', 1, 64);
-    }
-
-    match /dueLedger/{dueId} {
-      allow get: if isValidId(dueId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(dueId) && isVerifiedUser() && isValidDueRecord(incoming());
-      allow update: if isValidId(dueId) && isVerifiedUser() && isValidDueRecord(incoming()) && (
-        isAdmin() || (
-          existing().uid == request.auth.uid
-          && incoming().uid == existing().uid
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'phone', 'amount', 'status', 'entryType', 'paymentMethod',
-            'note', 'receiptNo', 'sourceColl', 'sourceId', 'paidAt', 'updatedAt'
-          ])
-        )
-      );
-      allow delete: if isValidId(dueId) && (isOwnerData(existing()) || isAdmin());
-    }
-
-    // 11. Business Settings
-    function isValidBusinessSettings(data) {
-      return data.keys().hasAll(['uid'])
-        && data.keys().hasOnly([
-          'uid', 'businessName', 'businessPhone', 'businessAddress',
-          'businessWhatsapp', 'businessHours', 'facebookUrl',
-          'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
-          'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
-          'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-          'onlineEnabled', 'onlineDistrict', 'shopType', 'createdAt'
-        ])
-        && isReqString(data, 'uid', 1, 128)
-        && data.uid == request.auth.uid
-        && isOptString(data, 'businessName', 200)
-        && isOptString(data, 'businessPhone', 32)
-        && isOptString(data, 'businessAddress', 400)
-        && isOptString(data, 'businessWhatsapp', 32)
-        && isOptString(data, 'businessHours', 200)
-        && isOptString(data, 'facebookUrl', 300)
-        && isOptString(data, 'businessBkash', 32)
-        && (!('businessBkashType' in data) || (data.businessBkashType in ['Personal', 'Merchant', 'Agent']))
-        && (!('businessBkashVerified' in data) || (data.businessBkashVerified is bool))
-        && isOptString(data, 'businessBkashVerifiedAt', 64)
-        && isOptString(data, 'businessNagad', 32)
-        && (!('businessNagadType' in data) || (data.businessNagadType in ['Personal', 'Merchant', 'Agent']))
-        && (!('businessNagadVerified' in data) || (data.businessNagadVerified is bool))
-        && isOptString(data, 'businessNagadVerifiedAt', 64)
-        && (!('bkashOpeningBalance' in data) || (data.bkashOpeningBalance is number))
-        && (!('bkashCommissionRate' in data) || (data.bkashCommissionRate is number && data.bkashCommissionRate >= 0))
-        && (!('nagadOpeningBalance' in data) || (data.nagadOpeningBalance is number))
-        && (!('nagadCommissionRate' in data) || (data.nagadCommissionRate is number && data.nagadCommissionRate >= 0))
-        && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
-        && isOptString(data, 'onlineDistrict', 64)
-        && (!('shopType' in data) || (data.shopType in ['studio', 'grocery']))
-        && isOptString(data, 'createdAt', 64);
-    }
-
-    match /businessSettings/{settingId} {
-      allow get: if isValidId(settingId) && (isOwnerData(existing()) || isAdmin());
-      allow list: if isOwnerData(existing()) || isAdmin();
-      allow create: if isValidId(settingId) && isVerifiedUser() && isValidBusinessSettings(incoming());
-      allow update: if isValidId(settingId) && isVerifiedUser() && isValidBusinessSettings(incoming())
-        && (!('shopType' in existing()) || existing().shopType == '' || (('shopType' in incoming()) && incoming().shopType == existing().shopType))
-        && (
-          isAdmin() || (
-            existing().uid == request.auth.uid
-            && incoming().uid == existing().uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'businessName', 'businessPhone', 'businessAddress',
-              'businessWhatsapp', 'businessHours', 'facebookUrl',
-              'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
-              'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
-              'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-              'onlineEnabled', 'onlineDistrict', 'shopType'
-            ])
-          )
-        );
-      allow delete: if isValidId(settingId) && (isAdmin() || (isOwnerData(existing()) && (!('shopType' in existing()) || existing().shopType == '')));
-    }
-
-    // 12. Public District Online Products Catalog (No PII)
-    function isValidOnlineProduct(data) {
-      return data.keys().hasAll(['ownerUid', 'sourceProductId', 'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerUid', 'sourceProductId', 'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'])
-        && isReqString(data, 'ownerUid', 1, 128)
-        && data.ownerUid == request.auth.uid
-        && isReqString(data, 'sourceProductId', 1, 128)
-        && isReqString(data, 'district', 1, 64)
-        && isReqString(data, 'name', 1, 200)
-        && isOptString(data, 'category', 120)
-        && isNonNegNumber(data, 'sellPrice')
-        && isNonNegNumber(data, 'stock')
-        && isOptString(data, 'img', 900000)
-        && isOptString(data, 'createdAt', 64)
-        && isReqString(data, 'updatedAt', 1, 64);
-    }
-
-    match /onlineProducts/{listingId} {
-      allow get: if isValidId(listingId);
-      allow list: if true;
-      allow create: if isValidId(listingId) && isVerifiedUser() && isValidOnlineProduct(incoming());
-      allow update: if isValidId(listingId) && isVerifiedUser() && isValidOnlineProduct(incoming())
-        && existing().ownerUid == request.auth.uid
-        && incoming().ownerUid == existing().ownerUid
-        && incoming().sourceProductId == existing().sourceProductId
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'
-        ]);
-      allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
-    }
-    // 13. Public Shop Profile (customer page, no login; shop info only, no PII beyond what owner publishes)
-    function isValidPublicShopProfile(data) {
-      return data.keys().hasAll(['ownerUid', 'updatedAt'])
-        && data.keys().hasOnly([
-          'ownerUid', 'businessName', 'businessPhone', 'businessAddress',
-          'businessWhatsapp', 'businessHours', 'facebookUrl',
-          'onlineEnabled', 'onlineDistrict', 'updatedAt'
-        ])
-        && isReqString(data, 'ownerUid', 1, 128)
-        && data.ownerUid == request.auth.uid
-        && isOptString(data, 'businessName', 200)
-        && isOptString(data, 'businessPhone', 32)
-        && isOptString(data, 'businessAddress', 400)
-        && isOptString(data, 'businessWhatsapp', 32)
-        && isOptString(data, 'businessHours', 200)
-        && isOptString(data, 'facebookUrl', 300)
-        && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
-        && isOptString(data, 'onlineDistrict', 64)
-        && isReqString(data, 'updatedAt', 1, 64);
-    }
-
-    // 14. Hub shared store (chunk uploads, AI/OCR jobs, credits,
-    // idempotency) — the app server reads/writes these via Firestore
-    // REST with the web apiKey and NO user auth (no Admin SDK in this
-    // deployment), so these rules must NOT reference request.auth or
-    // any owner helper: an auth-based check (or an undefined function
-    // such as isOwner()) makes every server GET/PATCH fail with 403
-    // and the store degrades to per-instance memory. Instead the
-    // document id itself is the capability: ids are unguessable
-    // tokens (64-hex upload ids, 48-hex job ids, 64-hex SHA-256
-    // owner/idempotency hashes, chunk ids = token + '_' + index).
-    // Payload is bounded JSON, expiry is bounded, and list/query is
-    // never allowed, so ids cannot be enumerated. Publish this whole
-    // file as-is; do not paste a hand-written hub block.
-    function isValidHubId(docId) {
-      return docId is string
-        && docId.size() >= 32 && docId.size() <= 128
-        && docId.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-    function isValidHubDoc(data) {
-      return data.keys().hasAll(['payload', 'expiresAt'])
-        && data.keys().hasOnly(['payload', 'expiresAt'])
-        && data.payload is string && data.payload.size() <= 300000
-        && data.expiresAt is number
-        && data.expiresAt > 0
-        && data.expiresAt <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000;
-    }
-    match /hubUploads/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubUploadChunks/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubJobs/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubJobChunks/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubOcrJobs/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubCredits/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-    match /hubIdempotency/{docId} {
-      allow get, delete: if isValidHubId(docId);
-      allow list: if false;
-      allow create, update: if isValidHubId(docId) && isValidHubDoc(incoming());
-    }
-
-    match /publicShopProfiles/{profileId} {
-      allow get: if isValidId(profileId);
-      allow list: if true;
-      allow create: if isValidId(profileId) && profileId == request.auth.uid
-        && isVerifiedUser() && isValidPublicShopProfile(incoming());
-      allow update: if isValidId(profileId) && profileId == request.auth.uid
-        && isVerifiedUser() && isValidPublicShopProfile(incoming())
-        && existing().ownerUid == request.auth.uid
-        && incoming().ownerUid == existing().ownerUid;
-      allow delete: if isValidId(profileId) && profileId == request.auth.uid
-        && isVerifiedUser() && existing().ownerUid == request.auth.uid;
-    }
-
-  }
+match /databases/{database}/documents {
+match /{document=**} {
+allow read, write: if false;
+}
+function isValidId(id) {
+return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+}
+function incoming() {
+return request.resource.data;
+}
+function existing() {
+return resource.data;
+}
+function isSignedIn() {
+return request.auth != null;
+}
+function isVerifiedUser() {
+return isSignedIn() && request.auth.token.email_verified == true;
+}
+function isAdmin() {
+return isVerifiedUser() && (
+exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+request.auth.token.email == 'hmd582600@gmail.com'
+);
+}
+function isOwnerData(data) {
+return isVerifiedUser() && data.uid == request.auth.uid;
+}
+function isOptString(data, field, maxLen) {
+return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+}
+function isReqString(data, field, minLen, maxLen) {
+return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+}
+function isNonNegNumber(data, field) {
+return (field in data) && data[field] is number && data[field] >= 0;
+}
+function isValidPaymentMethod(val) {
+return val in ['cash', 'bkash', 'nagad', 'due'];
+}
+function isValidServiceStatus(val) {
+return val in ['pending', 'done', 'delivered'];
+}
+function isValidProduct(data) {
+return data.keys().hasAll(['uid', 'name', 'category', 'stock', 'buyPrice', 'sellPrice', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'name', 'category', 'barcode', 'productType', 'stock', 'buyPrice', 'sellPrice', 'img', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'category', 120)
+&& isOptString(data, 'barcode', 80)
+&& (!('productType' in data) || (data.productType in ['general', 'electronics']))
+&& isNonNegNumber(data, 'stock')
+&& isNonNegNumber(data, 'buyPrice')
+&& isNonNegNumber(data, 'sellPrice')
+&& isOptString(data, 'img', 900000)
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /products/{productId} {
+allow get: if isValidId(productId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(productId) && isVerifiedUser() && isValidProduct(incoming());
+allow update: if isValidId(productId) && isVerifiedUser() && isValidProduct(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'category', 'barcode', 'productType', 'stock', 'buyPrice', 'sellPrice', 'img'
+])
+)
+);
+allow delete: if isValidId(productId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidSale(data) {
+return data.keys().hasAll(['uid', 'productId', 'productName', 'quantity', 'buyPrice', 'sellPrice', 'profit', 'paymentMethod', 'date'])
+&& data.keys().hasOnly(['uid', 'productId', 'productName', 'quantity', 'buyPrice', 'sellPrice', 'profit', 'paymentMethod', 'trxId', 'customerPhone', 'date'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'productId', 1, 128)
+&& isReqString(data, 'productName', 1, 200)
+&& isNonNegNumber(data, 'quantity')
+&& isNonNegNumber(data, 'buyPrice')
+&& isNonNegNumber(data, 'sellPrice')
+&& (data.profit is number)
+&& isValidPaymentMethod(data.paymentMethod)
+&& isOptString(data, 'trxId', 100)
+&& isOptString(data, 'customerPhone', 32)
+&& isReqString(data, 'date', 1, 64);
+}
+match /sales/{saleId} {
+allow get: if isValidId(saleId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(saleId) && isVerifiedUser() && isValidSale(incoming());
+allow delete: if isValidId(saleId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidComputerService(data) {
+return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'type', 40)
+&& (!('qty' in data) || (data.qty is number && data.qty >= 0))
+&& isOptString(data, 'details', 500)
+&& isNonNegNumber(data, 'price')
+&& (!('advance' in data) || (data.advance is number && data.advance >= 0))
+&& (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+&& (!('status' in data) || (isValidServiceStatus(data.status)))
+&& (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /computerServices/{serviceId} {
+allow get: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming());
+allow update: if isValidId(serviceId) && isVerifiedUser() && isValidComputerService(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'type', 'qty', 'details', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
+])
+)
+);
+allow delete: if isValidId(serviceId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidSchoolStudent(data) {
+return data.keys().hasAll(['uid', 'schoolName', 'name', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'schoolName', 1, 200)
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'phone', 32)
+&& isOptString(data, 'className', 80)
+&& (!('fee' in data) || (data.fee is number && data.fee >= 0))
+&& (!('advance' in data) || (data.advance is number && data.advance >= 0))
+&& (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+&& (!('status' in data) || (isValidServiceStatus(data.status)))
+&& (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
+&& (!('answers' in data) || (data.answers is map && data.answers.size() <= 40))
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /schoolStudents/{studentId} {
+allow get: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming());
+allow update: if isValidId(studentId) && isVerifiedUser() && isValidSchoolStudent(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'schoolName', 'name', 'phone', 'className', 'fee', 'advance', 'dueAmount', 'status', 'paymentMethod', 'answers'
+])
+)
+);
+allow delete: if isValidId(studentId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidSchoolQuestion(data) {
+return data.keys().hasAll(['uid', 'question', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'question', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'question', 1, 200)
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /schoolFormQuestions/{questionId} {
+allow get: if isValidId(questionId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(questionId) && isVerifiedUser() && isValidSchoolQuestion(incoming());
+allow delete: if isValidId(questionId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidSchoolDocument(data) {
+return data.keys().hasAll(['uid', 'schoolName', 'fileName', 'pages', 'pricePerPage', 'totalPrice', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'schoolName', 'fileName', 'blobId', 'storagePath', 'fileUrl', 'pages', 'pricePerPage', 'totalPrice', 'paymentMethod', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'schoolName', 1, 200)
+&& isReqString(data, 'fileName', 1, 255)
+&& isOptString(data, 'blobId', 128)
+&& isOptString(data, 'storagePath', 400)
+&& isOptString(data, 'fileUrl', 1000)
+&& isNonNegNumber(data, 'pages')
+&& isNonNegNumber(data, 'pricePerPage')
+&& isNonNegNumber(data, 'totalPrice')
+&& (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /schoolDocuments/{documentId} {
+allow get: if isValidId(documentId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(documentId) && isVerifiedUser() && isValidSchoolDocument(incoming());
+allow delete: if isValidId(documentId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidPrintOrder(data) {
+return data.keys().hasAll(['uid', 'name', 'price', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'phone', 32)
+&& isOptString(data, 'type', 120)
+&& (!('qty' in data) || (data.qty is number && data.qty >= 0))
+&& isNonNegNumber(data, 'price')
+&& (!('advance' in data) || (data.advance is number && data.advance >= 0))
+&& (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0))
+&& (!('status' in data) || (isValidServiceStatus(data.status)))
+&& (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /printOrders/{orderId} {
+allow get: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming());
+allow update: if isValidId(orderId) && isVerifiedUser() && isValidPrintOrder(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'phone', 'type', 'qty', 'price', 'advance', 'dueAmount', 'status', 'paymentMethod'
+])
+)
+);
+allow delete: if isValidId(orderId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidWalletTx(data) {
+return data.keys().hasAll(['uid', 'type', 'amount', 'createdAt'])
+&& data.keys().hasOnly(['uid', 'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId', 'createdAt'])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isOptString(data, 'name', 200)
+&& isOptString(data, 'phone', 32)
+&& (data.type in ['cash-in', 'cash-out', 'payment', 'send-money', 'bill-pay', 'float'])
+&& isNonNegNumber(data, 'amount')
+&& isOptString(data, 'note', 400)
+&& isOptString(data, 'sourceColl', 64)
+&& isOptString(data, 'sourceId', 128)
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /bkashTransactions/{txId} {
+allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
+allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
+])
+)
+);
+allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
+}
+match /nagadTransactions/{txId} {
+allow get: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming());
+allow update: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'phone', 'type', 'amount', 'note', 'sourceColl', 'sourceId'
+])
+)
+);
+allow delete: if isValidId(txId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidDueRecord(data) {
+return data.keys().hasAll(['uid', 'name', 'amount', 'status', 'createdAt'])
+&& data.keys().hasOnly([
+'uid', 'name', 'phone', 'amount', 'status', 'entryType',
+'paymentMethod', 'note', 'receiptNo', 'sourceColl', 'sourceId',
+'paidAt', 'updatedAt', 'createdAt'
+])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'phone', 32)
+&& isNonNegNumber(data, 'amount')
+&& (data.status in ['due', 'paid'])
+&& (!('entryType' in data) || (data.entryType in ['due', 'payment']))
+&& (!('paymentMethod' in data) || isValidPaymentMethod(data.paymentMethod))
+&& isOptString(data, 'note', 400)
+&& isOptString(data, 'receiptNo', 64)
+&& isOptString(data, 'sourceColl', 64)
+&& isOptString(data, 'sourceId', 128)
+&& isOptString(data, 'paidAt', 64)
+&& isOptString(data, 'updatedAt', 64)
+&& isReqString(data, 'createdAt', 1, 64);
+}
+match /dueLedger/{dueId} {
+allow get: if isValidId(dueId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(dueId) && isVerifiedUser() && isValidDueRecord(incoming());
+allow update: if isValidId(dueId) && isVerifiedUser() && isValidDueRecord(incoming()) && (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().createdAt == existing().createdAt
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'name', 'phone', 'amount', 'status', 'entryType', 'paymentMethod',
+'note', 'receiptNo', 'sourceColl', 'sourceId', 'paidAt', 'updatedAt'
+])
+)
+);
+allow delete: if isValidId(dueId) && (isOwnerData(existing()) || isAdmin());
+}
+function isValidBusinessSettings(data) {
+return data.keys().hasAll(['uid'])
+&& data.keys().hasOnly([
+'uid', 'businessName', 'businessPhone', 'businessAddress',
+'businessWhatsapp', 'businessHours', 'facebookUrl',
+'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
+'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
+'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
+'onlineEnabled', 'onlineDistrict', 'shopType', 'createdAt'
+])
+&& isReqString(data, 'uid', 1, 128)
+&& data.uid == request.auth.uid
+&& isOptString(data, 'businessName', 200)
+&& isOptString(data, 'businessPhone', 32)
+&& isOptString(data, 'businessAddress', 400)
+&& isOptString(data, 'businessWhatsapp', 32)
+&& isOptString(data, 'businessHours', 200)
+&& isOptString(data, 'facebookUrl', 300)
+&& isOptString(data, 'businessBkash', 32)
+&& (!('businessBkashType' in data) || (data.businessBkashType in ['Personal', 'Merchant', 'Agent']))
+&& (!('businessBkashVerified' in data) || (data.businessBkashVerified is bool))
+&& isOptString(data, 'businessBkashVerifiedAt', 64)
+&& isOptString(data, 'businessNagad', 32)
+&& (!('businessNagadType' in data) || (data.businessNagadType in ['Personal', 'Merchant', 'Agent']))
+&& (!('businessNagadVerified' in data) || (data.businessNagadVerified is bool))
+&& isOptString(data, 'businessNagadVerifiedAt', 64)
+&& (!('bkashOpeningBalance' in data) || (data.bkashOpeningBalance is number))
+&& (!('bkashCommissionRate' in data) || (data.bkashCommissionRate is number && data.bkashCommissionRate >= 0))
+&& (!('nagadOpeningBalance' in data) || (data.nagadOpeningBalance is number))
+&& (!('nagadCommissionRate' in data) || (data.nagadCommissionRate is number && data.nagadCommissionRate >= 0))
+&& (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
+&& isOptString(data, 'onlineDistrict', 64)
+&& (!('shopType' in data) || (data.shopType in ['studio', 'grocery']))
+&& isOptString(data, 'createdAt', 64);
+}
+match /businessSettings/{settingId} {
+allow get: if isValidId(settingId) && (isOwnerData(existing()) || isAdmin());
+allow list: if isOwnerData(existing()) || isAdmin();
+allow create: if isValidId(settingId) && isVerifiedUser() && isValidBusinessSettings(incoming());
+allow update: if isValidId(settingId) && isVerifiedUser() && isValidBusinessSettings(incoming())
+&& (!('shopType' in existing()) || existing().shopType == '' || (('shopType' in incoming()) && incoming().shopType == existing().shopType))
+&& (
+isAdmin() || (
+existing().uid == request.auth.uid
+&& incoming().uid == existing().uid
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'businessName', 'businessPhone', 'businessAddress',
+'businessWhatsapp', 'businessHours', 'facebookUrl',
+'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
+'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
+'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
+'onlineEnabled', 'onlineDistrict', 'shopType'
+])
+)
+);
+allow delete: if isValidId(settingId) && (isAdmin() || (isOwnerData(existing()) && (!('shopType' in existing()) || existing().shopType == '')));
+}
+function isValidOnlineProduct(data) {
+return data.keys().hasAll(['ownerUid', 'sourceProductId', 'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'])
+&& data.keys().hasOnly(['ownerUid', 'sourceProductId', 'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'])
+&& isReqString(data, 'ownerUid', 1, 128)
+&& data.ownerUid == request.auth.uid
+&& isReqString(data, 'sourceProductId', 1, 128)
+&& isReqString(data, 'district', 1, 64)
+&& isReqString(data, 'name', 1, 200)
+&& isOptString(data, 'category', 120)
+&& isNonNegNumber(data, 'sellPrice')
+&& isNonNegNumber(data, 'stock')
+&& isOptString(data, 'img', 900000)
+&& isOptString(data, 'createdAt', 64)
+&& isReqString(data, 'updatedAt', 1, 64);
+}
+match /onlineProducts/{listingId} {
+allow get: if isValidId(listingId);
+allow list: if true;
+allow create: if isValidId(listingId) && isVerifiedUser() && isValidOnlineProduct(incoming());
+allow update: if isValidId(listingId) && isVerifiedUser() && isValidOnlineProduct(incoming())
+&& existing().ownerUid == request.auth.uid
+&& incoming().ownerUid == existing().ownerUid
+&& incoming().sourceProductId == existing().sourceProductId
+&& incoming().diff(existing()).affectedKeys().hasOnly([
+'district', 'name', 'category', 'sellPrice', 'stock', 'img', 'createdAt', 'updatedAt'
+]);
+allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+}
+function isValidPublicShopProfile(data) {
+return data.keys().hasAll(['ownerUid', 'updatedAt'])
+&& data.keys().hasOnly([
+'ownerUid', 'businessName', 'businessPhone', 'businessAddress',
+'businessWhatsapp', 'businessHours', 'facebookUrl',
+'onlineEnabled', 'onlineDistrict', 'updatedAt'
+])
+&& isReqString(data, 'ownerUid', 1, 128)
+&& data.ownerUid == request.auth.uid
+&& isOptString(data, 'businessName', 200)
+&& isOptString(data, 'businessPhone', 32)
+&& isOptString(data, 'businessAddress', 400)
+&& isOptString(data, 'businessWhatsapp', 32)
+&& isOptString(data, 'businessHours', 200)
+&& isOptString(data, 'facebookUrl', 300)
+&& (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
+&& isOptString(data, 'onlineDistrict', 64)
+&& isReqString(data, 'updatedAt', 1, 64);
+}
+function isValidHubId(docId) {
+return docId is string
+&& docId.size() >= 32 && docId.size() <= 128
+&& docId.matches('^[a-zA-Z0-9_\\-]+$');
+}
+function isValidHubDoc(data) {
+return data.keys().hasAll(['payload', 'expiresAt'])
+&& data.keys().hasOnly(['payload', 'expiresAt'])
+&& data.payload is string && data.payload.size() <= 300000
+&& data.expiresAt is number
+&& data.expiresAt > 0
+&& data.expiresAt <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000;
+}
+match /{hubColl}/{docId} {
+allow get, delete: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId);
+allow list: if false;
+allow create, update: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId) && isValidHubDoc(incoming());
+}
+match /publicShopProfiles/{profileId} {
+allow get: if isValidId(profileId);
+allow list: if true;
+allow create: if isValidId(profileId) && profileId == request.auth.uid
+&& isVerifiedUser() && isValidPublicShopProfile(incoming());
+allow update: if isValidId(profileId) && profileId == request.auth.uid
+&& isVerifiedUser() && isValidPublicShopProfile(incoming())
+&& existing().ownerUid == request.auth.uid
+&& incoming().ownerUid == existing().ownerUid;
+allow delete: if isValidId(profileId) && profileId == request.auth.uid
+&& isVerifiedUser() && existing().ownerUid == request.auth.uid;
+}
+}
 }

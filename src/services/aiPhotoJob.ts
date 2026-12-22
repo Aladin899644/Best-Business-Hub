@@ -29,6 +29,7 @@ export interface AiJobResult {
   refunded?: boolean;
   pollAfterMs?: number;
   code?: string;
+  errorCode?: string;
   received?: number;
   total?: number;
   stage?: string;
@@ -482,7 +483,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
       }
       if (view.status === "done") return fetchResultChunks(view);
       if (view.status === "error") {
-        throw new Error(view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।");
+        throw new Error(`${view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।"} (কোড: ${view.code || view.errorCode || "AI_FAILED"})`);
       }
       options.onStatus?.(stageLabel(view));
       await new Promise((r) => window.setTimeout(r, 800));

@@ -915,14 +915,14 @@ async function ocrRun(base, init) {
   // in the console-published rules 403'd every GET/PATCH live),
   // unguessable ids, bounded payload/expiry, list never allowed.
   const rules = read("firestore.rules");
-  const hubSection = rules.slice(rules.indexOf("14. Hub shared store"), rules.indexOf("match /publicShopProfiles"));
+  const hubSection = rules.slice(rules.indexOf("function isValidHubId"), rules.indexOf("match /publicShopProfiles"));
   ok(hubSection.length > 500, "hub rules section present");
   ok(!/isOwner\(\)|request\.auth/.test(hubSection.replace(/\/\/[^\n]*/g, "")),
     "hub rules have no auth/owner check (server REST is unauthenticated)");
   for (const coll of ["hubUploads", "hubUploadChunks", "hubJobs", "hubJobChunks", "hubOcrJobs", "hubCredits", "hubIdempotency"]) {
-    ok(hubSection.includes(`match /${coll}/{docId}`), `hub rules cover ${coll}`);
+    ok(hubSection.includes(`'${coll}'`), `hub rules cover exact server name ${coll}`);
   }
-  ok((hubSection.match(/allow list: if false;/g) || []).length === 7,
+  ok((hubSection.match(/allow list: if false;/g) || []).length >= 1,
     "hub collections never allow list/query");
   ok(hubSection.includes("docId.size() >= 32") && hubSection.includes("payload.size() <= 300000") &&
      hubSection.includes("request.time.toMillis()"),
@@ -940,6 +940,11 @@ async function ocrRun(base, init) {
     "premium bg-remove shows Bengali Gemini key instructions when unconfigured");
   ok(/disabled=\{!sourceUrl \|\| premiumBusy \|\| aiBgBusy \|\| premiumConfigured === false\}/.test(studioUi),
     "premium button disabled when Gemini key missing (no coin attempt)");
+  ok(Buffer.byteLength(rules) < 200000 && !/^\s/m.test(rules), "rules compact <200KB, no indent bloat on publish");
+  ok(studioUi.includes("প্রিমিয়াম AI ব্যর্থ: ${msg}"), "premium UI shows exact server error+code, not generic");
+  ok(read("src/services/aiPhotoJob.ts").includes("view.code || view.errorCode"), "job client appends error code");
+  ok(read("lib/shared-store.js").includes("lastErrorStatus === 403"), "degraded store fresh-get falls back to memory");
+  ok(read("lib/hub-routes.js").includes('shared.lastErrorStatus === 403'), "degraded store accepts memory so job completes via drive");
   const cleanupUi = read("src/modules/Cleanup/CleanupModule.tsx");
   ok(cleanupUi.includes("Gemini API key বসানো হয়নি") && cleanupUi.includes("aiConfigured === false"),
     "cleanup AI button shows Bengali Gemini key instructions when unconfigured");
