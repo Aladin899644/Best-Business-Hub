@@ -188,6 +188,7 @@ export default function PhotoStudioBDModule() {
   // null = status not loaded yet; false = server has no Gemini key,
   // so the premium button must not attempt a coin job at all.
   const [premiumConfigured, setPremiumConfigured] = useState<boolean | null>(null);
+  const [briaConfigured, setBriaConfigured] = useState<boolean | null>(null);
 
   // Undo / Redo stacks
   const [past, setPast] = useState<PhotoEditSettings[]>([]);
@@ -285,6 +286,7 @@ export default function PhotoStudioBDModule() {
       .then((d) => {
         if (typeof d?.costs?.bgRemove === "number") setPremiumCost(d.costs.bgRemove);
         if (typeof d?.configured === "boolean") setPremiumConfigured(d.configured);
+        if (typeof d?.briaConfigured === "boolean") setBriaConfigured(d.briaConfigured);
       })
       .catch(() => {});
   }, []);
@@ -1235,7 +1237,7 @@ export default function PhotoStudioBDModule() {
                   </span>
                 </div>
                 <p className="text-[10px] leading-relaxed text-[#cbd5e1]">
-                  সার্ভারের শক্তিশালী AI পুরো ব্যাকগ্রাউন্ড সরিয়ে বাছাই করা রঙ বসায় — বাহু ও শরীরের ফাঁকের অংশসহ। মানুষ, মুখ, চুল ও পোশাক হুবহু থাকে। ফলাফল সলিড রঙের ব্যাকগ্রাউন্ডে আসে; স্বচ্ছ (Transparent) PNG লাগলে উপরের ফ্রি মোড ব্যবহার করুন। ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে। ব্যাল্যান্স: {credits} কয়েন।
+                  সার্ভারের শক্তিশালী AI পুরো ব্যাকগ্রাউন্ড সরিয়ে বাছাই করা রঙ বসায় — বাহু ও শরীরের ফাঁকের অংশসহ। মানুষ, মুখ, চুল ও পোশাক হুবহু থাকে। ফলাফল সলিড রঙের ব্যাকগ্রাউন্ডে আসে; স্বচ্ছ (Transparent) PNG লাগলে উপরের ফ্রি মোড ব্যবহার করুন। ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে। ব্যাল্যান্স: {credits} কয়েন। {briaConfigured ? "BRIA RMBG-3.0 চালু আছে — সেরা মানের কাটআউট আসবে।" : "BRIA RMBG-3.0 চালাতে Secrets-এ BRIA_API_TOKEN বসান (মডেলটি সরাসরি ব্রাউজারে চলে না); ততক্ষণ Gemini চলবে।"}
                 </p>
                 {premiumConfigured === false && (
                   <p className="rounded-lg border border-[#f59e0b]/40 bg-[#0b1117]/40 px-2.5 py-2 text-[10px] leading-relaxed text-[#fde68a]">

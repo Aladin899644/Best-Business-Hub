@@ -463,6 +463,8 @@ try {
     const base2 = `http://127.0.0.1:${server2.address().port}`;
     const status = await (await fetch(`${base2}/api/hub/ai-photo/status`)).json();
     assert.equal(status.costs.bgRemove, 2, "status exposes bgRemove cost 2");
+    assert.equal(status.briaConfigured, false, "BRIA RMBG3 off without token");
+    assert.equal(status.briaModel, "RMBG3", "BRIA model RMBG3");
     const img = "data:image/png;base64," + Buffer.from("x").toString("base64");
     const okRes = await fetch(`${base2}/api/hub/ai-photo/process`, {
       method: "POST",
