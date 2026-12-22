@@ -368,7 +368,7 @@ async function ocrRun(base, init) {
     ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "chunk লেখা" }] }) })
   }, async (base) => {
     const ping = await (await fetch(`${base}/api/hub/transport/ping?callback=cb9`)).text();
-    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v3-shared"), "transport ping JSONP version");
+    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v4-derived"), "transport ping JSONP version");
     const echo = await (await fetch(`${base}/api/hub/transport/echo`, {
       method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ data: "A".repeat(40000) })
@@ -476,7 +476,9 @@ async function ocrRun(base, init) {
     }
     const dupQs = new URLSearchParams({ uploadId, index: "0", total: String(parts.length), data: parts[0], callback: "cbc" });
     const dup = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${dupQs}`, { headers: { cookie } })).text());
-    ok(dup.complete === true && dup.received === parts.length, "jsonp chunk assembly complete, duplicate idempotent");
+    ok(dup.ok === true && dup.stored === true, "jsonp chunk ack after store, duplicate idempotent");
+    const dupStatus = await (await fetch(`${base}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+    ok(dupStatus.complete === true && dupStatus.received === parts.length, "derived status complete after duplicate");
     // cross-site blocked, weak upload id rejected
     const xsQs = new URLSearchParams({ uploadId: "b".repeat(64), index: "0", total: "1", data: parts[0], callback: "cbc" });
     const xs = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${xsQs}`, { headers: { cookie, "sec-fetch-site": "cross-site" } })).text());
@@ -596,6 +598,92 @@ async function ocrRun(base, init) {
   ok(rules.includes("hubUploadChunks") && rules.includes("hubCredits") && rules.includes("isValidHubDoc"), "firestore rules hub shared collections");
   const sharedSrc = read("lib/shared-store.js");
   ok(sharedSrc.includes("firestore.googleapis.com") && sharedSrc.includes("createSharedStore"), "shared store Firestore REST");
+}
+
+
+// Round 4 race: parallel chunk writers across two instances with a
+// delayed fake-Firestore backing. Meta received-list RMW lost
+// chunks 41-45/50 live; received must derive from chunk docs.
+{
+  const { createSharedStore } = require("../lib/shared-store.js");
+  const docs = new Map(); // "coll/id" -> payload string
+  let failNextChunkPatch = 0;
+  const fakeFirestore = async (url, init = {}) => {
+    await new Promise((r) => setTimeout(r, Math.floor(Math.random() * 12)));
+    const m = /\/documents\/([^/]+)\/([^?]+)/.exec(url);
+    const key = `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`;
+    const method = init.method || "GET";
+    if (method === "PATCH") {
+      if (key.startsWith("hubUploadChunks/") && failNextChunkPatch > 0) {
+        failNextChunkPatch -= 1;
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      docs.set(key, JSON.parse(init.body).fields.payload.stringValue);
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+    if (method === "DELETE") { docs.delete(key); return { ok: true, status: 200, json: async () => ({}) }; }
+    if (!docs.has(key)) return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ fields: { payload: { stringValue: docs.get(key) } } }) };
+  };
+  const cfg = { projectId: "p", apiKey: "k", firestoreDatabaseId: "db" };
+  const depsFor = () => ({
+    sharedStore: createSharedStore({ firebaseConfig: cfg, fetchImpl: fakeFirestore }),
+    getGeminiClient: () => ({ interactions: { create: async () => ({ output_image: { data: Buffer.from("png").toString("base64"), mime_type: "image/png" } }) } }),
+    getConfiguredGeminiApiKey: () => "test"
+  });
+  const parseJsonp = (t) => JSON.parse(t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")));
+  await withServer(depsFor(), async (baseA) => {
+    await withServer(depsFor(), async (baseB) => {
+      const cookie = (await fetch(`${baseA}/api/hub/transport/ping?callback=cbp`)).headers.get("set-cookie") || "";
+      const bigImg = "data:image/jpeg;base64," + "QUJD".repeat(72500); // ~290KB, 50 chunks
+      const parts = [];
+      for (let i = 0; i < bigImg.length; i += 6000) parts.push(bigImg.slice(i, i + 6000));
+      ok(parts.length >= 49, "race test ~50 chunks");
+      const uploadId = "9".repeat(64);
+      failNextChunkPatch = 2; // transient store failures must retry server-side
+      // Old client behaviour: 6 parallel writers, alternating instances.
+      let cursor = 0;
+      const worker = async () => {
+        for (;;) {
+          const idx = cursor; cursor += 1;
+          if (idx >= parts.length) return;
+          const base = idx % 2 ? baseA : baseB;
+          const qs = new URLSearchParams({ uploadId, index: String(idx), total: String(parts.length), data: parts[idx], callback: "cbc" });
+          const ack = parseJsonp(await (await fetch(`${base}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } })).text());
+          ok(!ack.code && ack.stored === true, `race chunk ${idx} stored ack`);
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, () => worker()));
+      const status = await (await fetch(`${baseB}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+      ok(status.complete === true && status.received === parts.length && status.missingCount === 0, "parallel race: derived status complete, no lost chunks");
+      // Corrupt/erase any meta received list: status must not care.
+      const metaKey = `hubUploads/${uploadId}`;
+      const meta = JSON.parse(docs.get(metaKey));
+      meta.received = [0, 1, 2];
+      docs.set(metaKey, JSON.stringify(meta));
+      const status2 = await (await fetch(`${baseA}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+      ok(status2.complete === true, "status ignores stale meta received list");
+      // Missing-chunk resend round: delete 41-45, status lists them,
+      // re-send only those, complete again, then job assembles.
+      for (let i = 41; i <= 45 && i < parts.length; i += 1) docs.delete(`hubUploadChunks/${uploadId}_${i}`);
+      const status3 = await (await fetch(`${baseA}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+      ok(status3.complete === false && status3.missingCount === 5 && status3.missing.join(",") === "41,42,43,44,45", "status lists exactly missing 41-45");
+      for (const idx of status3.missing) {
+        const qs = new URLSearchParams({ uploadId, index: String(idx), total: String(parts.length), data: parts[idx], callback: "cbc" });
+        const ack = parseJsonp(await (await fetch(`${baseB}/api/hub/upload/chunk-jsonp?${qs}`, { headers: { cookie } })).text());
+        ok(!ack.code, `resend missing chunk ${idx} ack`);
+      }
+      const status4 = await (await fetch(`${baseB}/api/hub/upload/${uploadId}/status`, { headers: { cookie } })).json();
+      ok(status4.complete === true && status4.received === parts.length, "complete after missing resend round");
+      const startQs = new URLSearchParams({ mode: "bg-remove", bgColor: "#ffffff", imageUploadId: uploadId, idempotencyKey: "race1", callback: "cbs" });
+      const job = parseJsonp(await (await fetch(`${baseB}/api/hub/ai-photo/jobs-jsonp?${startQs}`, { headers: { cookie } })).text());
+      ok(job.jobId && job.balance === 23, "assembled upload starts job, one debit");
+    });
+  });
+  const client = read("src/services/aiPhotoJob.ts");
+  ok(client.includes("CHUNK_CONCURRENCY = 2") && client.includes("CHUNK_RESEND_ROUNDS") && client.includes("uploadStatus"), "client low parallelism + missing resend rounds");
+  const hub = read("lib/hub-routes.js");
+  ok(hub.includes("probeChunks") && !hub.includes("meta.received ="), "server derived received, no meta RMW");
 }
 
 console.log(`tools-new: ${checks} checks passed`);

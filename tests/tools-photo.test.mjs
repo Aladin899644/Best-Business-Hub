@@ -494,7 +494,7 @@ ok(bgSrc.includes("clearColorPockets(srcData.data, clearEnclosedPockets"), "fina
   ok(studioSrc.includes("refreshAiBalance"), "premium refreshes balance after finish/refund");
   const jobSrc = readFileSync(new URL("../src/services/aiPhotoJob.ts", import.meta.url), "utf8");
   ok(jobSrc.includes("/api/hub/ai-photo/jobs"), "job client posts to jobs endpoint");
-  ok(jobSrc.includes("AI_JOB_DEADLINE_MS = 100_000"), "client hard deadline 100s");
+  ok(jobSrc.includes("AI_JOB_DEADLINE_MS = 210_000"), "client hard deadline covers slow chunk upload + job");
   ok(jobSrc.includes("setInterval"), "client interval watchdog");
   ok(jobSrc.includes('document.createElement("script")'), "JSONP poll fallback");
   ok(jobSrc.includes("maxEdge = 1536"), "upload resized to max 1536px");

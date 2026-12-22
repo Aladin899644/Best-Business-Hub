@@ -33,7 +33,7 @@ export interface AiJobResult {
   total?: number;
 }
 
-export const AI_JOB_DEADLINE_MS = 100_000;
+export const AI_JOB_DEADLINE_MS = 210_000;
 const START_DEADLINE_MS = 20_000;
 const POLL_DEADLINE_MS = 8_000;
 const POLL_INTERVAL_MS = 2_500;
@@ -140,11 +140,19 @@ export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quali
 // POST chunks still hit FETCH_TIMEOUT at chunk 1/6 through the AI
 // Studio applet proxy; My QR script-tag GET (JSONP) is the only
 // transport proven live. Primary: ~6000-char JSONP GET chunks
-// (URL-encoded data-URL slices), 6 in flight, retries per chunk,
-// POST chunk as fallback. Job start likewise JSONP GET with upload
-// ids + scalar params; idempotency key makes fallback debit-safe.
+// (URL-encoded data-URL slices), POST chunk as fallback. Job start
+// likewise JSONP GET with upload ids + scalar params; idempotency
+// key makes fallback debit-safe.
+//
+// Round 4 (same day): with the shared store live, chunks 41-45/50
+// were missing at job start — parallel writers raced on the meta
+// received list. Server now derives received from chunk docs; the
+// client additionally uploads at low parallelism (2), then checks
+// upload status and re-sends only the missing chunks for several
+// rounds until the server confirms completeness before job start.
 export const CHUNK_CHARS = 6000;
-const CHUNK_CONCURRENCY = 6;
+const CHUNK_CONCURRENCY = 2;
+const CHUNK_RESEND_ROUNDS = 8;
 
 export async function pingTransport(): Promise<boolean> {
   try {
@@ -164,22 +172,26 @@ function randomUploadId(): string {
   }
 }
 
-interface ChunkAck { ok?: boolean; code?: string; error?: string; httpStatus?: number; received?: number; total?: number }
+interface ChunkAck { ok?: boolean; code?: string; error?: string; httpStatus?: number; received?: number; total?: number; complete?: boolean; missing?: number[]; missingCount?: number }
+
+// Transient server/transport failures are worth retrying (store
+// hiccup, instance hop, proxy timeout); validation rejections
+// (BAD_CHUNK, CSRF, mismatch, too large) are not.
+const TRANSIENT_CHUNK_ERROR = /JSONP_TIMEOUT|JSONP_ERROR|FETCH_TIMEOUT|STORE_ERROR|UPLOAD_NOT_FOUND|UPLOAD_INCOMPLETE|HTTP (429|502|503|504)/;
 
 async function sendChunk(uploadId: string, index: number, total: number, data: string): Promise<void> {
   let lastError = "";
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (attempt > 0) await new Promise((r) => window.setTimeout(r, 300 * attempt));
     // Primary: JSONP GET script-tag.
     try {
       const qs = new URLSearchParams({ uploadId, index: String(index), total: String(total), data });
       const ack = await jsonpRequest<ChunkAck>(`/api/hub/upload/chunk-jsonp?${qs.toString()}`, 10_000);
       if (!ack.code && (ack.httpStatus === undefined || ack.httpStatus < 400)) return;
-      throw new Error(ack.error || ack.code || "BAD_CHUNK");
+      throw new Error(`${ack.code || "BAD_CHUNK"}: ${ack.error || ack.code || "BAD_CHUNK"}`);
     } catch (err) {
       lastError = (err as Error).message || "JSONP_ERROR";
-      // Server answered with a real rejection: retrying other
-      // transports will not help (except transient timeouts).
-      if (!/JSONP_TIMEOUT|JSONP_ERROR/.test(lastError)) break;
+      if (!TRANSIENT_CHUNK_ERROR.test(lastError)) break;
     }
     // Fallback: small POST chunk (same id/index/total/data).
     try {
@@ -189,12 +201,24 @@ async function sendChunk(uploadId: string, index: number, total: number, data: s
         10_000
       );
       if (status < 400) return;
-      throw new Error(resp.error || `HTTP ${status}`);
+      throw new Error(`${resp.code || `HTTP ${status}`}: ${resp.error || `HTTP ${status}`}`);
     } catch (err) {
       lastError = (err as Error).message || "NETWORK";
+      if (!TRANSIENT_CHUNK_ERROR.test(lastError)) break;
     }
   }
   throw new Error(`ছবির অংশ (${index + 1}/${total}) পাঠানো যায়নি: ${lastError}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`);
+}
+
+async function uploadStatus(uploadId: string): Promise<ChunkAck | null> {
+  try {
+    return await jsonpRequest<ChunkAck>(`/api/hub/upload/${uploadId}/status`, 10_000);
+  } catch {
+    try {
+      const { data } = await fetchJson(`/api/hub/upload/${uploadId}/status`, { method: "GET" }, 10_000);
+      return data as ChunkAck;
+    } catch { return null; }
+  }
 }
 
 export async function uploadDataUrlChunked(
@@ -203,27 +227,63 @@ export async function uploadDataUrlChunked(
 ): Promise<string> {
   const total = Math.max(1, Math.ceil(dataUrl.length / CHUNK_CHARS));
   const uploadId = randomUploadId();
-  let sent = 0;
-  let next = 0;
-  let failure: Error | null = null;
-  const worker = async () => {
-    while (!failure) {
-      const index = next;
-      next += 1;
-      if (index >= total) return;
-      try {
-        await sendChunk(uploadId, index, total, dataUrl.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS));
-        sent += 1;
-        onProgress?.(sent, total);
-      } catch (err) {
-        failure = err as Error;
-        return;
+  const slice = (index: number) => dataUrl.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS);
+  // Send a set of chunk indexes at low parallelism; individual
+  // failures are collected, not fatal — the status/resend rounds
+  // below repair whatever the server says is missing.
+  const sendSet = async (indexes: number[], baseSent: number): Promise<Error[]> => {
+    const errors: Error[] = [];
+    let cursor = 0;
+    let done = 0;
+    const worker = async () => {
+      for (;;) {
+        const at = cursor;
+        cursor += 1;
+        if (at >= indexes.length) return;
+        const index = indexes[at];
+        try {
+          await sendChunk(uploadId, index, total, slice(index));
+          done += 1;
+          onProgress?.(Math.min(total, baseSent + done), total);
+        } catch (err) {
+          errors.push(err as Error);
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(CHUNK_CONCURRENCY, indexes.length) }, () => worker()));
+    return errors;
   };
-  await Promise.all(Array.from({ length: Math.min(CHUNK_CONCURRENCY, total) }, () => worker()));
-  if (failure) throw failure;
-  return uploadId;
+
+  let errors = await sendSet(Array.from({ length: total }, (_, i) => i), 0);
+  // Verify against server truth (derived from chunk docs) and
+  // re-send only missing chunks, up to CHUNK_RESEND_ROUNDS rounds.
+  for (let round = 0; round < CHUNK_RESEND_ROUNDS; round += 1) {
+    const status = await uploadStatus(uploadId);
+    if (status?.complete) { onProgress?.(total, total); return uploadId; }
+    const missing = Array.isArray(status?.missing)
+      ? status.missing.filter((i) => Number.isInteger(i) && i >= 0 && i < total)
+      : [];
+    if (!status || missing.length === 0) {
+      // Status unreachable or meta not visible yet: if every chunk
+      // acked locally, trust the acks after a couple of probes;
+      // otherwise re-send everything once per round.
+      if (errors.length === 0 && round >= 1) return uploadId;
+      if (round === CHUNK_RESEND_ROUNDS - 1) break;
+      await new Promise((r) => window.setTimeout(r, 600));
+      if (errors.length > 0) {
+        errors = await sendSet(Array.from({ length: total }, (_, i) => i), 0);
+      }
+      continue;
+    }
+    onProgress?.(Math.max(0, total - (status.missingCount ?? missing.length)), total);
+    errors = await sendSet(missing, Math.max(0, total - (status.missingCount ?? missing.length)));
+  }
+  const finalStatus = await uploadStatus(uploadId);
+  if (finalStatus?.complete) { onProgress?.(total, total); return uploadId; }
+  const missingCount = finalStatus?.missingCount ?? finalStatus?.missing?.length;
+  throw new Error(
+    `ছবির সব অংশ সার্ভারে পৌঁছায়নি${typeof missingCount === "number" ? ` (${total - missingCount}/${total})` : ""}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`
+  );
 }
 
 /**
