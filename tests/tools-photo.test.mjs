@@ -268,6 +268,27 @@ ok(bgSrc.includes("mergeCropMask(") && bgSrc.includes("আরও পরিষ্
     "PhotoStudioBD + JointPhoto accept refined cutout");
 }
 
+// --- BiRefNet best-quality pass (pockets cleared, person intact) ---
+{
+  const birefSrc = readFileSync(root + "src/services/bgBirefnetWorker.ts", "utf8");
+  ok(birefSrc.includes("vikasghodke/bg-remover-512/resolve/1aca1ff7"),
+    "BiRefNet-Lite pinned revision (MIT, commercial-safe; RMBG rejected NC)");
+  ok(birefSrc.includes("model_fp16.onnx") && birefSrc.includes("input_image"),
+    "BiRefNet fp16 512 model with input_image tensor");
+  ok(birefSrc.includes("1 / (1 + Math.exp(-logits[i]))"),
+    "sigmoid applied to BiRefNet logits");
+  ok(birefSrc.includes("MODEL_CACHE_NAME") && birefSrc.includes("caches.open"),
+    "BiRefNet bytes cached after one-time download");
+  ok(birefSrc.includes('"webgpu"') && birefSrc.includes('"wasm"'),
+    "WebGPU preferred with WASM fallback");
+  ok(bgSrc.includes("runRefinementChain") && bgSrc.includes("refineWithBirefnet"),
+    "progressive chain instant -> MODNet -> BiRefNet");
+  ok(bgSrc.includes("সেরা মানের AI নামছে") && bgSrc.includes("সেরা মানের ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন"),
+    "Bengali download/complete progress for best-quality pass");
+  ok(bgSrc.includes("birefnetReady ? 120000 : 300000"),
+    "BiRefNet hard deadline (cold download / warm inference)");
+}
+
 
 // --- Quality round 2: local decontamination, erosion, islands, pockets ---
 {

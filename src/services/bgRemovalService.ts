@@ -11,6 +11,7 @@ import {
 } from "./bgMaskRefine";
 import BgRemovalWorker from "./bgRemovalWorker?worker";
 import BgModnetWorker from "./bgModnetWorker?worker";
+import BgBirefnetWorker from "./bgBirefnetWorker?worker";
 
 /**
  * Background removal runs MediaPipe inside a Web Worker
@@ -460,6 +461,165 @@ async function refineWithModnet(
   return compositeAlpha(srcCanvas, reply.width, reply.height, cleaned);
 }
 
+// --- BiRefNet best-quality pass (progressive enhancement) ---
+// MODNet keeps coloured arm/torso pockets as foreground; BiRefNet
+// clears them while keeping hair/ears/sleeves/shirt whole (user
+// demand 2026-12-22: only the background goes, the person is never
+// cut or changed). ~94 MB model downloads once (progress shown in
+// Bengali), then Cache Storage serves it. Any failure silently
+// keeps the MODNet result.
+let birefnetWorker: Worker | null = null;
+let birefnetReady = false;
+let birefnetNextId = 1;
+const birefnetPending = new Map<
+  number,
+  {
+    resolve: (r: WorkerReply) => void;
+    reject: (e: Error) => void;
+    timer: number;
+    onProgress?: (label: string) => void;
+  }
+>();
+
+function terminateBirefnet(reason: string): void {
+  if (birefnetWorker) {
+    try { birefnetWorker.terminate(); } catch { /* ignore */ }
+    birefnetWorker = null;
+  }
+  birefnetReady = false;
+  for (const [, entry] of birefnetPending) {
+    window.clearTimeout(entry.timer);
+    entry.reject(new Error(reason));
+  }
+  birefnetPending.clear();
+}
+
+function birefnetRequest(
+  message: Record<string, unknown>,
+  transfer: Transferable[],
+  deadlineMs: number,
+  onProgress?: (label: string) => void
+): Promise<WorkerReply> {
+  if (!birefnetWorker) {
+    const w = new BgBirefnetWorker();
+    w.onmessage = (
+      ev: MessageEvent<WorkerReply & { percent?: number | null; stage?: string }>
+    ) => {
+      const reply = ev.data;
+      const entry = birefnetPending.get(reply.id);
+      if (!entry) return;
+      if ((reply as { type: string }).type === "progress") {
+        if (reply.stage === "download" && typeof reply.percent === "number") {
+          entry.onProgress?.(
+            `সেরা মানের AI নামছে… ${reply.percent}% (প্রথমবারই, পরে সেভ থাকবে)`
+          );
+        } else if (reply.stage === "engine") {
+          entry.onProgress?.("সেরা মানের AI চালু হচ্ছে…");
+        } else if (reply.stage === "infer") {
+          entry.onProgress?.("সেরা মানের AI দিয়ে ব্যাকগ্রাউন্ড সরানো হচ্ছে…");
+        }
+        return;
+      }
+      birefnetPending.delete(reply.id);
+      window.clearTimeout(entry.timer);
+      if (reply.type === "error") {
+        entry.reject(new Error(reply.message || "BiRefNet refinement failed"));
+        terminateBirefnet(reply.message || "BiRefNet refinement failed");
+      } else {
+        birefnetReady = true;
+        entry.resolve(reply);
+      }
+    };
+    w.onerror = () => terminateBirefnet("BiRefNet worker error");
+    birefnetWorker = w;
+  }
+  const id = birefnetNextId++;
+  return new Promise<WorkerReply>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      console.error(`[bg-removal] BiRefNet deadline ${deadlineMs}ms exceeded; terminating worker`);
+      terminateBirefnet("BiRefNet refinement timed out");
+    }, deadlineMs);
+    birefnetPending.set(id, { resolve, reject, timer, onProgress });
+    try {
+      birefnetWorker!.postMessage({ ...message, id }, transfer);
+    } catch (err) {
+      birefnetPending.delete(id);
+      window.clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
+
+async function refineWithBirefnet(
+  srcCanvas: HTMLCanvasElement,
+  onProgress?: (label: string) => void
+): Promise<string> {
+  const S = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = S;
+  canvas.height = S;
+  const cctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!cctx) throw new Error("রিফাইন ক্যানভাস তৈরি ব্যর্থ হয়েছে।");
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = "high";
+  cctx.drawImage(srcCanvas, 0, 0, S, S);
+  const pixels = cctx.getImageData(0, 0, S, S);
+  onProgress?.(
+    birefnetReady
+      ? "সেরা মানের AI দিয়ে ব্যাকগ্রাউন্ড সরানো হচ্ছে…"
+      : "সেরা মানের AI নামছে… (প্রথমবারই, পরে সেভ থাকবে)"
+  );
+  const reply = await birefnetRequest(
+    { type: "refine", width: S, height: S, buffer: pixels.data.buffer },
+    [pixels.data.buffer],
+    // Cold includes the one-time ~94 MB download; warm is inference.
+    birefnetReady ? 120000 : 300000,
+    onProgress
+  );
+  if (!reply.buffer || !reply.width || !reply.height) {
+    throw new Error("BiRefNet alpha missing");
+  }
+  const alpha = new Float32Array(reply.buffer);
+  let covered = 0;
+  for (let i = 0; i < alpha.length; i += 1) {
+    if (alpha[i] > 0.5) covered += 1;
+  }
+  const coverage = covered / alpha.length;
+  if (coverage < 0.03 || coverage > 0.95) {
+    throw new Error(`BiRefNet alpha sanity failed (coverage ${coverage.toFixed(2)})`);
+  }
+  const cleaned = cleanupMaskProbs(alpha, reply.width, reply.height);
+  return compositeAlpha(srcCanvas, reply.width, reply.height, cleaned);
+}
+
+/**
+ * Progressive quality chain: MODNet swaps in first (fast), then
+ * BiRefNet swaps in when ready (best). Each failure keeps the
+ * previous result — the person is never left without a cutout.
+ */
+function runRefinementChain(
+  srcCanvas: HTMLCanvasElement,
+  onProgress: ((label: string) => void) | undefined,
+  onRefined: (dataUrl: string) => void
+): void {
+  void refineWithModnet(srcCanvas, onProgress)
+    .then((refined) => {
+      onProgress?.("ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
+      onRefined(refined);
+    })
+    .catch((err) => {
+      console.info("[bg-removal] MODNet refinement skipped:", err?.message || err);
+    })
+    .then(() => refineWithBirefnet(srcCanvas, onProgress))
+    .then((best) => {
+      onProgress?.("সেরা মানের ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন!");
+      onRefined(best);
+    })
+    .catch((err) => {
+      console.info("[bg-removal] BiRefNet refinement skipped:", err?.message || err);
+    });
+}
+
 /**
  * Fast, free client-side AI background removal (MediaPipe selfie
  * segmenter in a Web Worker). Zero API key, zero server cost.
@@ -486,9 +646,7 @@ export async function removeBackgroundFreeAI(
     onProgress?.("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
     if (options?.onRefined) {
       const cachedCanvas = lastMaskCache.srcCanvas;
-      void refineWithModnet(cachedCanvas, onProgress)
-        .then((refined) => options.onRefined?.(refined))
-        .catch(() => { /* keep instant result */ });
+      runRefinementChain(cachedCanvas, onProgress, options.onRefined);
     }
     return compositeCutout(
       lastMaskCache.srcCanvas,
@@ -629,16 +787,9 @@ export async function removeBackgroundFreeAI(
   lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
   const instant = compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
   if (options?.onRefined) {
-    // Progressive quality: instant result now, MODNet matte swaps in
-    // when ready (download is cached after first use).
-    void refineWithModnet(srcCanvas, onProgress)
-      .then((refined) => {
-        onProgress?.("ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
-        options.onRefined?.(refined);
-      })
-      .catch((err) => {
-        console.info("[bg-removal] MODNet refinement skipped:", err?.message || err);
-      });
+    // Progressive quality: instant result now, MODNet swaps in,
+    // then BiRefNet best-quality swaps in when ready.
+    runRefinementChain(srcCanvas, onProgress, options.onRefined);
   }
   return instant;
 }
