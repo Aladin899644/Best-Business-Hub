@@ -181,7 +181,7 @@ async function ocrRun(base, init) {
     const res = await fetch(`${base}/api/hub/datawrapper`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "বিক্রি", type: "bar", csv: "label,value\nজানুয়ারি,120" })
+      body: JSON.stringify({ title: "বিক্রি", type: "bar", csv: "label,value\nজানুয়ারি,120" })
     });
     const data = await res.json();
     ok(res.status === 200 && data.publicUrl.includes("datawrapper"), "Datawrapper publish returns link");
@@ -242,7 +242,7 @@ async function ocrRun(base, init) {
 // Client wiring contracts
 {
   const ocrSrc = read("src/modules/Ocr/OcrModule.tsx");
-  ok(ocrSrc.includes("OCR.space সার্ভারে পাঠানো হয়"), "OCR privacy note");
+  ok(ocrSrc.includes("OCR.space সার্ভারে পাঠানো হয়"), "OCR privacy note");
   ok(ocrSrc.includes("OCR_SPACE_API_KEY"), "OCR key setup note");
   ok(ocrSrc.includes("ocr-text.txt"), "OCR txt download");
   const gammaSrc = read("src/modules/Gamma/GammaModule.tsx");
@@ -329,7 +329,7 @@ async function ocrRun(base, init) {
       body: "A".repeat(3_500_000)
     });
     ok(huge.status === 413, "oversize OCR body 413");
-    ok((await huge.json()).error.includes("বড়"), "oversize error Bengali JSON");
+    ok((await huge.json()).error.includes("বড়"), "oversize error Bengali JSON");
   });
   // OCR upstream hang -> 45s server timeout (injected short) Bengali error
   await withServer({
@@ -343,7 +343,7 @@ async function ocrRun(base, init) {
       body: JSON.stringify({ fileDataUrl: img, language: "ben" })
     });
     ok(Date.now() - t0 < 5000, "OCR timeout settles quickly in test");
-    ok(ocr.data.error.includes("বেশি সময়"), "OCR timeout Bengali error");
+    ok(ocr.data.error.includes("বেশি সময়"), "OCR timeout Bengali error");
   });
   const serverSrc = read("server.js");
   ok(serverSrc.includes('req.path.startsWith("/api/hub/")'), "hub API excluded from gzip");
@@ -352,7 +352,7 @@ async function ocrRun(base, init) {
   ok(jobClient.includes("HTTP ${start.status}"), "AI client diagnostic HTTP error");
   const ocrClient = read("src/modules/Ocr/OcrModule.tsx");
   ok(ocrClient.includes("TARGET_BYTES") && ocrClient.includes("/api/hub/ocr/jobs/"), "OCR client compresses + polls job");
-  ok(ocrClient.includes("DEADLINE_MS = 150_000") && ocrClient.includes("uploadDataUrlChunked") && ocrClient.includes("ocr-jsonp"), "OCR client JSONP chunked + hard deadline");
+  ok(ocrClient.includes("DEADLINE_MS = 90_000") && ocrClient.includes("uploadDataUrlChunked") && ocrClient.includes("ocr-jsonp"), "OCR client JSONP chunked + hard deadline");
 }
 
 
@@ -368,7 +368,7 @@ async function ocrRun(base, init) {
     ocrFetch: async () => ({ ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "chunk লেখা" }] }) })
   }, async (base) => {
     const ping = await (await fetch(`${base}/api/hub/transport/ping?callback=cb9`)).text();
-    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v4-derived"), "transport ping JSONP version");
+    ok(ping.startsWith("cb9(") && ping.includes("jsonp-chunk-v5-drive"), "transport ping JSONP version");
     const echo = await (await fetch(`${base}/api/hub/transport/echo`, {
       method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ data: "A".repeat(40000) })
@@ -685,5 +685,142 @@ async function ocrRun(base, init) {
   const hub = read("lib/hub-routes.js");
   ok(hub.includes("probeChunks") && !hub.includes("meta.received ="), "server derived received, no meta RMW");
 }
+
+
+// Round 5: jobs hang live after upload (background freeze). Drive
+// execution inside requests, poll-enforced deadlines, refund once,
+// missing-key immediate, OCR Engine 2 fallback, result chunks.
+{
+  // Missing Gemini key: immediate Bengali error, no debit, no hang.
+  await withServer({}, async (base) => {
+    const t0 = Date.now();
+    const res = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, idempotencyKey: "nokey1" })
+    });
+    const data = await res.json();
+    const cookie = res.headers.get("set-cookie") || "";
+    ok(res.status === 503 && data.code === "MISSING_API_KEY", "missing Gemini key immediate 503");
+    ok(data.error.includes("GEMINI_API_KEY") && data.error.includes("API_KEY"), "missing key error names env aliases");
+    ok(Date.now() - t0 < 3000, "missing key does not hang");
+    const credits = await (await fetch(`${base}/api/hub/credits`, { headers: { cookie } })).json();
+    ok(credits.balance === 25, "missing key no debit");
+  });
+
+  // Deadline on poll: Gemini hangs, background driver claimed with a
+  // fresh heartbeat; after deadlineAt the poll itself fails the job
+  // and refunds exactly once across repeated polls.
+  await withServer({
+    aiProcessTimeoutMs: 400,
+    aiGeminiTimeoutMs: 60_000, // Gemini abort later than job deadline
+    getGeminiClient: () => ({ interactions: { create: () => new Promise(() => {}) } }),
+    getConfiguredGeminiApiKey: () => "test"
+  }, async (base) => {
+    const startRes = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, idempotencyKey: "dl1" })
+    });
+    const start = await startRes.json();
+    const cookie = startRes.headers.get("set-cookie") || "";
+    ok(start.status === "running" && start.balance === 23, "deadline job debited 2");
+    ok(start.stage && start.deadlineAt > start.startedAt, "job stage + deadline exposed");
+    await new Promise((r) => setTimeout(r, 600));
+    const poll1 = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}?meta=1`, { headers: { cookie } })).json();
+    ok(poll1.status === "error" && poll1.code === "AI_TIMEOUT", "poll enforces deadline -> AI_TIMEOUT");
+    ok(poll1.stage === "failed" && poll1.refunded === true, "deadline job failed + refunded");
+    ok(poll1.balance === 25, "deadline refund restores balance");
+    ok(poll1.error.includes("ফেরত"), "deadline Bengali refund error");
+    const poll2 = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}?meta=1`, { headers: { cookie } })).json();
+    const poll3 = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}/drive?callback=cbd`, { headers: { cookie } })).text();
+    ok(poll2.balance === 25, "repeated poll does not refund twice");
+    ok(poll3.includes('"balance":25'), "drive after deadline does not refund twice");
+    const refunds = poll2.transactions.filter((t) => t.type === "refund");
+    ok(refunds.length === 1, "exactly one refund transaction");
+  });
+
+  // Drive executes inside the request and result chunks assemble.
+  let geminiCalls2 = 0;
+  await withServer({
+    getGeminiClient: () => ({
+      interactions: {
+        create: async () => {
+          geminiCalls2 += 1;
+          return { output_image: { data: Buffer.from("result-bytes").toString("base64"), mime_type: "image/png" } };
+        }
+      }
+    }),
+    getConfiguredGeminiApiKey: () => "test"
+  }, async (base) => {
+    const startRes = await fetch(`${base}/api/hub/ai-photo/jobs`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "bg-remove", imageDataUrl: img, idempotencyKey: "drv1" })
+    });
+    const start = await startRes.json();
+    const cookie = startRes.headers.get("set-cookie") || "";
+    const driveText = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}/drive?callback=cbd`, { headers: { cookie } })).text();
+    const drive = JSON.parse(driveText.slice(driveText.indexOf("(") + 1, driveText.lastIndexOf(")")));
+    ok(drive.status === "done" && drive.stage === "done", "drive completes job in-request");
+    ok(drive.resultChunks >= 1 && !drive.imageDataUrl, "drive returns meta + result chunks, no large body");
+    let assembled = "";
+    for (let i = 0; i < drive.resultChunks; i += 1) {
+      const chunk = await (await fetch(`${base}/api/hub/ai-photo/jobs/${start.jobId}/result-chunk?index=${i}`, { headers: { cookie } })).json();
+      ok(chunk.ok && chunk.index === i, `result chunk ${i} ok`);
+      assembled += chunk.data;
+    }
+    ok(assembled.startsWith("data:image/png;base64,"), "result chunks assemble to image data URL");
+    ok(geminiCalls2 === 1, "drive + background claim runs Gemini once");
+  });
+
+  // OCR Engine 1 failure -> Engine 2 fallback inside deadline.
+  const enginesSeen = [];
+  await withServer({
+    ocrFetch: async (_url, init) => {
+      const engine = new URLSearchParams(init.body).get("OCREngine");
+      enginesSeen.push(engine);
+      if (engine === "1") {
+        return { ok: true, json: async () => ({ OCRExitCode: 3, IsErroredOnProcessing: true, ErrorMessage: "engine fail" }) };
+      }
+      return { ok: true, json: async () => ({ OCRExitCode: 1, ParsedResults: [{ ParsedText: "fallback লেখা" }] }) };
+    }
+  }, async (base) => {
+    const { data } = await ocrRun(base, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: img, language: "ben", engine: 1 })
+    });
+    ok(data.text.includes("fallback"), "OCR Engine2 fallback returns text");
+    ok(enginesSeen.join(",") === "1,2", "OCR tried Engine1 then Engine2");
+    ok(data.engine === 2, "OCR fallback reports engine 2");
+  });
+
+  // OCR poll deadline: upstream hangs past job deadline, poll fails it.
+  await withServer({
+    ocrTimeoutMs: 300,
+    ocrUpstreamTimeoutMs: 60_000,
+    ocrFetch: () => new Promise(() => {})
+  }, async (base) => {
+    const startRes = await fetch(`${base}/api/hub/ocr`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileDataUrl: img, language: "ben" })
+    });
+    const start = await startRes.json();
+    const cookie = startRes.headers.get("set-cookie") || "";
+    ok(start.jobId && start.stage, "OCR job stage exposed");
+    await new Promise((r) => setTimeout(r, 500));
+    const poll = await (await fetch(`${base}/api/hub/ocr/jobs/${start.jobId}`, { headers: { cookie } })).json();
+    ok(poll.status === "error" && poll.code === "OCR_TIMEOUT", "OCR poll enforces 45s-class deadline");
+    ok(poll.error.includes("বেশি সময়"), "OCR deadline Bengali error");
+  });
+
+  const hubSrc3 = read("lib/hub-routes.js");
+  ok(hubSrc3.includes("/drive") && hubSrc3.includes("enforceAiDeadline") && hubSrc3.includes("enforceOcrDeadline"), "server drive + poll deadlines");
+  const ocrClient2 = read("src/modules/Ocr/OcrModule.tsx");
+  ok(ocrClient2.includes("api.ocr.space/parse/image") && ocrClient2.includes("helloworld"), "OCR client direct demo primary");
+  ok(ocrClient2.includes("/drive"), "OCR client drives server job");
+  const jobClient2 = read("src/services/aiPhotoJob.ts");
+  ok(jobClient2.includes("/drive") && jobClient2.includes("result-chunk"), "AI client drive + result chunks");
+  const serverSrc2 = read("server.js");
+  ok(serverSrc2.includes("https://api.ocr.space"), "CSP allows direct OCR.space");
+}
+
 
 console.log(`tools-new: ${checks} checks passed`);

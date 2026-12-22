@@ -9,7 +9,7 @@ async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("ফাইল পড়া যায়নি।"));
+    reader.onerror = () => reject(new Error("ফাইল পড়া যায়নি।"));
     reader.readAsDataURL(file);
   });
 }
@@ -28,7 +28,7 @@ async function prepareUpload(file: File): Promise<string> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
-    i.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
+    i.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
     i.src = dataUrl;
   });
   for (const maxEdge of [2200, 1800, 1500, 1200, 1000, 850]) {
@@ -46,12 +46,50 @@ async function prepareUpload(file: File): Promise<string> {
       if (out.length * 0.75 <= TARGET_BYTES) return out;
     }
   }
-  throw new Error("ছবিটি অনেক বড়। ১ এমবির ছোট ছবি দিন।");
+  throw new Error("ছবিটি অনেক বড়। ১ এমবির ছোট ছবি দিন।");
 }
 
 interface OcrJobView {
   ok?: boolean; jobId?: string; status?: string; text?: string; httpStatus?: number;
-  warning?: string; demo?: boolean; error?: string; code?: string;
+  warning?: string; demo?: boolean; error?: string; code?: string; stage?: string;
+}
+
+/** Direct browser -> OCR.space with the public demo key only (never
+ * an owner key). Bypasses the applet proxy entirely; CORS is allowed
+ * by OCR.space. Returns null on any failure so the server job path
+ * (chunk upload + drive) can take over. */
+async function directOcr(
+  dataUrl: string,
+  opts: { language: string; engine: number; scale: boolean; isTable: boolean },
+  timeoutMs: number
+): Promise<{ text: string; warning?: string } | null> {
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const form = new FormData();
+    form.set("apikey", "helloworld");
+    form.set("file", blob, blob.type === "application/pdf" ? "file.pdf" : "image.jpg");
+    form.set("language", opts.language);
+    form.set("OCREngine", String(opts.engine));
+    form.set("scale", opts.scale ? "true" : "false");
+    form.set("isTable", opts.isTable ? "true" : "false");
+    form.set("detectOrientation", "true");
+    const controller = new AbortController();
+    const res = await withDeadline(
+      fetch("https://api.ocr.space/parse/image", { method: "POST", body: form, signal: controller.signal }),
+      timeoutMs, "DIRECT_OCR_TIMEOUT"
+    ).catch((err) => { try { controller.abort(); } catch { /* noop */ } throw err; });
+    const data = await res.json().catch(() => null) as {
+      ParsedResults?: Array<{ ParsedText?: string }>;
+      IsErroredOnProcessing?: boolean; OCRExitCode?: number;
+    } | null;
+    if (!data) return null;
+    const text = (data.ParsedResults || []).map((r) => String(r.ParsedText || "")).join("\n").trim();
+    if (data.IsErroredOnProcessing || (!text && Number(data.OCRExitCode) !== 1)) return null;
+    if (!text) return { text: "", warning: "ছবিতে কোনো লেখা পাওয়া যায়নি। পরিষ্কার ও বড় লেখার ছবি দিয়ে আবার চেষ্টা করুন।" };
+    return { text };
+  } catch {
+    return null;
+  }
 }
 
 export default function OcrModule() {
@@ -90,7 +128,7 @@ export default function OcrModule() {
     setError("");
     const okType = /^(image\/(jpeg|png|webp|gif|bmp)|application\/pdf)$/.test(file.type);
     if (!okType) {
-      setError("শুধু JPG, PNG, WebP ছবি অথবা PDF ফাইল দেওয়া যাবে।");
+      setError("শুধু JPG, PNG, WebP ছবি অথবা PDF ফাইল দেওয়া যাবে।");
       return;
     }
     if (file.type === "application/pdf" && file.size > MAX_BYTES) {
@@ -105,7 +143,7 @@ export default function OcrModule() {
       setPreviewUrl(file.type.startsWith("image/") ? prepared : "");
       setText("");
     } catch (err) {
-      setError((err as Error).message || "ফাইল পড়া যায়নি।");
+      setError((err as Error).message || "ফাইল পড়া যায়নি।");
     }
   };
 
@@ -117,7 +155,7 @@ export default function OcrModule() {
     setBusy(true);
     setError("");
     const startedAt = Date.now();
-    const DEADLINE_MS = 150_000; // JSONP chunk upload + 45s server OCR timeout
+    const DEADLINE_MS = 90_000; // direct OCR (30s) or chunk upload + 45s server job
     try {
       // Chunked upload (48KB slices) + small job-start POST: even a
       // 215KB multipart POST timed out live in the applet proxy
@@ -126,11 +164,26 @@ export default function OcrModule() {
         // prepared image already compressed; guard anyway
         if (dataUrl.length > 1_500_000) throw new Error("ফাইলটি ১ এমবির বেশি। ছোট ফাইল দিন।");
       }
+      // Primary (demo mode): direct browser -> OCR.space, no applet
+      // proxy. Owner-key mode stays server-side so the key is never
+      // exposed; direct failure falls back to the server job.
+      if (demo !== false) {
+        setProgress("লেখা পড়া হচ্ছে... (সরাসরি OCR)");
+        const direct = await directOcr(dataUrl, { language, engine, scale, isTable }, 30_000);
+        if (direct) {
+          setDemo(true);
+          setText(direct.text);
+          if (direct.warning) pushToast("warning", direct.warning);
+          else pushToast("success", "লেখা বের করা হয়েছে!");
+          return;
+        }
+        setProgress("সরাসরি হয়নি, সার্ভার দিয়ে চেষ্টা হচ্ছে...");
+      }
       await pingTransport();
       const fileUploadId = await uploadDataUrlChunked(dataUrl, (sent, total) => {
         if (total > 1) setProgress(`ফাইল পাঠানো হচ্ছে... (${sent}/${total})`);
       });
-      setProgress("লেখা পড়া হচ্ছে...");
+      setProgress("লেখা পড়া হচ্ছে...");
       let startData: OcrJobView;
       // Primary: JSONP GET start (POST transport is broken live);
       // POST fallback only on transport failure.
@@ -139,7 +192,7 @@ export default function OcrModule() {
           fileUploadId, language, engine, scale, isTable
         });
         if ((startData.httpStatus ?? 202) >= 400) {
-          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${startData.httpStatus})। আবার চেষ্টা করুন।`);
+          throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${startData.httpStatus})। আবার চেষ্টা করুন।`);
         }
       } catch (err) {
         const msg = (err as Error).message || "";
@@ -156,40 +209,52 @@ export default function OcrModule() {
           const textBody = await res.text().catch(() => "");
           try { startData = JSON.parse(textBody) as OcrJobView; } catch { startData = {}; }
           if (res.status >= 400) {
-            throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${res.status})। আবার চেষ্টা করুন।`);
+            throw new Error(startData.error || `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (কোড: ${startData.code || "START_FAILED"}, HTTP ${res.status})। আবার চেষ্টা করুন।`);
           }
         } catch (err2) {
           if ((err2 as Error).message === "FETCH_TIMEOUT") {
-            throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে (কোড: FETCH_TIMEOUT)। আবার চেষ্টা করুন।");
+            throw new Error("OCR সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে (কোড: FETCH_TIMEOUT)। আবার চেষ্টা করুন।");
           }
           throw err2;
         }
       }
-      if (!startData.jobId) throw new Error(startData.error || "OCR কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
+      if (!startData.jobId) throw new Error(startData.error || "OCR কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
       const pollUrl = `/api/hub/ocr/jobs/${startData.jobId}`;
       let view: OcrJobView | null = null;
+      // Drive execution inside a held request (background work froze
+      // live); poll is the fallback and enforces the server deadline.
       while (Date.now() - startedAt < DEADLINE_MS) {
-        await new Promise((r) => window.setTimeout(r, 2000));
         view = null;
         try {
-          const res = await withDeadline(fetch(pollUrl, { credentials: "same-origin" }), 8_000, "FETCH_TIMEOUT");
-          view = (await res.json().catch(() => null)) as OcrJobView | null;
+          view = await jsonpRequest<OcrJobView>(`${pollUrl}/drive`,
+            Math.min(50_000, Math.max(10_000, DEADLINE_MS - (Date.now() - startedAt))));
         } catch {
-          try { view = await jsonpRequest<OcrJobView>(pollUrl, 8_000); } catch { view = null; }
+          try {
+            const res = await withDeadline(fetch(pollUrl, { credentials: "same-origin" }), 8_000, "FETCH_TIMEOUT");
+            view = (await res.json().catch(() => null)) as OcrJobView | null;
+          } catch {
+            try { view = await jsonpRequest<OcrJobView>(pollUrl, 8_000); } catch { view = null; }
+          }
         }
-        if (!view) continue;
+        if (!view) {
+          await new Promise((r) => window.setTimeout(r, 2000));
+          continue;
+        }
+        if (view.stage === "processing") setProgress("লেখা পড়া হচ্ছে... (OCR চলছে)");
+        else if (view.stage === "uploaded") setProgress("ফাইল সার্ভারে পৌঁছেছে, OCR শুরু হচ্ছে...");
         if (view.status === "done") break;
-        if (view.status === "error") throw new Error(view.error || "লেখা পড়া যায়নি। আবার চেষ্টা করুন।");
+        if (view.status === "error") throw new Error(view.error || "লেখা পড়া যায়নি। আবার চেষ্টা করুন।");
+        await new Promise((r) => window.setTimeout(r, 800));
       }
       if (!view || view.status !== "done") {
-        throw new Error("OCR-এ বেশি সময় লেগেছে, তাই অপেক্ষা বন্ধ করা হয়েছে। ছোট/পরিষ্কার ফাইল দিয়ে আবার চেষ্টা করুন।");
+        throw new Error("OCR-এ বেশি সময় লেগেছে, তাই অপেক্ষা বন্ধ করা হয়েছে। ছোট/পরিষ্কার ফাইল দিয়ে আবার চেষ্টা করুন।");
       }
       if (typeof view.demo === "boolean") setDemo(view.demo);
       setText(String(view.text || ""));
       if (view.warning) pushToast("warning", view.warning);
-      else pushToast("success", "লেখা বের করা হয়েছে!");
+      else pushToast("success", "লেখা বের করা হয়েছে!");
     } catch (err) {
-      const msg = (err as Error).message || "OCR সার্ভারের সাথে সংযোগ করা যায়নি। আবার চেষ্টা করুন।";
+      const msg = (err as Error).message || "OCR সার্ভারের সাথে সংযোগ করা যায়নি। আবার চেষ্টা করুন।";
       setError(msg);
       pushToast("error", msg);
     } finally {
@@ -201,9 +266,9 @@ export default function OcrModule() {
   const copyText = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      pushToast("success", "লেখা কপি হয়েছে!");
+      pushToast("success", "লেখা কপি হয়েছে!");
     } catch {
-      pushToast("error", "কপি করা যায়নি। লেখা সিলেক্ট করে কপি করুন।");
+      pushToast("error", "কপি করা যায়নি। লেখা সিলেক্ট করে কপি করুন।");
     }
   };
 
@@ -227,12 +292,12 @@ export default function OcrModule() {
           ছবি বা PDF থেকে বাংলা/ইংরেজি লেখা বের করে কপি বা ডাউনলোড করুন।
         </p>
         <p className="mt-1 text-xs text-[#f59e0b]">
-          গোপনীয়তা: লেখা পড়ার জন্য ফাইলটি OCR.space সার্ভারে পাঠানো হয়। গোপন নথি দেবেন না।
+          গোপনীয়তা: লেখা পড়ার জন্য ফাইলটি OCR.space সার্ভারে পাঠানো হয়। গোপন নথি দেবেন না।
         </p>
         {demo && (
           <p className="mt-1 text-xs text-[#94a3b8]">
             এখন ডেমো কী চলছে (সীমিত ব্যবহার)। নিজের ফ্রি OCR.space কী সার্ভার সেটিংসে
-            OCR_SPACE_API_KEY হিসেবে বসালে সীমা বাড়বে।
+            OCR_SPACE_API_KEY হিসেবে বসালে সীমা বাড়বে।
           </p>
         )}
       </div>
@@ -284,7 +349,7 @@ export default function OcrModule() {
           <div className="flex flex-wrap gap-4 text-sm text-[#cbd5e1]">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={scale} onChange={(e) => setScale(e.target.checked)} />
-              ছোট লেখা বড় করে পড়ুন (Scale)
+              ছোট লেখা বড় করে পড়ুন (Scale)
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={isTable} onChange={(e) => setIsTable(e.target.checked)} />
@@ -299,9 +364,9 @@ export default function OcrModule() {
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] px-4 py-2.5 text-sm font-semibold text-[#0b1117] transition hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSearch className="h-4 w-4" />}
-            {busy ? "লেখা পড়া হচ্ছে..." : text ? "আবার লেখা বের করুন" : "লেখা বের করুন"}
+            {busy ? "লেখা পড়া হচ্ছে..." : text ? "আবার লেখা বের করুন" : "লেখা বের করুন"}
           </button>
-          {busy && <p className="text-center text-xs text-[#94a3b8]">{progress || "একটু অপেক্ষা করুন, সাধারণত কয়েক সেকেন্ড লাগে।"}</p>}
+          {busy && <p className="text-center text-xs text-[#94a3b8]">{progress || "একটু অপেক্ষা করুন, সাধারণত কয়েক সেকেন্ড লাগে।"}</p>}
         </div>
 
         <div className="space-y-3 rounded-xl border border-[#263445] bg-[#17212d] p-4">

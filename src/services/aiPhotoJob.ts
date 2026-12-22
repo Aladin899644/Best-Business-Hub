@@ -31,9 +31,14 @@ export interface AiJobResult {
   code?: string;
   received?: number;
   total?: number;
+  stage?: string;
+  resultChunks?: number;
+  resultChars?: number;
+  heartbeatAt?: number;
+  deadlineAt?: number;
 }
 
-export const AI_JOB_DEADLINE_MS = 210_000;
+export const AI_JOB_DEADLINE_MS = 150_000;
 const START_DEADLINE_MS = 20_000;
 const POLL_DEADLINE_MS = 8_000;
 const POLL_INTERVAL_MS = 2_500;
@@ -105,13 +110,13 @@ async function fetchJson(url: string, init: RequestInit, deadlineMs: number): Pr
   try { data = JSON.parse(text) as AiJobResult; } catch { data = {}; }
   if (!data || typeof data !== "object") data = {};
   if (res.status >= 400 && !data.error) {
-    data.error = `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (HTTP ${res.status})। আবার চেষ্টা করুন।`;
+    data.error = `সার্ভার উত্তর দিয়েছে কিন্তু কাজ হয়নি (HTTP ${res.status})। আবার চেষ্টা করুন।`;
   }
   return { status: res.status, data };
 }
 
-/** Downscale to max 1536px JPEG so upload + Gemini are fast. */
-export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quality = 0.85): Promise<string> {
+/** Downscale to max 1024px JPEG q0.85 so upload + Gemini are fast. */
+export async function compressForAiUpload(dataUrl: string, maxEdge = 1024, quality = 0.85): Promise<string> {
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const i = new Image();
@@ -120,7 +125,7 @@ export async function compressForAiUpload(dataUrl: string, maxEdge = 1536, quali
       i.src = dataUrl;
     });
     const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
-    if (scale >= 1 && dataUrl.length < 1_500_000) return dataUrl;
+    if (scale >= 1 && dataUrl.length < 600_000 && dataUrl.startsWith("data:image/jpeg")) return dataUrl;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -207,7 +212,7 @@ async function sendChunk(uploadId: string, index: number, total: number, data: s
       if (!TRANSIENT_CHUNK_ERROR.test(lastError)) break;
     }
   }
-  throw new Error(`ছবির অংশ (${index + 1}/${total}) পাঠানো যায়নি: ${lastError}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`);
+  throw new Error(`ছবির অংশ (${index + 1}/${total}) পাঠানো যায়নি: ${lastError}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`);
 }
 
 async function uploadStatus(uploadId: string): Promise<ChunkAck | null> {
@@ -282,7 +287,7 @@ export async function uploadDataUrlChunked(
   if (finalStatus?.complete) { onProgress?.(total, total); return uploadId; }
   const missingCount = finalStatus?.missingCount ?? finalStatus?.missing?.length;
   throw new Error(
-    `ছবির সব অংশ সার্ভারে পৌঁছায়নি${typeof missingCount === "number" ? ` (${total - missingCount}/${total})` : ""}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`
+    `ছবির সব অংশ সার্ভারে পৌঁছায়নি${typeof missingCount === "number" ? ` (${total - missingCount}/${total})` : ""}। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।`
   );
 }
 
@@ -390,9 +395,9 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     }
     if (!start) {
       const why = /TIMEOUT/.test(startNetworkError)
-        ? "সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে"
-        : "সার্ভারের সাথে সংযোগ করা যায়নি";
-      throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why}, কোড: ${startNetworkError || "NETWORK"})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
+        ? "সার্ভার সাড়া দিতে বেশি সময় নিচ্ছে"
+        : "সার্ভারের সাথে সংযোগ করা যায়নি";
+      throw new Error(`সার্ভারে কাজ শুরু করা যায়নি (${why}, কোড: ${startNetworkError || "NETWORK"})। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন — কয়েন কাটা হলে ব্যর্থতায় স্বয়ংক্রিয়ভাবে ফেরত যাবে, ব্যাল্যান্স দেখুন।`);
     }
     if (start.status >= 400) {
       throw new Error(start.data.error || `সার্ভার কাজ শুরু করতে পারেনি (কোড: ${start.data.code || "START_FAILED"}, HTTP ${start.status})। আবার চেষ্টা করুন।`);
@@ -403,33 +408,84 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     }
     if (job.status === "done" && job.imageDataUrl) return job;
     if (!job.jobId) {
-      throw new Error(job.error || "AI কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
+      throw new Error(job.error || "AI কাজ শুরু করা যায়নি। আবার চেষ্টা করুন।");
     }
     options.onStatus?.("AI কাজ করছে... একটু অপেক্ষা করুন।");
-    const pollUrl = `/api/hub/ai-photo/jobs/${job.jobId}`;
+    const stageLabel = (view: AiJobResult) =>
+      view.stage === "processing" ? "AI ছবি তৈরি করছে..."
+      : view.stage === "uploaded" ? "ছবি সার্ভারে পৌঁছেছে, AI শুরু হচ্ছে..."
+      : "AI কাজ করছে... একটু অপেক্ষা করুন।";
+    // Drive execution inside a held JSONP request: background work
+    // after the start response froze live (Cloud Run CPU throttling),
+    // so the client keeps a /drive request open while Gemini runs,
+    // then fetches the result in small verified chunks.
+    const fetchResultChunks = async (view: AiJobResult): Promise<AiJobResult> => {
+      if (view.imageDataUrl) return view;
+      const total = view.resultChunks || 0;
+      if (!total) throw new Error("AI ফলাফল পাওয়া যায়নি। ব্যাল্যান্স দেখে আবার চেষ্টা করুন।");
+      options.onStatus?.("ফলাফল নামানো হচ্ছে...");
+      const parts: string[] = new Array(total).fill("");
+      let cursor = 0;
+      const worker = async () => {
+        for (;;) {
+          const index = cursor; cursor += 1;
+          if (index >= total) return;
+          let lastErr = "";
+          for (let attempt = 0; attempt < 4 && !parts[index]; attempt += 1) {
+            try {
+              const chunk = await jsonpRequest<{ data?: string; error?: string }>(
+                `/api/hub/ai-photo/jobs/${job.jobId}/result-chunk?index=${index}`,
+                Math.min(15_000, Math.max(5_000, remaining())));
+              if (chunk.data) { parts[index] = chunk.data; break; }
+              lastErr = chunk.error || "RESULT_CHUNK_EMPTY";
+            } catch (err) { lastErr = (err as Error).message || "JSONP_ERROR"; }
+            await new Promise((r) => window.setTimeout(r, 400 * (attempt + 1)));
+          }
+          if (!parts[index]) throw new Error(`ফলাফলের অংশ (${index + 1}/${total}) নামানো যায়নি: ${lastErr}। আবার চেষ্টা করুন।`);
+          options.onStatus?.(`ফলাফল নামানো হচ্ছে... (${parts.filter(Boolean).length}/${total})`);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(2, total) }, () => worker()));
+      return { ...view, imageDataUrl: parts.join("") };
+    };
+    if (job.status === "done") return fetchResultChunks(job);
+    let driveFailures = 0;
     while (remaining() > 0) {
-      await new Promise((r) => window.setTimeout(r, POLL_INTERVAL_MS));
       let view: AiJobResult | null = null;
       try {
-        const polled = await fetchJson(pollUrl, { method: "GET" }, Math.min(POLL_DEADLINE_MS, Math.max(3_000, remaining())));
-        view = polled.data;
+        view = await jsonpRequest<AiJobResult>(
+          `/api/hub/ai-photo/jobs/${job.jobId}/drive`,
+          Math.min(80_000, Math.max(10_000, remaining())));
+        driveFailures = 0;
       } catch {
-        // Fetch transport hung/failed: script-tag JSONP behaves like
-        // navigation in this deployment (My QR round 6 evidence).
+        driveFailures += 1;
+        // Drive transport failed: fall back to meta poll (which also
+        // revives stale jobs server-side) before retrying drive.
         try {
-          view = await jsonpRequest<AiJobResult>(pollUrl, Math.min(POLL_DEADLINE_MS, Math.max(3_000, remaining())));
+          const polled = await fetchJson(`/api/hub/ai-photo/jobs/${job.jobId}?meta=1`, { method: "GET" },
+            Math.min(POLL_DEADLINE_MS, Math.max(3_000, remaining())));
+          view = polled.data;
         } catch {
-          view = null; // keep polling until the hard deadline
+          try {
+            view = await jsonpRequest<AiJobResult>(`/api/hub/ai-photo/jobs/${job.jobId}?meta=1`,
+              Math.min(POLL_DEADLINE_MS, Math.max(3_000, remaining())));
+          } catch { view = null; }
+        }
+        if (!view) {
+          if (driveFailures >= 6) break;
+          await new Promise((r) => window.setTimeout(r, POLL_INTERVAL_MS));
+          continue;
         }
       }
-      if (!view) continue;
       if (typeof view.balance === "number" && Array.isArray(view.transactions)) {
         options.onBalance?.(view.balance, view.transactions);
       }
-      if (view.status === "done" && view.imageDataUrl) return view;
+      if (view.status === "done") return fetchResultChunks(view);
       if (view.status === "error") {
-        throw new Error(view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।");
+        throw new Error(view.error || "AI প্রসেসিং ব্যর্থ হয়েছে। কয়েন স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হয়েছে।");
       }
+      options.onStatus?.(stageLabel(view));
+      await new Promise((r) => window.setTimeout(r, 800));
     }
     throw new Error("AI_JOB_DEADLINE");
   })();
@@ -438,7 +494,7 @@ export async function runAiPhotoJob(options: RunAiJobOptions): Promise<AiJobResu
     return await Promise.race([work, watchdog]);
   } catch (err) {
     if ((err as Error).message === "AI_JOB_DEADLINE") {
-      throw new Error("AI প্রসেসিংয়ে বেশি সময় লেগেছে, তাই অপেক্ষা বন্ধ করা হয়েছে। সার্ভারে ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত যাবে — ব্যাল্যান্স দেখে আবার চেষ্টা করুন।");
+      throw new Error("AI প্রসেসিংয়ে বেশি সময় লেগেছে, তাই অপেক্ষা বন্ধ করা হয়েছে। সার্ভারে ব্যর্থ হলে কয়েন স্বয়ংক্রিয়ভাবে ফেরত যাবে — ব্যাল্যান্স দেখে আবার চেষ্টা করুন।");
     }
     throw err;
   } finally {
