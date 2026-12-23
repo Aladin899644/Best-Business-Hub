@@ -612,12 +612,30 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     "always-visible labeled drag-drop area");
   ok(studioSrc.includes("কাস্টম রঙ (Custom)") && studioSrc.includes("normalizeHexColor(settings.bgColor"),
     "labeled custom color picker with normalized value");
-  ok(studioSrc.includes("top-[5%] h-[54%] w-[56%]"),
-    "face oval matched to passport head size/position");
+  ok(studioSrc.includes("top-[5%] h-[62%]") && studioSrc.includes("52.7 * (dims.heightMm / dims.widthMm)"),
+    "face oval crown-to-chin 62%, width from head aspect for size");
   ok(studioSrc.includes("zoom: 100, autoFit: true, showFaceGuide: true"),
     "Face Center resets zoom so effect is visible");
   ok(studioSrc.includes("{ autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 }"),
     "Auto Fit on resets zoom/offsets");
+  // Live defects head f5055b0: Auto Fit second click toggled OFF into
+  // letterbox; torso-centred framing misaligned oval vs head.
+  ok(!studioSrc.includes("settings.autoFit\n                          ? { autoFit: false }"),
+    "Auto Fit never toggles off into letterbox contain");
+  ok(studioSrc.includes("অটো ফিট (Auto Fit)"), "Auto Fit Bengali label");
+  ok(canvasSrc.includes("headBoxFromRgba") && canvasSrc.includes("(targetH * 0.62) / head.headH"),
+    "framing aligned to head crown-to-chin 62% of frame");
+  ok(canvasSrc.includes("(targetW * 0.74) / head.headW") && canvasSrc.includes("targetW / 2 - head.centerX * scale"),
+    "head centred, width capped 74%");
+  ok(canvasSrc.includes("bh * 0.52") && canvasSrc.includes("lowerMaxSpan > headSpan * 1.5"),
+    "bust head height estimated from subject, shoulders detected");
+  { // Sample cutout geometry: head must fill, chin at 67%, no bands.
+    const tW=413,tH=531,head={centerX:560,crownY:93,headW:265,headH:323};
+    const scale=Math.min((tH*0.62)/head.headH,(tW*0.74)/head.headW);
+    ok(Math.abs(head.headH*scale/tH-0.62)<0.01,"head height 62% of passport frame");
+    ok(Math.abs(0.05+head.headH*scale/tH-0.67)<0.01,"chin lands at 67% (inside oval)");
+    ok(head.headW*scale/tW>0.6&&head.headW*scale/tW<0.74,"head width fills frame, ears inside oval");
+  }
   // Layout defect 2026-12-23: before/after col-span-12 inside the grid
   // pushed preview below fold + empty right area.
   ok(!studioSrc.includes("lg:col-span-12"), "no full-width block breaking studio grid");

@@ -364,29 +364,85 @@ export function subjectBoxFromRgba(data: Uint8ClampedArray, width: number, heigh
 }
 
 /**
- * Auto Fit = passport framing (head-and-shoulders), NOT whole-subject
- * contain. Contain made the person small in the lower-middle with big
- * empty bands and a face oval far larger than the head (live defect
- * 2026-12-23), and looked identical to Auto Fit off (also contain).
- * Now: subject centred horizontally, head top at 5% headroom, scaled
- * so the subject fills the frame width and its height reaches ~135%
- * of the frame (lower torso crops out of the passport frame, as in
- * studio passport photos; head/face/hair are never cropped). The
- * scale is capped at 1.65x the contain scale so a very wide subject
- * (arms out / wide remnant) cannot blow the face up beyond the frame.
- * Zoom (head-size slider) multiplies on top. Returns draw rect in
- * target px for the full image.
+ * Head estimate from a cutout's alpha (live defect 2026-12-23, head
+ * f5055b0): framing by the whole-subject box centred the TORSO, not
+ * the head — leftover patches / a wide torso shifted the head left of
+ * the face oval (oval cut the hair on one side, hung past the ear on
+ * the other) and the head stayed too small. Estimate the head from
+ * the top band of the subject: its alpha centroid is the head centre,
+ * and for a bust (shoulders much wider than the head band) crown-to-
+ * chin is ~52% of the subject height. Head-only cutouts (no wide
+ * shoulders) use nearly the whole box.
+ */
+export function headBoxFromRgba(
+  data: Uint8ClampedArray, width: number, height: number,
+  box: { minX: number; minY: number; maxX: number; maxY: number }
+) {
+  const bh = Math.max(1, box.maxY - box.minY + 1);
+  const bandEnd = Math.min(box.maxY, box.minY + Math.round(bh * 0.35));
+  let sumX = 0, count = 0;
+  const spans: number[] = [];
+  let lowerMaxSpan = 0;
+  for (let y = box.minY; y <= box.maxY; y += 1) {
+    let minX = Infinity, maxX = -Infinity;
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] > 120) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y <= bandEnd) { sumX += x; count += 1; }
+      }
+    }
+    if (maxX >= minX) {
+      const span = maxX - minX + 1;
+      if (y <= bandEnd) spans.push(span);
+      if (y > box.minY + bh * 0.5 && span > lowerMaxSpan) lowerMaxSpan = span;
+    }
+  }
+  if (!count || !spans.length) return null;
+  spans.sort((a, b) => a - b);
+  const headSpan = spans[Math.floor(spans.length * 0.75)] || spans[spans.length - 1];
+  const isBust = lowerMaxSpan > headSpan * 1.5;
+  const headH = isBust ? bh * 0.52 : bh * 0.92;
+  const headW = Math.max(headH * 0.65, Math.min(headH * 1.05, headSpan));
+  return {
+    centerX: sumX / count,
+    crownY: box.minY,
+    headW,
+    headH
+  };
+}
+
+/**
+ * Auto Fit = passport framing aligned to the HEAD (crown-to-chin),
+ * not whole-subject contain and not torso-centred (live defects
+ * 2026-12-23: letterboxed small head; oval cutting hair/mouth/chin).
+ * Head height fills 62% of the frame (35x45mm passport), crown at 5%
+ * headroom so chin lands at 67%, head centred horizontally; head
+ * width capped at 74% of frame width. Shoulders/torso fill the rest
+ * and crop at the frame edges, as in studio passport photos; head,
+ * face and hair are never cropped. Zoom (head-size slider) multiplies
+ * on top. Returns draw rect in target px for the full image.
  */
 export function autoFitDrawRect(
   imgW: number, imgH: number, targetW: number, targetH: number,
   box: { minX: number; minY: number; maxX: number; maxY: number } | null,
-  zoom = 100
+  zoom = 100,
+  head: { centerX: number; crownY: number; headW: number; headH: number } | null = null
 ) {
   const z = clampNumber(zoom, 10, 400, 100) / 100;
   if (!box) {
     // Opaque photo: cover the frame, centred (passport crop).
     const scale = Math.max(targetW / imgW, targetH / imgH) * z;
     return { x: (targetW - imgW * scale) / 2, y: (targetH - imgH * scale) / 2, w: imgW * scale, h: imgH * scale };
+  }
+  if (head && head.headH > 0 && head.headW > 0) {
+    const scale = Math.min((targetH * 0.62) / head.headH, (targetW * 0.74) / head.headW) * z;
+    return {
+      x: targetW / 2 - head.centerX * scale,
+      y: targetH * 0.05 - head.crownY * scale,
+      w: imgW * scale,
+      h: imgH * scale
+    };
   }
   const bw = Math.max(1, box.maxX - box.minX + 1);
   const bh = Math.max(1, box.maxY - box.minY + 1);
@@ -395,8 +451,6 @@ export function autoFitDrawRect(
   const scale = Math.min(passportScale, containScale * 1.65) * z;
   const cx = (box.minX + box.maxX) / 2;
   const x = targetW / 2 - cx * scale;
-  // Head top near the top of the frame (5% headroom), never centred
-  // vertically — that was the "small, lower-middle, empty" look.
   const y = targetH * 0.05 - box.minY * scale;
   return { x, y, w: imgW * scale, h: imgH * scale };
 }
@@ -444,6 +498,7 @@ export async function renderPassportCanvas(
   if (settings.autoFit) {
     // Subject-aware framing for cutouts; plain cover for opaque photos.
     let box = null;
+    let head = null;
     try {
       const sw = Math.min(220, img.width);
       const sh = Math.max(1, Math.round((img.height / img.width) * sw));
@@ -452,14 +507,24 @@ export async function renderPassportCanvas(
       const sctx = scan.getContext("2d", { willReadFrequently: true });
       if (sctx) {
         sctx.drawImage(img, 0, 0, sw, sh);
-        const raw = subjectBoxFromRgba(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
+        const rgba = sctx.getImageData(0, 0, sw, sh).data;
+        const raw = subjectBoxFromRgba(rgba, sw, sh);
         if (raw) {
           const fx = img.width / sw, fy = img.height / sh;
           box = { minX: raw.minX * fx, minY: raw.minY * fy, maxX: raw.maxX * fx, maxY: raw.maxY * fy };
+          const rawHead = headBoxFromRgba(rgba, sw, sh, raw);
+          if (rawHead) {
+            head = {
+              centerX: rawHead.centerX * fx,
+              crownY: rawHead.crownY * fy,
+              headW: rawHead.headW * fx,
+              headH: rawHead.headH * fy
+            };
+          }
         }
       }
     } catch { box = null; }
-    const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom);
+    const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom, head);
     // Undo the centre translate: draw in absolute target coords,
     // keeping user offsets.
     ctx.translate(-targetW / 2, -targetH / 2);

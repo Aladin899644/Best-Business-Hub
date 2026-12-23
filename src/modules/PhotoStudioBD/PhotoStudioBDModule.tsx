@@ -1454,14 +1454,13 @@ export default function PhotoStudioBDModule() {
 
               <div className="space-y-2 border-t border-[#263445] pt-3">
                 <div className="flex flex-wrap gap-2">
+                  {/* Always APPLY Auto Fit (live defect 2026-12-23: a
+                      second click toggled it OFF into whole-photo
+                      contain — letterboxed, head too small). */}
                   <button
                     type="button"
                     onClick={() =>
-                      updateSettings(
-                        settings.autoFit
-                          ? { autoFit: false }
-                          : { autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 }
-                      )
+                      updateSettings({ autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 })
                     }
                     className={`flex-1 rounded-lg border py-1.5 text-xs font-medium ${
                       settings.autoFit
@@ -1469,7 +1468,7 @@ export default function PhotoStudioBDModule() {
                         : "border-[#263445] bg-[#111827] text-[#cbd5e1]"
                     }`}
                   >
-                    Auto Fit
+                    অটো ফিট (Auto Fit)
                   </button>
                   <button type="button" onClick={() => updateSettings({ offsetX: 0, offsetY: 0, zoom: 100, autoFit: true, showFaceGuide: true })} className="flex-1 rounded-lg border border-[#263445] bg-[#111827] py-1.5 text-xs font-medium text-[#cbd5e1]">ফেস সেন্টার (Face Center)</button>
                   <button
@@ -1755,9 +1754,15 @@ export default function PhotoStudioBDModule() {
                       className="pointer-events-none absolute inset-0"
                       aria-hidden="true"
                     >
-                      {/* Head guide matched to Auto Fit passport framing:
-                          head top ~5%, head height ~54% of frame. */}
-                      <div className="absolute left-1/2 top-[5%] h-[54%] w-[56%] -translate-x-1/2 rounded-full border-2 border-dashed border-[#10b981]/80" />
+                      {/* Head guide = Auto Fit passport framing target:
+                          crown at 5%, crown-to-chin 62% of frame height
+                          (chin at 67%), width from head aspect (~0.85)
+                          for this photo size — aligned to the head, not
+                          the torso (live defect 2026-12-23). */}
+                      <div
+                        className="absolute left-1/2 top-[5%] h-[62%] -translate-x-1/2 rounded-full border-2 border-dashed border-[#10b981]/80"
+                        style={{ width: `${Math.min(88, 52.7 * (dims.heightMm / dims.widthMm))}%` }}
+                      />
                     </div>
                   )}
                 </div>
