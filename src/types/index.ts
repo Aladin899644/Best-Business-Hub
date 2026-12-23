@@ -70,11 +70,16 @@ export interface ToolItem {
 
 export type CircularCategory =
   | "সকল"
+  | "সরকারি সেবা"
   | "সরকারি চাকরি"
   | "বেসরকারি চাকরি"
   | "ভর্তি"
   | "শিক্ষা"
-  | "স্কলারশিপ";
+  | "স্কলারশিপ"
+  | "ভূমি ও আইন"
+  | "ব্যাংক ও কর"
+  | "স্বাস্থ্য ও সমাজসেবা"
+  | "যানবাহন ও ইউটিলিটি";
 
 export interface CircularItem {
   id: string;

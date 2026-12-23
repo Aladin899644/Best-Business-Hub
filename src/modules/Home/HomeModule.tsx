@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   INITIAL_APPLICATION_PORTALS,
+  PORTAL_CATEGORIES,
   PORTAL_CATEGORY_IMAGES,
   getPortalFaviconUrl
 } from "@/data/applicationPortals";
@@ -23,15 +24,6 @@ import { TOOL_ITEMS } from "@/data/tools";
 import { ToolIcon } from "@/components/Icon";
 import { ToolFreeLink } from "@/components/ToolFreeLink";
 import type { ApplicationPortalItem, CircularCategory, ToolCategory } from "@/types";
-
-const PORTAL_CATEGORIES: CircularCategory[] = [
-  "সকল",
-  "সরকারি চাকরি",
-  "বেসরকারি চাকরি",
-  "ভর্তি",
-  "শিক্ষা",
-  "স্কলারশিপ"
-];
 
 interface PortalPreviewMap {
   [domain: string]: { imageUrl?: string; logoUrl?: string };
@@ -260,7 +252,8 @@ export default function HomeModule() {
         c.organization.toLowerCase().includes(q) ||
         c.category.toLowerCase().includes(q) ||
         c.domain.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q)
+        c.description.toLowerCase().includes(q) ||
+        c.requirements.join(" ").toLowerCase().includes(q)
       );
     });
   }, [allPortals, category, search]);
@@ -507,7 +500,7 @@ export default function HomeModule() {
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[#94a3b8]">
-              সরকারি/বেসরকারি চাকরি, ভর্তি, শিক্ষা ও স্কলারশিপের সব ওয়েবসাইট — নতুন পোর্টাল ও বিজ্ঞপ্তি স্বয়ংক্রিয়ভাবে ছবি ও লোগোসহ যুক্ত হয়।
+              NID, পাসপোর্ট, ভূমি, ব্যাংক-কর, স্বাস্থ্য, চাকরি, ভর্তি, শিক্ষা বোর্ডসহ সব আবেদন ওয়েবসাইট — নতুন পোর্টাল স্বয়ংক্রিয়ভাবে যুক্ত হয়, খুলুন চাপলেই ওয়েবসাইট আসবে।
               {lastSyncedAt && (
                 <span className="ml-1.5 text-[#64748b]">
                   (শেষ আপডেট: {new Date(lastSyncedAt).toLocaleDateString("bn-BD")})
@@ -637,7 +630,7 @@ export default function HomeModule() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-md bg-[#10b981] px-2.5 py-1 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
                         >
-                          আবেদন
+                          খুলুন
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
@@ -728,7 +721,7 @@ export default function HomeModule() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#10b981] px-4 py-2 text-xs font-semibold text-[#0b1117] hover:bg-[#059669] hover:text-white"
                 >
-                  অফিশিয়াল ওয়েবসাইটে আবেদন করুন
+                  খুলুন — অফিশিয়াল ওয়েবসাইট
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
@@ -794,11 +787,9 @@ export default function HomeModule() {
                   onChange={(e) => setNewCategory(e.target.value as Exclude<CircularCategory, "সকল">)}
                   className="h-9 w-full rounded-lg border border-[#263445] bg-[#111827] px-3 text-xs text-[#f8fafc] focus:border-[#10b981] focus:outline-none"
                 >
-                  <option value="সরকারি চাকরি">সরকারি চাকরি</option>
-                  <option value="বেসরকারি চাকরি">বেসরকারি চাকরি</option>
-                  <option value="ভর্তি">ভর্তি</option>
-                  <option value="শিক্ষা">শিক্ষা</option>
-                  <option value="স্কলারশিপ">স্কলারশিপ</option>
+                  {PORTAL_CATEGORIES.filter((cat) => cat !== "সকল").map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
                 </select>
               </div>
 
