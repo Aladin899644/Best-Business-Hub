@@ -220,16 +220,18 @@ function compositeCutout(
   maskW: number,
   maskH: number,
   probs: Float32Array,
-  edgeSoftness: number
+  edgeSoftness: number,
+  featherPx = 1
 ): string {
-  return compositeAlpha(srcCanvas, maskW, maskH, alphaFromProbs(probs, edgeSoftness));
+  return compositeAlpha(srcCanvas, maskW, maskH, alphaFromProbs(probs, edgeSoftness), featherPx);
 }
 
 function compositeAlpha(
   srcCanvas: HTMLCanvasElement,
   maskW: number,
   maskH: number,
-  maskAlpha: Float32Array
+  maskAlpha: Float32Array,
+  featherPx = 1
 ): string {
   const w = srcCanvas.width;
   const h = srcCanvas.height;
@@ -333,7 +335,7 @@ function compositeAlpha(
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = smoothstep(0.06, 0.82, alphaFull[i]);
   }
-  const feathered = boxBlur(alphaFull, w, h, 1);
+  const feathered = boxBlur(alphaFull, w, h, Math.max(0, Math.min(4, Math.round(featherPx))));
   for (let i = 0; i < alphaFull.length; i += 1) {
     alphaFull[i] = Math.max(alphaFull[i], feathered[i] * 0.9);
   }
@@ -638,6 +640,7 @@ export async function removeBackgroundFreeAI(
   imageDataUrl: string,
   options?: {
     edgeSoftness?: number; // 0..100 (default 45)
+    featherPx?: number; // 0..4 edge feather radius
     onProgress?: (label: string) => void;
     /** Called later with the MODNet-refined cutout when ready. */
     onRefined?: (dataUrl: string) => void;
@@ -646,6 +649,7 @@ export async function removeBackgroundFreeAI(
   const onProgress = options?.onProgress;
   const rawSoftness = Number(options?.edgeSoftness);
   const edgeSoftness = Math.max(10, Math.min(90, Number.isFinite(rawSoftness) ? rawSoftness : 45));
+  const featherPx = Math.max(0, Math.min(4, Number(options?.featherPx) || 0));
   if (!imageDataUrl) throw new Error("কোনো ছবি নির্বাচন করা হয়নি। প্রথমে ছবি আপলোড করুন।");
   const key = makeImageKey(imageDataUrl);
 
@@ -660,7 +664,8 @@ export async function removeBackgroundFreeAI(
       lastMaskCache.maskW,
       lastMaskCache.maskH,
       lastMaskCache.probs,
-      edgeSoftness
+      edgeSoftness,
+      featherPx
     );
   }
 
@@ -792,7 +797,7 @@ export async function removeBackgroundFreeAI(
   // every re-apply (edge softness slider) uses the cleaned mask.
   probs = cleanupMaskProbs(probs, maskW, maskH);
   lastMaskCache = { key, maskW, maskH, probs, srcCanvas };
-  const instant = compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness);
+  const instant = compositeCutout(srcCanvas, maskW, maskH, probs, edgeSoftness, featherPx);
   if (options?.onRefined) {
     // Progressive quality: instant result now, MODNet swaps in,
     // then BiRefNet best-quality swaps in when ready.

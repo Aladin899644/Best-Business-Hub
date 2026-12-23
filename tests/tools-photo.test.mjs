@@ -582,4 +582,12 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
   ok(Math.abs((tW/2-((box.minX+box.maxX)/2)*scale)+((box.minX+box.maxX)/2)*scale - tW/2) < 0.001,
     "subject horizontally centred");
 }
+{
+  // Free bg remover spec (2026-12-22): drag-drop, side-by-side,
+  // brush erase+restore+redo, feather/smooth, presets, batch, face center.
+  for (const t of ["onDrop","আগে / পরে (Original / Result)","ফিরিয়ে আনুন (Restore)","handleBrushRedo","ফেদার (Feather Edge)","স্বচ্ছ (Transparent)","স্কাই ব্লু (Sky Blue)","সবুজ (Green)","ধূসর (Gray)","সব ছবির ব্যাকগ্রাউন্ড রিমুভ","ফেস সেন্টার (Face Center)","মাথার মাপ"])
+    ok(studioSrc.includes(t), `free remover spec: ${t}`);
+  ok(canvasSrc.includes('settings.bgColor !== "transparent"'), "transparent preset keeps alpha");
+  ok(bgSrc.includes("featherPx"), "feather radius reaches composite");
+}
 console.log(`tools-photo: ${n} checks passed`);

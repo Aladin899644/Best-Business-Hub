@@ -98,12 +98,13 @@ const SHEET_OPTIONS: { id: PrintSheetFormat; label: string; sub: string }[] = [
 ];
 
 const BG_COLORS = [
-  { label: "সাদা", hex: "#ffffff" },
-  { label: "স্কাই ব্লু", hex: "#bfe3ff" },
-  { label: "নীল", hex: "#3b82f6" },
-  { label: "গাঢ় নীল", hex: "#1e3a8a" },
-  { label: "লাল", hex: "#dc2626" },
-  { label: "হালকা ধূসর", hex: "#e2e8f0" }
+  { label: "স্বচ্ছ (Transparent)", hex: "transparent" },
+  { label: "সাদা (White)", hex: "#ffffff" },
+  { label: "স্কাই ব্লু (Sky Blue)", hex: "#87ceeb" },
+  { label: "হালকা নীল (Light Blue)", hex: "#dbeafe" },
+  { label: "লাল (Red)", hex: "#dc2626" },
+  { label: "সবুজ (Green)", hex: "#16a34a" },
+  { label: "ধূসর (Gray)", hex: "#9ca3af" }
 ];
 
 const PRINT_HISTORY_KEY = "sera-hub:photo-print-history:v1";
@@ -174,6 +175,11 @@ export default function PhotoStudioBDModule() {
   const [brushOn, setBrushOn] = useState(false);
   const [brushSize, setBrushSize] = useState(48);
   const [brushUndo, setBrushUndo] = useState<string[]>([]);
+  const [brushRedo, setBrushRedo] = useState<string[]>([]);
+  const [brushMode, setBrushMode] = useState<"erase" | "restore">("erase");
+  const [featherPx, setFeatherPx] = useState(1);
+  const [dragOver, setDragOver] = useState(false);
+  const [batchBgBusy, setBatchBgBusy] = useState(false);
   const brushCanvasRef = useRef<HTMLCanvasElement>(null);
   const brushPaintingRef = useRef(false);
   const brushLastRef = useRef<{ x: number; y: number } | null>(null);
@@ -413,6 +419,7 @@ export default function PhotoStudioBDModule() {
       }
       const cutoutPng = await removeBackgroundFreeAI(targetInput, {
         edgeSoftness: aiEdgeSoftness,
+        featherPx,
         onProgress: (label) => setAiBgStatus(label),
         onRefined: (refinedPng) => {
           setAiCutoutPngUrl(refinedPng);
@@ -506,6 +513,7 @@ export default function PhotoStudioBDModule() {
         const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
         const cutoutPng = await removeBackgroundFreeAI(targetInput, {
           edgeSoftness: aiEdgeSoftness,
+        featherPx,
           onProgress: (label) => setPremiumStatus(label),
           onRefined: (refinedPng) => {
             setAiCutoutPngUrl(refinedPng);
@@ -563,6 +571,19 @@ export default function PhotoStudioBDModule() {
     if (!c || !pos) return;
     const ctx = c.getContext("2d");
     if (!ctx) return;
+    if (brushMode === "restore" && originalBackupUrl) {
+      // Restore: paint original photo back inside brush circle only.
+      const img = new Image();
+      img.src = originalBackupUrl;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, (brushSize * pos.scale) / 2, 0, Math.PI * 2);
+      ctx.clip();
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, c.width, c.height);
+      ctx.restore();
+      brushLastRef.current = pos;
+      return;
+    }
     ctx.globalCompositeOperation = "destination-out";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -578,7 +599,7 @@ export default function PhotoStudioBDModule() {
   const handleBrushDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!aiCutoutPngUrl) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setBrushUndo((prev) => [...prev.slice(-14), aiCutoutPngUrl]);
+    setBrushUndo((prev) => [...prev.slice(-14), aiCutoutPngUrl]); setBrushRedo([]);
     brushPaintingRef.current = true;
     brushLastRef.current = null;
     brushPaint(e);
@@ -601,6 +622,32 @@ export default function PhotoStudioBDModule() {
     setBrushUndo((stack) => stack.slice(0, -1));
     setAiCutoutPngUrl(prev);
     setPhotoSource(prev, sourceName || "cutout.png");
+  };
+  const handleBrushRedo = () => {
+    const next = brushRedo[brushRedo.length - 1];
+    if (!next || !aiCutoutPngUrl) return;
+    setBrushRedo((stack) => stack.slice(0, -1));
+    setBrushUndo((stack) => [...stack.slice(-14), aiCutoutPngUrl]);
+    setAiCutoutPngUrl(next);
+    setPhotoSource(next, sourceName || "cutout.png");
+  };
+  const handleBatchBgRemove = async () => {
+    if (!batchQueue.length || batchBgBusy) return;
+    setBatchBgBusy(true);
+    try {
+      const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
+      const out: BatchItem[] = [];
+      for (let i = 0; i < batchQueue.length; i += 1) {
+        setAiBgStatus(`ব্যাচ ব্যাকগ্রাউন্ড রিমুভ ${i + 1}/${batchQueue.length}...`);
+        try {
+          const cut = await removeBackgroundFreeAI(batchQueue[i].dataUrl, { edgeSoftness: aiEdgeSoftness, featherPx });
+          out.push({ ...batchQueue[i], dataUrl: cut });
+        } catch { out.push(batchQueue[i]); }
+      }
+      setBatchQueue(out);
+      if (out[0]) { setOriginalBackupUrl(batchQueue[0].dataUrl); setAiCutoutPngUrl(out[0].dataUrl); setPhotoSource(out[0].dataUrl, out[0].name); }
+      pushToast("success", `${out.length}টি ছবির ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন।`);
+    } finally { setBatchBgBusy(false); setAiBgStatus(""); }
   };
 
   const handleRestoreOriginal = () => {
@@ -842,7 +889,13 @@ export default function PhotoStudioBDModule() {
   const totalIncome = printHistory.reduce((acc, r) => acc + r.totalAmount, 0);
 
   return (
-    <div className="space-y-5">
+    <div
+      className={`space-y-5 rounded-2xl ${dragOver ? "outline outline-2 outline-dashed outline-[#10b981] outline-offset-4" : ""}`}
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); void handleUploadFiles(e.dataTransfer.files); }}
+    >
+      {dragOver && <p className="rounded-lg bg-[#10b981]/15 px-3 py-2 text-center text-xs font-semibold text-[#10b981]">ছবি এখানে ছেড়ে দিন (Drop photos here)</p>}
       {/* Top Toolbar */}
       <div className="no-print flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
@@ -1087,7 +1140,7 @@ export default function PhotoStudioBDModule() {
 
                 <div>
                   <div className="flex justify-between text-[10px] text-[#cbd5e1] tabular-nums">
-                    <span>এজ স্মুথনেস (চুল/কিনারা)</span>
+                    <span>এজ স্মুথ / স্মুথ এজ (Smooth Edge)</span>
                     <span>{aiEdgeSoftness}%</span>
                   </div>
                   <input
@@ -1100,6 +1153,12 @@ export default function PhotoStudioBDModule() {
                   />
                 </div>
 
+                <div>
+                  <div className="flex justify-between text-[10px] text-[#cbd5e1] tabular-nums">
+                    <span>ফেদার (Feather Edge)</span><span>{featherPx}px</span>
+                  </div>
+                  <input type="range" min={0} max={4} step={1} value={featherPx} onChange={(e) => setFeatherPx(Number(e.target.value))} className="w-full accent-[#10b981]" aria-label="ফেদার" />
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
@@ -1181,7 +1240,14 @@ export default function PhotoStudioBDModule() {
                         <Undo2 className="h-3.5 w-3.5" />
                         আনডু
                       </button>
+                      <button type="button" disabled={brushRedo.length === 0} onClick={handleBrushRedo} className="inline-flex items-center gap-1 rounded-lg border border-[#263445] px-2.5 py-2 text-[11px] font-medium text-[#cbd5e1] disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" />রিডু</button>
                     </div>
+                    {brushOn && (
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => setBrushMode("erase")} className={`flex-1 rounded-lg py-1.5 text-[11px] font-semibold ${brushMode === "erase" ? "bg-rose-500 text-white" : "border border-[#263445] text-[#cbd5e1]"}`}>মুছুন (Erase)</button>
+                        <button type="button" onClick={() => setBrushMode("restore")} className={`flex-1 rounded-lg py-1.5 text-[11px] font-semibold ${brushMode === "restore" ? "bg-[#10b981] text-[#0b1117]" : "border border-[#263445] text-[#cbd5e1]"}`}>ফিরিয়ে আনুন (Restore)</button>
+                      </div>
+                    )}
                     {brushOn && (
                       <>
                         <p className="text-[10px] leading-relaxed text-[#94a3b8]">
@@ -1298,12 +1364,12 @@ export default function PhotoStudioBDModule() {
                       className={`h-7 w-7 rounded-md border-2 transition ${
                         settings.bgColor === c.hex ? "scale-105 border-[#10b981]" : "border-[#263445]"
                       }`}
-                      style={{ backgroundColor: c.hex }}
+                      style={c.hex === "transparent" ? { backgroundImage: "repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%)", backgroundSize: "10px 10px" } : { backgroundColor: c.hex }}
                     />
                   ))}
                   <input
                     type="color"
-                    value={settings.bgColor}
+                    value={settings.bgColor === "transparent" ? "#ffffff" : settings.bgColor}
                     onChange={(e) =>
                       updateSettings({
                         bgColor: e.target.value,
@@ -1347,6 +1413,7 @@ export default function PhotoStudioBDModule() {
                   >
                     Auto Fit
                   </button>
+                  <button type="button" onClick={() => updateSettings({ offsetX: 0, offsetY: 0, autoFit: true, showFaceGuide: true })} className="flex-1 rounded-lg border border-[#263445] bg-[#111827] py-1.5 text-xs font-medium text-[#cbd5e1]">ফেস সেন্টার (Face Center)</button>
                   <button
                     type="button"
                     onClick={() => updateSettings({ rotate: (settings.rotate + 270) % 360 })}
@@ -1376,7 +1443,7 @@ export default function PhotoStudioBDModule() {
                 </div>
 
                 {[
-                  { key: "zoom" as const, label: "জুম (Zoom)", min: 50, max: 240, val: settings.zoom, unit: "%" },
+                  { key: "zoom" as const, label: "জুম / মাথার মাপ / ক্রপ (Zoom · Head Size · Crop)", min: 50, max: 240, val: settings.zoom, unit: "%" },
                   { key: "offsetX" as const, label: "ফেস অবস্থান (X)", min: -45, max: 45, val: settings.offsetX, unit: "%" },
                   { key: "offsetY" as const, label: "ফেস অবস্থান (Y)", min: -45, max: 45, val: settings.offsetY, unit: "%" },
                   { key: "fineRotate" as const, label: "সূক্ষ্ম সোজা করা", min: -15, max: 15, val: settings.fineRotate ?? 0, unit: "°" },
@@ -1609,6 +1676,15 @@ export default function PhotoStudioBDModule() {
           </div>
         </section>
 
+        {originalBackupUrl && aiCutoutPngUrl && (
+          <section className="no-print rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-12">
+            <h2 className="mb-2 text-xs font-semibold text-[#10b981]">আগে / পরে (Original / Result)</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <figure><img src={originalBackupUrl} alt="আসল ছবি" className="max-h-64 w-full rounded-lg object-contain bg-[#111827]" /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">আসল (Original)</figcaption></figure>
+              <figure><img src={aiCutoutPngUrl} alt="ব্যাকগ্রাউন্ড রিমুভ ফল" className="max-h-64 w-full rounded-lg object-contain" style={{ backgroundImage: "repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%)", backgroundSize: "16px 16px" }} /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">ফলাফল (Result)</figcaption></figure>
+            </div>
+          </section>
+        )}
         {/* RIGHT: Live Previews + Batch + Export */}
         <section className="space-y-4 lg:col-span-8">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1771,6 +1847,7 @@ export default function PhotoStudioBDModule() {
                   >
                     {batchBusy ? "প্রসেসিং..." : "সব JPG ডাউনলোড"}
                   </button>
+                  <button type="button" disabled={batchBgBusy} onClick={() => void handleBatchBgRemove()} className="rounded-lg bg-[#10b981] px-2.5 py-1 text-[11px] font-semibold text-[#0b1117] disabled:opacity-50">{batchBgBusy ? "রিমুভ হচ্ছে..." : "সব ছবির ব্যাকগ্রাউন্ড রিমুভ"}</button>
                   <button
                     type="button"
                     disabled={batchBusy}

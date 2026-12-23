@@ -380,8 +380,11 @@ export async function renderPassportCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("ক্যানভাস রেন্ডারিং ব্যর্থ হয়েছে।");
 
-  ctx.fillStyle = bgColor;
-  ctx.fillRect(0, 0, targetW, targetH);
+  // Transparent preset: leave canvas alpha empty (checkerboard in UI).
+  if (settings.bgColor !== "transparent") {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, targetW, targetH);
+  }
 
   ctx.save();
   const sat = clampNumber(settings.saturation, 0, 300, 100);
@@ -432,7 +435,7 @@ export async function renderPassportCanvas(
   ctx.filter = "none";
 
   if (settings.simulatedBgReplace) {
-    applySimulatedBgFill(ctx, targetW, targetH, bgColor, settings.bgTolerance);
+    if (settings.bgColor !== "transparent") applySimulatedBgFill(ctx, targetW, targetH, bgColor, settings.bgTolerance);
   }
 
   if (settings.border) {
