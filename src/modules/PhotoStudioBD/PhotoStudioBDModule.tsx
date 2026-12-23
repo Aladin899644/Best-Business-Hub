@@ -39,6 +39,7 @@ import {
   getSheetDimensionsMm,
   printCanvasExactSize,
   mmToPx,
+  normalizeHexColor,
   readFileAsDataUrl,
   renderPassportCanvas,
   triggerBlobDownload,
@@ -354,6 +355,7 @@ export default function PhotoStudioBDModule() {
     setAiCutoutPngUrl(null);
     setBrushOn(false);
     setBrushUndo([]);
+    setBrushRedo([]);
     setAiBgStatus("");
     setAiBgError("");
     setPremiumStatus("");
@@ -495,6 +497,7 @@ export default function PhotoStudioBDModule() {
       setAiCutoutPngUrl(null);
       setBrushOn(false);
       setBrushUndo([]);
+    setBrushRedo([]);
       updateSettingsRaw({ simulatedBgReplace: false });
       setPremiumDone(true);
       setPremiumStatus("নিখুঁত ব্যাকগ্রাউন্ড রিমুভ সম্পন্ন হয়েছে!");
@@ -618,8 +621,11 @@ export default function PhotoStudioBDModule() {
 
   const handleBrushUndo = () => {
     const prev = brushUndo[brushUndo.length - 1];
-    if (!prev) return;
+    if (!prev || !aiCutoutPngUrl) return;
     setBrushUndo((stack) => stack.slice(0, -1));
+    // Root-cause fix (live 2026-12-23): current state must go onto the
+    // redo stack, otherwise Redo stayed disabled after every Undo.
+    setBrushRedo((stack) => [...stack.slice(-14), aiCutoutPngUrl]);
     setAiCutoutPngUrl(prev);
     setPhotoSource(prev, sourceName || "cutout.png");
   };
@@ -656,6 +662,7 @@ export default function PhotoStudioBDModule() {
     setAiCutoutPngUrl(null);
     setBrushOn(false);
     setBrushUndo([]);
+    setBrushRedo([]);
     setOriginalBackupUrl(null);
     setAiBgStatus("");
     setAiBgError("");
@@ -960,6 +967,34 @@ export default function PhotoStudioBDModule() {
           </button>
         </div>
       </div>
+
+      {/* Always-visible labeled drag & drop area (live defect
+          2026-12-23: previously only a banner while dragging, and the
+          upload label disappeared once a photo was loaded). */}
+      <label
+        className={`no-print flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
+          dragOver ? "border-[#10b981] bg-[#10b981]/15" : "border-[#263445] bg-[#111827] hover:border-[#10b981]/60"
+        }`}
+        aria-label="ছবি টেনে এনে এখানে ছাড়ুন অথবা ক্লিক করে আপলোড করুন"
+      >
+        <Upload className="h-5 w-5 text-[#10b981]" />
+        <span className="mt-1.5 text-xs font-semibold text-[#f8fafc]">
+          ছবি টেনে এনে এখানে ছাড়ুন (Drag &amp; Drop)
+        </span>
+        <span className="mt-0.5 text-[10px] text-[#94a3b8]">
+          অথবা ক্লিক করে আপলোড করুন — একাধিক ছবি একসাথে, JPG/PNG/WebP, ১২ এমবির কম
+        </span>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          className="sr-only"
+          onChange={(e) => {
+            void handleUploadFiles(e.target.files);
+            e.currentTarget.value = "";
+          }}
+        />
+      </label>
 
       {/* Main Studio Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -1361,23 +1396,40 @@ export default function PhotoStudioBDModule() {
                         })
                       }
                       title={c.label}
+                      aria-label={c.label}
                       className={`h-7 w-7 rounded-md border-2 transition ${
                         settings.bgColor === c.hex ? "scale-105 border-[#10b981]" : "border-[#263445]"
                       }`}
                       style={c.hex === "transparent" ? { backgroundImage: "repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%)", backgroundSize: "10px 10px" } : { backgroundColor: c.hex }}
                     />
                   ))}
-                  <input
-                    type="color"
-                    value={settings.bgColor === "transparent" ? "#ffffff" : settings.bgColor}
-                    onChange={(e) =>
-                      updateSettings({
-                        bgColor: e.target.value,
-                        ...(aiCutoutPngUrl ? { simulatedBgReplace: false } : {})
-                      })
-                    }
-                    className="h-7 w-8 cursor-pointer rounded border border-[#263445] bg-transparent"
-                  />
+                  {/* Labeled custom-color picker (live defect 2026-12-23:
+                      bare unlabeled swatch, picker not discoverable).
+                      Value is normalized to #rrggbb — a color input with
+                      an invalid value silently refuses to open/change. */}
+                  <label
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border-2 px-2 py-1 text-[10px] font-semibold transition ${
+                      !BG_COLORS.some((c) => c.hex === settings.bgColor)
+                        ? "border-[#10b981] text-[#10b981]"
+                        : "border-[#263445] text-[#cbd5e1] hover:border-[#10b981]/60"
+                    }`}
+                    title="কাস্টম রঙ বাছাই করুন (Custom Color)"
+                  >
+                    <input
+                      type="color"
+                      aria-label="কাস্টম রঙ (Custom Color)"
+                      value={normalizeHexColor(settings.bgColor, "#ffffff")}
+                      onChange={(e) =>
+                        updateSettings({
+                          bgColor: e.target.value,
+                          ...(aiCutoutPngUrl ? { simulatedBgReplace: false } : {})
+                        })
+                      }
+                      className="h-5 w-7 cursor-pointer rounded border border-[#263445] bg-transparent p-0"
+                    />
+                    <span>কাস্টম রঙ (Custom)</span>
+                    <span className="font-mono uppercase">{normalizeHexColor(settings.bgColor, "#ffffff")}</span>
+                  </label>
                 </div>
                 {settings.simulatedBgReplace && (
                   <div className="mt-2">
@@ -1404,7 +1456,13 @@ export default function PhotoStudioBDModule() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => updateSettings({ autoFit: !settings.autoFit })}
+                    onClick={() =>
+                      updateSettings(
+                        settings.autoFit
+                          ? { autoFit: false }
+                          : { autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 }
+                      )
+                    }
                     className={`flex-1 rounded-lg border py-1.5 text-xs font-medium ${
                       settings.autoFit
                         ? "border-[#10b981] bg-[#10b981]/15 text-[#10b981]"
@@ -1413,7 +1471,7 @@ export default function PhotoStudioBDModule() {
                   >
                     Auto Fit
                   </button>
-                  <button type="button" onClick={() => updateSettings({ offsetX: 0, offsetY: 0, autoFit: true, showFaceGuide: true })} className="flex-1 rounded-lg border border-[#263445] bg-[#111827] py-1.5 text-xs font-medium text-[#cbd5e1]">ফেস সেন্টার (Face Center)</button>
+                  <button type="button" onClick={() => updateSettings({ offsetX: 0, offsetY: 0, zoom: 100, autoFit: true, showFaceGuide: true })} className="flex-1 rounded-lg border border-[#263445] bg-[#111827] py-1.5 text-xs font-medium text-[#cbd5e1]">ফেস সেন্টার (Face Center)</button>
                   <button
                     type="button"
                     onClick={() => updateSettings({ rotate: (settings.rotate + 270) % 360 })}
@@ -1703,10 +1761,12 @@ export default function PhotoStudioBDModule() {
                   />
                   {settings.showFaceGuide && (
                     <div
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      className="pointer-events-none absolute inset-0"
                       aria-hidden="true"
                     >
-                      <div className="h-[68%] w-[62%] rounded-full border-2 border-dashed border-[#10b981]/80" />
+                      {/* Head guide matched to Auto Fit passport framing:
+                          head top ~5%, head height ~54% of frame. */}
+                      <div className="absolute left-1/2 top-[5%] h-[54%] w-[56%] -translate-x-1/2 rounded-full border-2 border-dashed border-[#10b981]/80" />
                     </div>
                   )}
                 </div>

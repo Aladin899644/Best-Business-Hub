@@ -573,14 +573,30 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
   ok(!bgSrc.includes("closeAlpha(alphaFull") && !bgSrc.includes("removeAlphaIslands("),
     "no closing/island removal cutting the person");
   ok(bgSrc.includes("PRESERVE SUBJECT"), "preserve-subject pipeline documented");
-  // Framing math: subject low in image (minY 400/1000) -> head near top.
-  const imgW=800,imgH=1000,tW=413,tH=531,box={minX:200,minY:400,maxX:600,maxY:950};
+  // Passport framing math (live defect 2026-12-23): person must fill
+  // the frame, head top at 5% headroom — not whole-subject contain
+  // (small, lower-middle, empty bands, oval >> head).
+  ok(canvasSrc.includes("passportScale") && canvasSrc.includes("targetH * 0.05 - box.minY * scale"),
+    "Auto Fit is passport framing, head near top");
+  ok(canvasSrc.includes("containScale * 1.65"), "passport scale capped vs contain");
+  ok(canvasSrc.includes("opaque * 0.002") && canvasSrc.includes("a > 120"),
+    "subject box trims stray remnants, ignores faint halo");
+  const tW=413,tH=531,box={minX:200,minY:400,maxX:600,maxY:950};
   const bw=box.maxX-box.minX+1,bh=box.maxY-box.minY+1;
-  const scale=Math.max(tW/bw,(tH*0.98)/bh);
-  const headY=tH*0.04; // by construction rect.y + minY*scale
-  ok(Math.min((tW*0.96)/bw,(tH*0.96)/bh)*bh <= tH, "whole subject fits, never cropped");
+  const contain=Math.min((tW*0.96)/bw,(tH*0.96)/bh);
+  const scale=Math.min(Math.max(tW/bw,(tH*1.35)/bh),contain*1.65);
+  ok(bh*scale >= tH*1.2, "subject height fills passport frame (>=120%)");
+  ok(bw*scale >= tW*0.95, "subject width fills passport frame");
+  ok(Math.abs((tH*0.05-box.minY*scale)+box.minY*scale - tH*0.05) < 0.001,
+    "head top at 5% headroom");
   ok(Math.abs((tW/2-((box.minX+box.maxX)/2)*scale)+((box.minX+box.maxX)/2)*scale - tW/2) < 0.001,
     "subject horizontally centred");
+  // Wide-stray subject: cap keeps face from blowing up.
+  const bw2=1400,bh2=900;
+  const contain2=Math.min((tW*0.96)/bw2,(tH*0.96)/bh2);
+  const scale2=Math.min(Math.max(tW/bw2,(tH*1.35)/bh2),contain2*1.65);
+  ok(Math.abs(scale2-contain2*1.65)<1e-9 && bh2*scale2>tH*0.65,
+    "wide subject capped but still fills most of frame height");
 }
 {
   // Free bg remover spec (2026-12-22): drag-drop, side-by-side,
@@ -589,5 +605,18 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     ok(studioSrc.includes(t), `free remover spec: ${t}`);
   ok(canvasSrc.includes('settings.bgColor !== "transparent"'), "transparent preset keeps alpha");
   ok(bgSrc.includes("featherPx"), "feather radius reaches composite");
+  // Live defects 2026-12-23 (commit 90418e0):
+  ok(studioSrc.includes("setBrushRedo((stack) => [...stack.slice(-14), aiCutoutPngUrl])"),
+    "brush Undo pushes current state onto redo stack");
+  ok(studioSrc.includes("ছবি টেনে এনে এখানে ছাড়ুন (Drag &amp; Drop)"),
+    "always-visible labeled drag-drop area");
+  ok(studioSrc.includes("কাস্টম রঙ (Custom)") && studioSrc.includes("normalizeHexColor(settings.bgColor"),
+    "labeled custom color picker with normalized value");
+  ok(studioSrc.includes("top-[5%] h-[54%] w-[56%]"),
+    "face oval matched to passport head size/position");
+  ok(studioSrc.includes("zoom: 100, autoFit: true, showFaceGuide: true"),
+    "Face Center resets zoom so effect is visible");
+  ok(studioSrc.includes("{ autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 }"),
+    "Auto Fit on resets zoom/offsets");
 }
 console.log(`tools-photo: ${n} checks passed`);

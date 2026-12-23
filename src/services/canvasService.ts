@@ -314,31 +314,68 @@ export function applySimulatedBgFill(
   ctx.putImageData(imageData, 0, 0);
 }
 
-/** Alpha bounding box (subject) from RGBA data; null if fully opaque/empty. */
+/**
+ * Alpha bounding box (subject) from RGBA data; null if fully opaque/empty.
+ * Robust to stray remnants (a chair corner / halo speck far from the
+ * person): faint alpha is ignored and the outer 0.2% of opaque-pixel
+ * mass on each axis is trimmed, so one leftover patch cannot inflate
+ * the box and shrink the person in the passport frame (live defect
+ * 2026-12-23). Trim is tiny, so hair/face are never cut by it.
+ */
 export function subjectBoxFromRgba(data: Uint8ClampedArray, width: number, height: number) {
-  let minX = width, minY = height, maxX = -1, maxY = -1, transparent = 0;
+  const colCount = new Float64Array(width);
+  const rowCount = new Float64Array(height);
+  let transparent = 0;
+  let opaque = 0;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const a = data[(y * width + x) * 4 + 3];
       if (a < 200) transparent += 1;
-      if (a > 40) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+      if (a > 120) {
+        colCount[x] += 1;
+        rowCount[y] += 1;
+        opaque += 1;
       }
     }
   }
-  if (maxX < 0 || transparent < width * height * 0.02) return null;
-  return { minX, minY, maxX, maxY };
+  if (!opaque || transparent < width * height * 0.02) return null;
+  const trim = opaque * 0.002;
+  const edge = (counts: Float64Array, fromStart: boolean) => {
+    let acc = 0;
+    if (fromStart) {
+      for (let i = 0; i < counts.length; i += 1) {
+        acc += counts[i];
+        if (acc > trim) return i;
+      }
+      return counts.length - 1;
+    }
+    for (let i = counts.length - 1; i >= 0; i -= 1) {
+      acc += counts[i];
+      if (acc > trim) return i;
+    }
+    return 0;
+  };
+  return {
+    minX: edge(colCount, true),
+    maxX: edge(colCount, false),
+    minY: edge(rowCount, true),
+    maxY: edge(rowCount, false)
+  };
 }
 
 /**
- * Auto Fit framing: scale/offset so the SUBJECT (alpha bbox), not the
- * whole image, fills the frame — head near top with small headroom,
- * horizontally centred. Fixes subject sitting low with excess white
- * above when the cutout has transparent margin (live 2026-12-22).
- * Returns draw rect in target px for the full image.
+ * Auto Fit = passport framing (head-and-shoulders), NOT whole-subject
+ * contain. Contain made the person small in the lower-middle with big
+ * empty bands and a face oval far larger than the head (live defect
+ * 2026-12-23), and looked identical to Auto Fit off (also contain).
+ * Now: subject centred horizontally, head top at 5% headroom, scaled
+ * so the subject fills the frame width and its height reaches ~135%
+ * of the frame (lower torso crops out of the passport frame, as in
+ * studio passport photos; head/face/hair are never cropped). The
+ * scale is capped at 1.65x the contain scale so a very wide subject
+ * (arms out / wide remnant) cannot blow the face up beyond the frame.
+ * Zoom (head-size slider) multiplies on top. Returns draw rect in
+ * target px for the full image.
  */
 export function autoFitDrawRect(
   imgW: number, imgH: number, targetW: number, targetH: number,
@@ -347,18 +384,20 @@ export function autoFitDrawRect(
 ) {
   const z = clampNumber(zoom, 10, 400, 100) / 100;
   if (!box) {
+    // Opaque photo: cover the frame, centred (passport crop).
     const scale = Math.max(targetW / imgW, targetH / imgH) * z;
     return { x: (targetW - imgW * scale) / 2, y: (targetH - imgH * scale) / 2, w: imgW * scale, h: imgH * scale };
   }
   const bw = Math.max(1, box.maxX - box.minX + 1);
   const bh = Math.max(1, box.maxY - box.minY + 1);
-  // Fit the WHOLE subject inside the frame (never crop sides/head):
-  // min scale with 4% margin, centred both axes.
-  const scale = Math.min((targetW * 0.96) / bw, (targetH * 0.96) / bh) * z;
+  const containScale = Math.min((targetW * 0.96) / bw, (targetH * 0.96) / bh);
+  const passportScale = Math.max(targetW / bw, (targetH * 1.35) / bh);
+  const scale = Math.min(passportScale, containScale * 1.65) * z;
   const cx = (box.minX + box.maxX) / 2;
-  const cy = (box.minY + box.maxY) / 2;
   const x = targetW / 2 - cx * scale;
-  const y = targetH / 2 - cy * scale;
+  // Head top near the top of the frame (5% headroom), never centred
+  // vertically — that was the "small, lower-middle, empty" look.
+  const y = targetH * 0.05 - box.minY * scale;
   return { x, y, w: imgW * scale, h: imgH * scale };
 }
 
