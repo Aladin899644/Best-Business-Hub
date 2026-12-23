@@ -897,7 +897,7 @@ export default function PhotoStudioBDModule() {
 
   return (
     <div
-      className={`space-y-5 rounded-2xl ${dragOver ? "outline outline-2 outline-dashed outline-[#10b981] outline-offset-4" : ""}`}
+      className={`w-full space-y-3 rounded-2xl ${dragOver ? "outline outline-2 outline-dashed outline-[#10b981] outline-offset-4" : ""}`}
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); void handleUploadFiles(e.dataTransfer.files); }}
@@ -972,16 +972,16 @@ export default function PhotoStudioBDModule() {
           2026-12-23: previously only a banner while dragging, and the
           upload label disappeared once a photo was loaded). */}
       <label
-        className={`no-print flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
+        className={`no-print flex cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-xl border-2 border-dashed px-4 py-2.5 text-center transition ${
           dragOver ? "border-[#10b981] bg-[#10b981]/15" : "border-[#263445] bg-[#111827] hover:border-[#10b981]/60"
         }`}
         aria-label="ছবি টেনে এনে এখানে ছাড়ুন অথবা ক্লিক করে আপলোড করুন"
       >
         <Upload className="h-5 w-5 text-[#10b981]" />
-        <span className="mt-1.5 text-xs font-semibold text-[#f8fafc]">
+        <span className="text-xs font-semibold text-[#f8fafc]">
           ছবি টেনে এনে এখানে ছাড়ুন (Drag &amp; Drop)
         </span>
-        <span className="mt-0.5 text-[10px] text-[#94a3b8]">
+        <span className="text-[10px] text-[#94a3b8]">
           অথবা ক্লিক করে আপলোড করুন — একাধিক ছবি একসাথে, JPG/PNG/WebP, ১২ এমবির কম
         </span>
         <input
@@ -997,9 +997,9 @@ export default function PhotoStudioBDModule() {
       </label>
 
       {/* Main Studio Grid */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid w-full grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* LEFT: Tabbed Controls */}
-        <section className="no-print space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-4">
+        <section className="no-print space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-5 xl:col-span-4">
           {/* Control Tabs */}
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111827] p-1">
             {[
@@ -1734,18 +1734,9 @@ export default function PhotoStudioBDModule() {
           </div>
         </section>
 
-        {originalBackupUrl && aiCutoutPngUrl && (
-          <section className="no-print rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-12">
-            <h2 className="mb-2 text-xs font-semibold text-[#10b981]">আগে / পরে (Original / Result)</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <figure><img src={originalBackupUrl} alt="আসল ছবি" className="max-h-64 w-full rounded-lg object-contain bg-[#111827]" /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">আসল (Original)</figcaption></figure>
-              <figure><img src={aiCutoutPngUrl} alt="ব্যাকগ্রাউন্ড রিমুভ ফল" className="max-h-64 w-full rounded-lg object-contain" style={{ backgroundImage: "repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%)", backgroundSize: "16px 16px" }} /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">ফলাফল (Result)</figcaption></figure>
-            </div>
-          </section>
-        )}
         {/* RIGHT: Live Previews + Batch + Export */}
-        <section className="space-y-4 lg:col-span-8">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:sticky lg:top-3 lg:z-10">
             {/* Single Crop Preview */}
             <div className="no-print flex flex-col items-center justify-center rounded-2xl border border-[#263445] bg-[#111827] p-5">
               <div className="mb-3 flex w-full items-center justify-between text-xs text-[#94a3b8]">
@@ -1890,6 +1881,16 @@ export default function PhotoStudioBDModule() {
               </div>
             </div>
           </div>
+
+        {originalBackupUrl && aiCutoutPngUrl && (
+          <section className="no-print rounded-2xl border border-[#263445] bg-[#17212d] p-4 ">
+            <h2 className="mb-2 text-xs font-semibold text-[#10b981]">আগে / পরে (Original / Result)</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <figure><img src={originalBackupUrl} alt="আসল ছবি" className="max-h-64 w-full rounded-lg object-contain bg-[#111827]" /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">আসল (Original)</figcaption></figure>
+              <figure><img src={aiCutoutPngUrl} alt="ব্যাকগ্রাউন্ড রিমুভ ফল" className="max-h-64 w-full rounded-lg object-contain" style={{ backgroundImage: "repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%)", backgroundSize: "16px 16px" }} /><figcaption className="mt-1 text-center text-[11px] text-[#94a3b8]">ফলাফল (Result)</figcaption></figure>
+            </div>
+          </section>
+        )}
 
           {/* Batch Processing Queue */}
           {batchQueue.length > 0 && (

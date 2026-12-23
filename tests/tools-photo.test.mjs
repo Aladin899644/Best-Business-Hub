@@ -618,5 +618,16 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     "Face Center resets zoom so effect is visible");
   ok(studioSrc.includes("{ autoFit: true, offsetX: 0, offsetY: 0, zoom: 100 }"),
     "Auto Fit on resets zoom/offsets");
+  // Layout defect 2026-12-23: before/after col-span-12 inside the grid
+  // pushed preview below fold + empty right area.
+  ok(!studioSrc.includes("lg:col-span-12"), "no full-width block breaking studio grid");
+  ok(studioSrc.includes("lg:col-span-5 xl:col-span-4") && studioSrc.includes("lg:col-span-7 xl:col-span-8"),
+    "controls and preview side-by-side desktop");
+  ok(studioSrc.indexOf("আগে / পরে") > studioSrc.indexOf("একক প্রিভিউ"),
+    "before/after inside preview column, after preview");
+  ok(studioSrc.includes("lg:sticky lg:top-3"), "preview sticky visible desktop");
+  const shellSrc = readFileSync(root + "src/app/WorkspaceShell.tsx", "utf8");
+  ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 sm:px-4"'),
+    "photo studio full-width, no centred island");
 }
 console.log(`tools-photo: ${n} checks passed`);

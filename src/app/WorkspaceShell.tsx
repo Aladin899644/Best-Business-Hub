@@ -115,7 +115,13 @@ export function WorkspaceShell() {
     <div className="min-h-screen overflow-x-clip bg-[#0b1117] text-[#f8fafc]">
       {!embedded && <Topbar />}
       {/* Main Content Canvas */}
-      <main className="mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 sm:px-4">
+      <main
+        className={
+          activeModule === "photo-studio"
+            ? "w-full min-w-0 px-3 py-3 sm:px-4"
+            : "mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 sm:px-4"
+        }
+      >
         {(activeModule !== "home" || embedded) && (
           <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
             {activeModule !== "home" ? (
