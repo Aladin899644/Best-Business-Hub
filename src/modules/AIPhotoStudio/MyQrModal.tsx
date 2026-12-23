@@ -140,6 +140,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     const gen = ++generationRef.current;
     const stale = () => gen !== generationRef.current;
     busyRef.current = true;
+    sessionIdRef.current = null; // never poll the previous session
     setBusy(true);
     setError("");
     setQrError("");
@@ -389,12 +390,16 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       };
       void jsonpRequest<SessionView>(`/api/hub/myqr/session/${id}`, 2500)
         .then(apply)
-        .catch(() =>
-          fetch(`/api/hub/myqr/session/${id}`, { credentials: "same-origin" })
+        .catch(() => {
+          // Deadline: a hung fetch must not wedge pollBusy forever.
+          const controller = new AbortController();
+          const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 4000);
+          return fetch(`/api/hub/myqr/session/${id}`, { credentials: "same-origin", signal: controller.signal })
             .then((r) => (r.ok ? r.json() : null))
             .then(apply)
             .catch(() => {})
-        )
+            .finally(() => clearTimeout(timer));
+        })
         .finally(() => { pollBusyRef.current = false; });
     }, 3000);
     return () => clearInterval(t);

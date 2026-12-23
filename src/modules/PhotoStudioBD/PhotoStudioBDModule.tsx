@@ -1735,7 +1735,7 @@ export default function PhotoStudioBDModule() {
 
         {/* RIGHT: Live Previews + Batch + Export */}
         <section className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:sticky lg:top-3 lg:z-10">
+          <div data-sticky-preview className="studio-sticky-preview grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Single Crop Preview */}
             <div className="no-print flex flex-col items-center justify-center rounded-2xl border border-[#263445] bg-[#111827] p-5">
               <div className="mb-3 flex w-full items-center justify-between text-xs text-[#94a3b8]">
@@ -1931,7 +1931,7 @@ export default function PhotoStudioBDModule() {
                   </button>
                 </div>
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex flex-wrap gap-2 pb-1">
                 {batchQueue.map((item) => (
                   <div
                     key={item.id}
@@ -2111,9 +2111,9 @@ export default function PhotoStudioBDModule() {
                     এখনও কোনো প্রিন্ট হিসাব নেই। বাম পাশের &ldquo;হিসাব&rdquo; বাটনে ক্লিক করে কপি ও টাকার হিসাব রাখুন।
                   </div>
                 ) : (
-                  <div className="max-h-60 overflow-x-auto overflow-y-auto rounded-xl border border-[#263445]">
+                  <div className="overflow-x-auto rounded-xl border border-[#263445]">
                     <table className="w-full text-left text-xs">
-                      <thead className="sticky top-0 bg-[#111827] text-[11px] text-[#94a3b8]">
+                      <thead className="bg-[#111827] text-[11px] text-[#94a3b8]">
                         <tr>
                           <th className="px-3 py-2">কাস্টমার</th>
                           <th className="px-3 py-2">সাইজ / শিট</th>

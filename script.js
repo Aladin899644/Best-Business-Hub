@@ -7287,13 +7287,28 @@ function showPage(page){
  if(page==="help"&&typeof renderHelpCenter==="function")renderHelpCenter();
 }
 let lastHubHeight=0;
+/* Embedded studio sticky preview: tell the hub frame where it sits
+   in the parent viewport on scroll/resize (rAF-throttled) so its
+   preview can stay visible while the page scrolls naturally. */
+let hubScrollRaf=0;
+function sendHubScroll(){
+ const f=$("studio-hub-frame");
+ if(!f||!f.contentWindow||!f.getAttribute("src"))return;
+ try{f.contentWindow.postMessage({type:"sera-parent-scroll",frameTop:f.getBoundingClientRect().top,viewportH:window.innerHeight},window.location.origin);}catch(e){}
+}
+function queueHubScroll(){
+ if(hubScrollRaf)return;
+ hubScrollRaf=requestAnimationFrame(()=>{hubScrollRaf=0;sendHubScroll();});
+}
+window.addEventListener("scroll",queueHubScroll,{passive:true});
+window.addEventListener("resize",queueHubScroll);
 window.addEventListener("message",function(ev){
  if(ev.origin!==window.location.origin)return;
  const d=ev.data;
  if(!d||d.type!=="sera-studio-hub-height")return;
  const f=$("studio-hub-frame");
  const h=Math.ceil(Number(d.height)||0);
- if(f&&h>200&&Math.abs(h-lastHubHeight)>2){lastHubHeight=h;f.style.height=h+"px";}
+ if(f&&h>200&&Math.abs(h-lastHubHeight)>2){lastHubHeight=h;f.style.height=h+"px";queueHubScroll();}
 });
 const initialLocInfo=parseBranchAndPageFromLocation();
 if(isCustomerMode()){

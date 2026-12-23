@@ -185,15 +185,44 @@ export default function AIPhotoStudioModule() {
 
   const takePhotoToCanvas = async (photo: MyQrPhoto) => {
     try {
-      const res = await fetch(photo.url, { credentials: "same-origin" });
-      if (!res.ok) throw new Error("ছবি আনা যায়নি।");
-      const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
+      // Deadline + <img> fallback: in-app fetch can hang through the
+      // applet proxy while image loading works (My QR round 6).
+      const fetchDataUrl = async (): Promise<string> => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 8000);
+        try {
+          const res = await fetch(photo.url, { credentials: "same-origin", signal: controller.signal });
+          if (!res.ok) throw new Error("ছবি আনা যায়নি।");
+          const blob = await res.blob();
+          return await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      const imgDataUrl = () => new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        const timer = setTimeout(() => reject(new Error("ছবি আনা যায়নি। আবার চেষ্টা করুন।")), 10000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("ছবি আনা যায়নি।");
+            ctx.drawImage(img, 0, 0);
+            resolve(canvas.toDataURL(photo.mime === "image/png" ? "image/png" : "image/jpeg", 0.95));
+          } catch (e) { reject(e); }
+        };
+        img.onerror = () => { clearTimeout(timer); reject(new Error("ছবি আনা যায়নি। আবার চেষ্টা করুন।")); };
+        img.src = `${photo.url}?t=${Date.now()}`;
       });
+      const dataUrl = await fetchDataUrl().catch(() => imgDataUrl());
       updateAIStudio({
         sourceImageDataUrl: dataUrl,
         sourceFileName: photo.filename,
@@ -385,9 +414,9 @@ export default function AIPhotoStudioModule() {
       </div>
 
       {/* 3-Column Studio Workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* LEFT PANEL — CONTROLS */}
-        <section className="space-y-5 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-3">
+        <section className="min-w-0 space-y-5 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-3">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-[#94a3b8]">
               ব্যাকগ্রাউন্ড কালার
@@ -564,7 +593,7 @@ export default function AIPhotoStudioModule() {
         </section>
 
         {/* CENTER PANEL — IMAGE WORKSPACE */}
-        <section className="flex flex-col rounded-2xl border border-[#263445] bg-[#111827] p-4 lg:col-span-6">
+        <section data-sticky-preview className="studio-sticky-preview order-first flex min-w-0 flex-col rounded-2xl border border-[#263445] bg-[#111827] p-4 lg:order-none lg:col-span-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10b981]/40 bg-[#10b981]/10 px-3 py-1 text-xs font-medium text-[#10b981]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
@@ -751,7 +780,7 @@ export default function AIPhotoStudioModule() {
         </section>
 
         {/* RIGHT PANEL — COINS, MY QR, HISTORY */}
-        <section className="space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-3">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-3">
           <div className="flex items-center justify-between rounded-xl border border-[#263445] bg-[#111827] px-3.5 py-3">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-[#f8fafc]">

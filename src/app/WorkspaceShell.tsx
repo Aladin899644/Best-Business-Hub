@@ -64,6 +64,7 @@ export function WorkspaceShell() {
   // page with no boxed container and no inner scrolling.
   useEffect(() => {
     if (!embedded || typeof window === "undefined") return;
+    document.documentElement.dataset.embedded = "1";
     let lastHeight = 0;
     const send = () => {
       const height = Math.max(
@@ -81,9 +82,49 @@ export function WorkspaceShell() {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(send) : null;
     if (ro && document.body) ro.observe(document.body);
     const t = window.setInterval(send, 1500);
+    // Embedded sticky preview: position:sticky inside a full-height
+    // iframe never sticks to the parent viewport, so the parent
+    // reports its scroll position and we translate the preview
+    // within its column bounds. One page scroll, preview visible.
+    let frameTop = 0;
+    const docTop = (el: HTMLElement) => {
+      let y = 0;
+      let node: HTMLElement | null = el;
+      while (node) { y += node.offsetTop; node = node.offsetParent as HTMLElement | null; }
+      return y;
+    };
+    const applySticky = () => {
+      const els = document.querySelectorAll<HTMLElement>("[data-sticky-preview]");
+      els.forEach((el) => {
+        if (window.innerWidth < 1024) { el.style.transform = ""; return; }
+        const bound = el.parentElement;
+        if (!bound) return;
+        const elTop = docTop(el);
+        const boundTop = docTop(bound);
+        const maxShift = Math.max(0, boundTop + bound.offsetHeight - elTop - el.offsetHeight);
+        // Parent topbar ~76px + breathing room.
+        const shift = Math.min(maxShift, Math.max(0, -frameTop + 88 - elTop));
+        el.style.transform = shift > 0 ? `translateY(${shift}px)` : "";
+      });
+    };
+    const onParentScroll = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const d = ev.data as { type?: string; frameTop?: number } | null;
+      if (!d || d.type !== "sera-parent-scroll") return;
+      frameTop = Number(d.frameTop) || 0;
+      applySticky();
+    };
+    window.addEventListener("message", onParentScroll);
+    window.addEventListener("resize", applySticky);
+    const stickyTimer = window.setInterval(applySticky, 800);
+    applySticky();
     return () => {
       ro?.disconnect();
       window.clearInterval(t);
+      window.clearInterval(stickyTimer);
+      window.removeEventListener("message", onParentScroll);
+      window.removeEventListener("resize", applySticky);
+      document.querySelectorAll<HTMLElement>("[data-sticky-preview]").forEach((el) => { el.style.transform = ""; });
     };
   }, [embedded, activeModule]);
 
@@ -146,8 +187,8 @@ export function WorkspaceShell() {
       <main
         className={
           activeModule === "photo-studio"
-            ? "w-full min-w-0 px-3 py-3 sm:px-4"
-            : "mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 sm:px-4"
+            ? "w-full min-w-0 px-3 py-3 pb-24 sm:px-4 md:pb-6"
+            : "mx-auto w-full min-w-0 max-w-[1480px] px-3 py-5 pb-24 sm:px-4 md:pb-8"
         }
       >
         {(activeModule !== "home" || embedded) && (

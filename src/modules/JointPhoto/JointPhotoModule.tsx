@@ -159,9 +159,9 @@ export default function JointPhotoModule() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* Controls */}
-        <section className="space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-5">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-[#263445] bg-[#17212d] p-4 lg:col-span-5">
           {(["person1", "person2"] as const).map((slot, i) => {
             const p = joint[slot];
             return (
@@ -382,7 +382,7 @@ export default function JointPhotoModule() {
         </section>
 
         {/* Live Canvas Preview */}
-        <section className="flex flex-col rounded-2xl border border-[#263445] bg-[#111827] p-5 lg:col-span-7">
+        <section data-sticky-preview className="studio-sticky-preview order-first flex min-w-0 flex-col rounded-2xl border border-[#263445] bg-[#111827] p-5 lg:order-none lg:col-span-7">
           {!hasP1 || !hasP2 ? (
             <div className="mb-3 rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-3 py-2 text-xs text-[#fcd34d]">
               {!hasP1 && !hasP2

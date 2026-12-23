@@ -106,6 +106,28 @@ const filesLeft = fs.existsSync(path.join(tmp, "myqr", "files"))
   : [];
 assert.equal(filesLeft.length, 0, "photo files deleted from disk");
 
+
+// Shared-store transfer (2026-12-23): session adopted on another
+// instance is owned via ownerHash, raw ownerKey not required.
+{
+  const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-test2-"));
+  const store2 = new MyQrStore(tmp2, () => now);
+  const s3 = store.createSession("user:owner@example.com");
+  const sharedDoc = JSON.parse(JSON.stringify({ ...s3.session, ownerKey: undefined }));
+  store2.adoptSession(sharedDoc);
+  assert.ok(store2.findOwned(s3.session.id, "user:owner@example.com"), "adopted session owned via hash");
+  assert.equal(store2.findOwned(s3.session.id, "user:other@example.com"), null);
+  const up = store2.addPhoto(s3.token, { filename: "z.jpg", declaredMime: "image/jpeg", buffer: jpeg });
+  assert.ok(up.photo, "upload works on adopting instance");
+  const routes = fs.readFileSync(new URL("../lib/hub-routes.js", import.meta.url), "utf8");
+  assert.ok(routes.includes("persistMyQrSession") && routes.includes("loadMyQrSessionByToken") && routes.includes("persistMyQrPhoto"), "shared session/photo persistence wired");
+  assert.ok(routes.includes("myqr-shared-20261223"), "shared version marker");
+  const modal = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
+  assert.ok(modal.includes("sessionIdRef.current = null"), "stale session not polled");
+  const upload = fs.readFileSync(new URL("../lib/myqr-sessions.js", import.meta.url), "utf8");
+  assert.ok(upload.includes("function shrink(file)") && upload.includes("fetchTimeout"), "phone photo shrink + upload timeout");
+}
+
 // Prompt composition: outfit + chips + custom, unknown chips dropped
 assert.deepEqual(sanitizeInstructions(["beauty", "bogus", "beauty", "remove-cap"]), ["beauty", "remove-cap"]);
 const prompt = composeAiInstructions({

@@ -643,7 +643,7 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     "controls and preview side-by-side desktop");
   ok(studioSrc.indexOf("আগে / পরে") > studioSrc.indexOf("একক প্রিভিউ"),
     "before/after inside preview column, after preview");
-  ok(studioSrc.includes("lg:sticky lg:top-3"), "preview sticky visible desktop");
+  ok(studioSrc.includes("data-sticky-preview") && studioSrc.includes("studio-sticky-preview"), "preview sticky visible desktop (parent-scroll sync)");
   // Live fail head 7f00d71: opaque original upload (no bg removal)
   // had no alpha head, AutoFit fell back to cover, head 45-47%,
   // oval up-left cutting cheek/mouth. Skin-face head estimate now

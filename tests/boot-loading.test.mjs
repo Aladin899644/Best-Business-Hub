@@ -13,5 +13,5 @@ ok((script.match(/sera-studio-hub-height/g)||[]).length===1,"height listener reg
 ok(script.includes("Math.abs(h-lastHubHeight)>2"),"height dedupe");
 ok(shell.includes("Math.abs(height - lastHeight) <= 2"),"hub sends height only on change");
 ok(pwa.includes("sera-sw-reloaded"),"SW reload once per session");
-ok(sw.includes("sera-business-hub-v112")&&index.includes("script.js?v=110")&&sw.includes("script.js?v=110"),"cache/version bump so fix loads");
+ok(sw.includes("sera-business-hub-v113")&&index.includes("script.js?v=111")&&sw.includes("script.js?v=111"),"cache/version bump so fix loads");
 console.log(`boot-loading: ${n} checks passed`);

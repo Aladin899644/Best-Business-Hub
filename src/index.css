@@ -24,6 +24,7 @@
     color: #f8fafc;
     font-family: "Hind Siliguri", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
     overflow-x: clip;
+    scrollbar-gutter: stable;
   }
 
   button,
@@ -114,4 +115,26 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Studio scroll UI: one natural page scroll. Preview stays visible
+   on desktop (sticky standalone; parent-scroll transform when the
+   hub is embedded in the business app iframe, where position:sticky
+   cannot see the parent viewport). No nested scroll areas. */
+.studio-sticky-preview { min-width: 0; }
+@media (min-width: 1024px) {
+  .studio-sticky-preview {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    z-index: 10;
+  }
+  html[data-embedded="1"] .studio-sticky-preview {
+    position: relative;
+    top: auto;
+    will-change: transform;
+  }
+}
+@media print {
+  .studio-sticky-preview { position: static !important; transform: none !important; }
 }
