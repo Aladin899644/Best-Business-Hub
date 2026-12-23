@@ -413,6 +413,112 @@ export function headBoxFromRgba(
 }
 
 /**
+ * Head estimate from an OPAQUE original photo (live fail head
+ * 7f00d71: portrait uploaded without background removal — no alpha,
+ * so subject/head boxes were null, AutoFit fell back to plain cover,
+ * zoom stayed 100, head was 45-47% with crown at 15%, and the oval
+ * sat up-left cutting cheek/mouth). Find the face as the largest
+ * plausible skin-tone cluster (YCbCr skin range) in the upper part
+ * of the photo, rejecting wide/short clusters (wooden ceiling,
+ * shelves) and low clusters (arms). Chin is where the cluster's row
+ * width tapers below 45% of its widest face row (neck); crown sits
+ * ~0.58 face-heights above the forehead skin line (hair), so
+ * crown-to-chin ≈ 1.58x the forehead-to-chin skin height (slight
+ * over-estimate keeps hair off the frame edge). Validated on the
+ * user's shop portrait: forehead 35%, chin 73%, crown 11%,
+ * head width from ear-to-ear span x1.18 (hair). Returns null when
+ * no plausible face — caller keeps the cover fallback.
+ */
+export function faceHeadBoxFromRgba(data: Uint8ClampedArray, width: number, height: number) {
+  const isSkin = (i: number) => {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (r < 60 || !(r > g && g > b) || r - g < 12 || r - b < 25) return false;
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    return cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
+  };
+  const mask = new Uint8Array(width * height);
+  for (let p = 0; p < width * height; p += 1) {
+    if (isSkin(p * 4)) mask[p] = 1;
+  }
+  const seen = new Uint8Array(width * height);
+  let best: number[] | null = null;
+  let bestScore = 0;
+  for (let start = 0; start < width * height; start += 1) {
+    if (!mask[start] || seen[start]) continue;
+    const pts: number[] = [];
+    const stack = [start];
+    seen[start] = 1;
+    let minX = width, maxX = 0, minY = height, maxY = 0;
+    while (stack.length) {
+      const p = stack.pop() as number;
+      pts.push(p);
+      const x = p % width, y = (p / width) | 0;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (x > 0 && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+      if (x < width - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+      if (y > 0 && mask[p - width] && !seen[p - width]) { seen[p - width] = 1; stack.push(p - width); }
+      if (y < height - 1 && mask[p + width] && !seen[p + width]) { seen[p + width] = 1; stack.push(p + width); }
+    }
+    const bw = maxX - minX + 1, bh = maxY - minY + 1;
+    // Plausible face+neck: starts in upper 65%, taller than wide-ish
+    // (rejects ceiling/shelf bands), not a sliver, enough skin mass.
+    if (minY > height * 0.65 || bh < bw * 0.8 || bw < width * 0.06 || bw > width * 0.75) continue;
+    if (pts.length < width * height * 0.008) continue;
+    const score = pts.length * (1 - (minY / height) * 0.4);
+    if (score > bestScore) { bestScore = score; best = pts; }
+  }
+  if (!best) return null;
+  const rowCount = new Float64Array(height);
+  const rowMinX = new Float64Array(height).fill(Infinity);
+  const rowMaxX = new Float64Array(height).fill(-Infinity);
+  const rowSumX = new Float64Array(height);
+  let topY = height;
+  for (const p of best) {
+    const x = p % width, y = (p / width) | 0;
+    rowCount[y] += 1;
+    rowSumX[y] += x;
+    if (x < rowMinX[y]) rowMinX[y] = x;
+    if (x > rowMaxX[y]) rowMaxX[y] = x;
+    if (y < topY) topY = y;
+  }
+  // Forehead line: first row with real width (skip stray skin specks).
+  let maxCount = 0;
+  for (let y = topY; y < height; y += 1) if (rowCount[y] > maxCount) maxCount = rowCount[y];
+  if (!maxCount) return null;
+  let foreheadY = topY;
+  while (foreheadY < height && rowCount[foreheadY] < maxCount * 0.15) foreheadY += 1;
+  // Chin: below the widest rows, width tapers into the neck.
+  let chinY = -1, taperRun = 0;
+  for (let y = foreheadY; y < height; y += 1) {
+    if (rowCount[y] >= maxCount * 0.85) { taperRun = 0; continue; }
+    if (rowCount[y] < maxCount * 0.45) {
+      taperRun += 1;
+      if (taperRun >= 3) { chinY = y - 2; break; }
+    } else taperRun = 0;
+  }
+  if (chinY <= foreheadY) return null;
+  const faceH = chinY - foreheadY;
+  if (faceH < height * 0.06) return null;
+  let sumX = 0, count = 0, span = 0;
+  for (let y = foreheadY; y <= chinY; y += 1) {
+    sumX += rowSumX[y];
+    count += rowCount[y];
+    if (rowMaxX[y] >= rowMinX[y]) span = Math.max(span, rowMaxX[y] - rowMinX[y] + 1);
+  }
+  if (!count || !span) return null;
+  return {
+    centerX: sumX / count,
+    crownY: Math.max(0, foreheadY - faceH * 0.58),
+    headW: span * 1.18,
+    headH: faceH * 1.58
+  };
+}
+
+/**
  * Auto Fit = passport framing aligned to the HEAD (crown-to-chin),
  * not whole-subject contain and not torso-centred (live defects
  * 2026-12-23: letterboxed small head; oval cutting hair/mouth/chin).
@@ -430,11 +536,8 @@ export function autoFitDrawRect(
   head: { centerX: number; crownY: number; headW: number; headH: number } | null = null
 ) {
   const z = clampNumber(zoom, 10, 400, 100) / 100;
-  if (!box) {
-    // Opaque photo: cover the frame, centred (passport crop).
-    const scale = Math.max(targetW / imgW, targetH / imgH) * z;
-    return { x: (targetW - imgW * scale) / 2, y: (targetH - imgH * scale) / 2, w: imgW * scale, h: imgH * scale };
-  }
+  // Head framing first: works for cutouts (alpha head) AND opaque
+  // originals (skin-face head estimate) — no bg removal needed.
   if (head && head.headH > 0 && head.headW > 0) {
     const scale = Math.min((targetH * 0.62) / head.headH, (targetW * 0.74) / head.headW) * z;
     return {
@@ -443,6 +546,11 @@ export function autoFitDrawRect(
       w: imgW * scale,
       h: imgH * scale
     };
+  }
+  if (!box) {
+    // Opaque photo, no face found: cover the frame, centred.
+    const scale = Math.max(targetW / imgW, targetH / imgH) * z;
+    return { x: (targetW - imgW * scale) / 2, y: (targetH - imgH * scale) / 2, w: imgW * scale, h: imgH * scale };
   }
   const bw = Math.max(1, box.maxX - box.minX + 1);
   const bh = Math.max(1, box.maxY - box.minY + 1);
@@ -509,8 +617,8 @@ export async function renderPassportCanvas(
         sctx.drawImage(img, 0, 0, sw, sh);
         const rgba = sctx.getImageData(0, 0, sw, sh).data;
         const raw = subjectBoxFromRgba(rgba, sw, sh);
+        const fx = img.width / sw, fy = img.height / sh;
         if (raw) {
-          const fx = img.width / sw, fy = img.height / sh;
           box = { minX: raw.minX * fx, minY: raw.minY * fy, maxX: raw.maxX * fx, maxY: raw.maxY * fy };
           const rawHead = headBoxFromRgba(rgba, sw, sh, raw);
           if (rawHead) {
@@ -521,9 +629,22 @@ export async function renderPassportCanvas(
               headH: rawHead.headH * fy
             };
           }
+        } else {
+          // Opaque original (no bg removal yet): estimate the head
+          // from the skin-tone face cluster so Auto Fit / Face
+          // Center frame the passport head immediately on upload.
+          const faceHead = faceHeadBoxFromRgba(rgba, sw, sh);
+          if (faceHead) {
+            head = {
+              centerX: faceHead.centerX * fx,
+              crownY: faceHead.crownY * fy,
+              headW: faceHead.headW * fx,
+              headH: faceHead.headH * fy
+            };
+          }
         }
       }
-    } catch { box = null; }
+    } catch { box = null; head = null; }
     const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom, head);
     // Undo the centre translate: draw in absolute target coords,
     // keeping user offsets.

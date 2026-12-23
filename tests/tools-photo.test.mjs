@@ -644,6 +644,28 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
   ok(studioSrc.indexOf("আগে / পরে") > studioSrc.indexOf("একক প্রিভিউ"),
     "before/after inside preview column, after preview");
   ok(studioSrc.includes("lg:sticky lg:top-3"), "preview sticky visible desktop");
+  // Live fail head 7f00d71: opaque original upload (no bg removal)
+  // had no alpha head, AutoFit fell back to cover, head 45-47%,
+  // oval up-left cutting cheek/mouth. Skin-face head estimate now
+  // frames the original immediately.
+  ok(canvasSrc.includes("faceHeadBoxFromRgba") && canvasSrc.includes("cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173"),
+    "opaque original: skin-tone face cluster head estimate");
+  ok(canvasSrc.includes("bh < bw * 0.8") && canvasSrc.includes("minY > height * 0.65"),
+    "face cluster rejects ceiling/shelf bands and low arm clusters");
+  ok(canvasSrc.includes("rowCount[y] < maxCount * 0.45") && canvasSrc.includes("faceH * 0.58") && canvasSrc.includes("faceH * 1.58"),
+    "chin from neck taper, crown above forehead hair line");
+  ok(canvasSrc.includes("const faceHead = faceHeadBoxFromRgba(rgba, sw, sh)"),
+    "render uses face head when no alpha subject (original upload)");
+  ok(canvasSrc.indexOf("Head framing first") < canvasSrc.indexOf("Opaque photo, no face found"),
+    "head framing applies before opaque cover fallback");
+  { // User portrait geometry (validated): forehead 54, chin 111 in
+    // 220x153 scan -> crown 21, headH 90; framed head ~62%, chin 67%.
+    const faceH=111-54, crown=54-faceH*0.58, headH=faceH*1.58;
+    const tW=413,tH=531,scale=Math.min((tH*0.62)/(headH*1047/153),(tW*0.74)/(63.7*1502/220));
+    ok(Math.abs(headH*1047/153*scale/tH-0.62)<0.02,"original upload head fills ~62% passport frame");
+    ok(Math.abs(0.05+headH*1047/153*scale/tH-0.67)<0.02,"original upload chin at 67% inside oval");
+    ok(crown>0 && crown/153<0.2,"crown estimate above forehead, near hair top");
+  }
   const shellSrc = readFileSync(root + "src/app/WorkspaceShell.tsx", "utf8");
   ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 sm:px-4"'),
     "photo studio full-width, no centred island");
