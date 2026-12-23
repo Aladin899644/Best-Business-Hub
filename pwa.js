@@ -96,6 +96,12 @@ if ("serviceWorker" in navigator) {
   let swRefreshing = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadSwController || swRefreshing) return;
+    // Reload at most once per tab session: a new service worker on
+    // every deploy must not make the site load twice / loop.
+    try {
+      if (sessionStorage.getItem("sera-sw-reloaded")) return;
+      sessionStorage.setItem("sera-sw-reloaded", "1");
+    } catch {}
     swRefreshing = true;
     location.reload();
   });

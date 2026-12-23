@@ -1,0 +1,17 @@
+import assert from "node:assert";
+import fs from "node:fs";
+const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const boot=read("boot-loader.js"),script=read("script.js"),pwa=read("pwa.js"),sw=read("service-worker.js"),index=read("index.html"),shell=read("src/app/WorkspaceShell.tsx");
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
+ok(!boot.includes('entryStage = "login"'),"boot must not flip to login before auth settles (double load)");
+ok(boot.includes("12000")&&boot.includes("আবার চেষ্টা করুন"),"boot watchdog Bengali retry, no endless spinner");
+ok(script.includes("fetchWithTimeout")&&script.includes('fetchWithTimeout("/api/auth/sync-google"'),"sync-google fetch timeout");
+ok(script.includes('fetchWithTimeout("/api/auth/me"'),"auth/me timeout");
+ok(script.includes("raceTimeout(googleAliasSyncReady,4000)"),"entry not blocked by alias sync");
+ok(script.includes("raceTimeout(onlineSettingsReady,5000)"),"entry not blocked by settings");
+ok((script.match(/sera-studio-hub-height/g)||[]).length===1,"height listener registered once");
+ok(script.includes("Math.abs(h-lastHubHeight)>2"),"height dedupe");
+ok(shell.includes("Math.abs(height - lastHeight) <= 2"),"hub sends height only on change");
+ok(pwa.includes("sera-sw-reloaded"),"SW reload once per session");
+ok(sw.includes("sera-business-hub-v112")&&index.includes("script.js?v=110")&&sw.includes("script.js?v=110"),"cache/version bump so fix loads");
+console.log(`boot-loading: ${n} checks passed`);

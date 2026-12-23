@@ -190,12 +190,12 @@ async function refreshWorkspaceAccessToken(){
  if(activeWsRefreshPromise)return activeWsRefreshPromise;
  activeWsRefreshPromise=(async()=>{
   try{
-   const res=await fetch("/api/auth/refresh",{
+   const res=await fetchWithTimeout("/api/auth/refresh",{
     method:"POST",
     headers:{"x-requested-with":"fetch"},
     credentials:"same-origin",
     cache:"no-store"
-   });
+   },6000);
    const ct=res.headers.get("content-type")||"";
    const data=ct.includes("application/json")?await res.json().catch(()=>null):null;
    if(res.ok&&data&&data.ok&&data.token&&data.user){
@@ -3855,6 +3855,14 @@ function syncAdminNavVisibility(){
   showPage("dashboard");
  }
 }
+function fetchWithTimeout(url,opts={},ms=6000){
+ const ctl=typeof AbortController!=="undefined"?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),ms):null;
+ return fetch(url,{...opts,...(ctl?{signal:ctl.signal}:{})}).finally(()=>{if(timer)clearTimeout(timer);});
+}
+function raceTimeout(promise,ms){
+ return Promise.race([Promise.resolve(promise).catch(()=>{}),new Promise(r=>setTimeout(r,ms))]);
+}
 async function syncAdminAccess(user,seq){
  if(!user||user.workspaceAuth||user.emailVerified===false){
   isAdminAuthorized=false;
@@ -3876,11 +3884,11 @@ async function syncGoogleAliasWithServer(fbUser,seq){
  if(!fbUser||fbUser.workspaceAuth||typeof fbUser.getIdToken!=="function")return;
  try{
   const token=await fbUser.getIdToken();
-  const res=await fetch("/api/auth/sync-google",{
+  const res=await fetchWithTimeout("/api/auth/sync-google",{
    method:"POST",
    headers:{"content-type":"application/json","x-requested-with":"fetch",authorization:"Bearer "+token},
    body:JSON.stringify({})
-  });
+  },6000);
   const data=await res.json().catch(()=>null);
   if(!res.ok||!data||seq!==entryResolveSeq||currentUser!==fbUser)return;
   if(data.linkedShopType==="studio"||data.linkedShopType==="grocery"){
@@ -3965,12 +3973,12 @@ function scheduleMirrorFirestoreSnapshotToWorkspace(){
  },1600);
 }
 async function resolveAuthenticatedEntry(user,seq){
- await googleAliasSyncReady;
+ await raceTimeout(googleAliasSyncReady,4000);
  if(seq!==entryResolveSeq||currentUser!==user)return;
  const parsedLoc=parseBranchAndPageFromLocation();
  let chosen=getSavedShopType(user.uid);
  if(!chosen){
-  await onlineSettingsReady;
+  await raceTimeout(onlineSettingsReady,5000);
   if(seq!==entryResolveSeq||currentUser!==user)return;
   if(dbShopTypeLoaded==="studio"||dbShopTypeLoaded==="grocery"){
    chosen=dbShopTypeLoaded;
@@ -4091,7 +4099,7 @@ const handleAuthState=user=>{
 };
 async function restoreWorkspaceSession(){
  try{
-  const res=await fetch("/api/auth/me",{headers:workspaceHeaders(),credentials:"same-origin",cache:"no-store"});
+  const res=await fetchWithTimeout("/api/auth/me",{headers:workspaceHeaders(),credentials:"same-origin",cache:"no-store"},6000);
   const ct=res.headers.get("content-type")||"";
   const data=res.ok&&ct.includes("application/json")?await res.json().catch(()=>null):null;
   if(data&&data.authenticated&&data.user){
@@ -4164,7 +4172,7 @@ setTimeout(()=>{
   authInitialSettled=true;
   handleAuthState(null);
  }
-},1900);
+},6000);
 
 function requireLogin(){
  if(!currentUser){
@@ -7271,20 +7279,22 @@ function showPage(page){
 /* Studio tools sit directly on the page: the hub reports its content
    height and the frame grows to fit, so there is no inner scrolling
    and no boxed container — the page scrolls naturally. */
-window.addEventListener("message",function(ev){
- if(ev.origin!==window.location.origin)return;
- const d=ev.data;
- if(!d||d.type!=="sera-studio-hub-height")return;
- const f=$("studio-hub-frame");
- const h=Math.ceil(Number(d.height)||0);
- if(f&&h>200)f.style.height=h+"px";
-});
+/* height listener registered once below */
  if(page==="cloud")loadCloudStorage();
  if(page==="ai-agent"){initJarvisView();updateJarvisLiveBar();}
  if(page==="settings")loadAccountSecurity();
  if(page==="admin")loadAdminPanel();
  if(page==="help"&&typeof renderHelpCenter==="function")renderHelpCenter();
 }
+let lastHubHeight=0;
+window.addEventListener("message",function(ev){
+ if(ev.origin!==window.location.origin)return;
+ const d=ev.data;
+ if(!d||d.type!=="sera-studio-hub-height")return;
+ const f=$("studio-hub-frame");
+ const h=Math.ceil(Number(d.height)||0);
+ if(f&&h>200&&Math.abs(h-lastHubHeight)>2){lastHubHeight=h;f.style.height=h+"px";}
+});
 const initialLocInfo=parseBranchAndPageFromLocation();
 if(isCustomerMode()){
  setEntryStage("customer");

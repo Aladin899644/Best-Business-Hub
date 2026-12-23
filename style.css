@@ -8179,3 +8179,6 @@ body[data-theme="night"] .customer-booking-form textarea { border-color: var(--l
   .customer-services-grid { grid-template-columns: 1fr; }
   .customer-booking-form { padding: 16px; }
 }
+
+.boot-loader-slow{margin-top:14px;color:#fbbf24;font-size:14px;text-align:center}
+.boot-loader-retry{margin-top:10px;padding:9px 18px;border:0;border-radius:10px;background:#10b981;color:#fff;font-weight:700;cursor:pointer}

@@ -64,11 +64,14 @@ export function WorkspaceShell() {
   // page with no boxed container and no inner scrolling.
   useEffect(() => {
     if (!embedded || typeof window === "undefined") return;
+    let lastHeight = 0;
     const send = () => {
       const height = Math.max(
         document.documentElement.scrollHeight,
         document.body?.scrollHeight || 0
       );
+      if (Math.abs(height - lastHeight) <= 2) return;
+      lastHeight = height;
       window.parent?.postMessage(
         { type: "sera-studio-hub-height", height },
         window.location.origin
