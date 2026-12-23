@@ -234,8 +234,15 @@ check("16 listed tools carry a labelled free/official website link", () => {
   const linkSrc = readFileSync(join(root, "src/components/ToolFreeLink.tsx"), "utf8");
   assert.ok(linkSrc.includes('target="_blank"') && linkSrc.includes("noopener noreferrer"), "new tab, safe rel");
   assert.ok(linkSrc.includes("ফ্রি ওয়েবসাইট") && linkSrc.includes("অফিসিয়াল ওয়েবসাইট"), "clear Bengali label");
-  for (const f of ["src/modules/Home/HomeModule.tsx", "src/modules/OnlineTools/OnlineToolsModule.tsx", "src/modules/OnlineTools/DocumentGeneratorModule.tsx"]) {
-    assert.ok(readFileSync(join(root, f), "utf8").includes("ToolFreeLink"), f + " renders link button");
+  for (const f of ["src/modules/OnlineTools/OnlineToolsModule.tsx", "src/modules/OnlineTools/DocumentGeneratorModule.tsx"]) {
+    assert.ok(readFileSync(join(root, f), "utf8").includes("ToolFreeLink"), f + " renders link button inside tool");
+  }
+  // খুলুন on a freeLink card opens the website (new tab); ভেতরের টুল opens internal tool
+  for (const f of ["src/modules/Home/HomeModule.tsx", "src/modules/OnlineTools/OnlineToolsModule.tsx"]) {
+    const src = readFileSync(join(root, f), "utf8");
+    assert.ok(src.includes("href={tool.freeLink.url}"), f + " খুলুন href is freeLink url");
+    assert.ok(/href=\{tool\.freeLink\.url\}[\s\S]{0,300}target="_blank"/.test(src), f + " খুলুন new tab");
+    assert.ok(src.includes("ভেতরের টুল"), f + " internal tool secondary button");
   }
 });
 

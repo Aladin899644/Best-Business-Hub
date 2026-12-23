@@ -438,20 +438,39 @@ export default function HomeModule() {
                       {tool.shortDesc}
                     </p>
                   </div>
-                  {tool.freeLink && (
-                    <div className="mt-3">
-                      <ToolFreeLink tool={tool} className="w-full justify-center" />
-                    </div>
-                  )}
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#263445] pt-3">
                     <span className="min-w-0 truncate text-[11px] text-[#64748b]">{tool.category}</span>
-                    <button
-                      type="button"
-                      onClick={() => openTool(tool)}
-                      className="shrink-0 rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
-                    >
-                      খুলুন
-                    </button>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {tool.freeLink && (
+                        <button
+                          type="button"
+                          onClick={() => openTool(tool)}
+                          title="অ্যাপের ভেতরের টুল খুলুন"
+                          className="rounded-lg border border-[#263445] px-2.5 py-1.5 text-xs font-semibold text-[#cbd5e1] transition hover:border-[#10b981]/60 hover:text-white"
+                        >
+                          ভেতরের টুল
+                        </button>
+                      )}
+                      {tool.freeLink ? (
+                        <a
+                          href={tool.freeLink.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`${tool.freeLink.official ? "অফিসিয়াল ওয়েবসাইট" : "ফ্রি ওয়েবসাইট"}: ${tool.freeLink.label} — নতুন ট্যাবে খুলবে`}
+                          className="rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
+                        >
+                          খুলুন
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openTool(tool)}
+                          className="rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-semibold text-[#0b1117] transition hover:bg-[#059669] hover:text-white"
+                        >
+                          খুলুন
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </article>
               );
