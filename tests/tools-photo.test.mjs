@@ -686,7 +686,7 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     ok(head.headH*scale/tH>0.62&&head.headH*scale/tH<0.67,"head scaled up toward real 62%, chin to oval bottom");
   }
   const shellSrc = readFileSync(root + "src/app/WorkspaceShell.tsx", "utf8");
-  ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 sm:px-4"'),
+  ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 pb-24 sm:px-4 md:pb-6"'),
     "photo studio full-width, no centred island");
   // User 2026-12-23: remove only the big box/container around the
   // studio online tools — tools directly on the full page, no
