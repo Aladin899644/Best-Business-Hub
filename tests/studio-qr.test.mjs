@@ -121,7 +121,7 @@ assert.equal(filesLeft.length, 0, "photo files deleted from disk");
   assert.ok(up.photo, "upload works on adopting instance");
   const routes = fs.readFileSync(new URL("../lib/hub-routes.js", import.meta.url), "utf8");
   assert.ok(routes.includes("persistMyQrSession") && routes.includes("loadMyQrSessionByToken") && routes.includes("persistMyQrPhoto"), "shared session/photo persistence wired");
-  assert.ok(routes.includes("myqr-jsonp-20261223"), "shared version marker");
+  assert.ok(routes.includes("myqr-csp-20261223"), "shared version marker");
   const modal = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
   assert.ok(modal.includes("sessionIdRef.current = null"), "stale session not polled");
   const upload = fs.readFileSync(new URL("../lib/myqr-sessions.js", import.meta.url), "utf8");
@@ -215,7 +215,7 @@ assert.match(saveSeg, /fs\.promises\.writeFile/);
 // 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
 const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
-assert.equal(MYQR_VERSION, "myqr-jsonp-20261223");
+assert.equal(MYQR_VERSION, "myqr-csp-20261223");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -291,9 +291,9 @@ try {
   assert.equal(poll.status, 200, "poll created session");
 
   // Round 5: version marker + server-rendered QR PNG, owner-only.
-  assert.equal(MYQR_VERSION, "myqr-jsonp-20261223");
+  assert.equal(MYQR_VERSION, "myqr-csp-20261223");
   const pingRound6 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
-  assert.equal(pingRound6.version, "myqr-jsonp-20261223");
+  assert.equal(pingRound6.version, "myqr-csp-20261223");
   const qrRes = await fetch(
     `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
     { headers: { cookie } }
@@ -342,7 +342,7 @@ try {
   assert.ok(jsonpBody.startsWith("__sbhTestCb1(") && jsonpBody.endsWith(");"), "JSONP wrapper");
   const jsonpData = JSON.parse(jsonpBody.slice("__sbhTestCb1(".length, -2));
   assert.ok(jsonpData.id && jsonpData.uploadPath?.startsWith("/qr-upload/"));
-  assert.equal(jsonpData.version, "myqr-jsonp-20261223");
+  assert.equal(jsonpData.version, "myqr-csp-20261223");
 
   // Invalid callback names are rejected before any session is created.
   for (const bad of ["alert(1)", "a.b", "1abc", "x".repeat(65), "cb-name"]) {
@@ -364,7 +364,7 @@ try {
   const jsonpPing = await fetch(`${base}/api/hub/myqr/ping?callback=__sbhTestCb3`);
   assert.equal(jsonpPing.status, 200, "JSONP ping");
   const pingBody = await jsonpPing.text();
-  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-jsonp-20261223");
+  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-csp-20261223");
   const jsonpPoll = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb4`, {
     headers: { cookie, "Sec-Fetch-Site": "same-origin" }
   });
@@ -399,8 +399,35 @@ try {
   const fin = await fetch(`${base}/api/hub/myqr/upload-finish/${jsonpData.token}?callback=__sbhTestFin&uploadId=${upId}&filename=chunk.jpg`, { headers: { "Sec-Fetch-Site": "same-origin" } });
   const finData = JSON.parse((await fin.text()).slice("__sbhTestFin(".length, -2));
   assert.equal(finData.ok, true, "chunk upload finish"); assert.equal(finData.remaining, 9);
-  const page = await (await fetch(`${base}/qr-upload/${jsonpData.token}`)).text();
-  assert.ok(page.includes("function jsonp(") && page.includes("আবার যাচাই করুন") && !page.includes("fetchTimeout('/api/hub/myqr/public/"), "upload page JSONP verify + retry");
+  // Guest cookie may rotate between script-tag requests through the
+  // proxy: long uploadId is the capability, chunks/finish must still work.
+  const upId2 = "B".repeat(40);
+  for (let i = 0; i < parts.length; i += 1) {
+    const cr = await fetch(`${base}/api/hub/upload/chunk-jsonp?callback=__sbhTestChunk2&uploadId=${upId2}&index=${i}&total=${parts.length}&data=${encodeURIComponent(parts[i])}`,
+      { headers: { "Sec-Fetch-Site": "same-origin", cookie: `sbh_guest_id=rotating${i}guest` } });
+    assert.equal(cr.status, 200, "chunk jsonp rotating cookie"); await cr.text();
+  }
+  const fin2 = await fetch(`${base}/api/hub/myqr/upload-finish/${jsonpData.token}?callback=__sbhTestFin2&uploadId=${upId2}&filename=rot.jpg`,
+    { headers: { "Sec-Fetch-Site": "same-origin", cookie: "sbh_guest_id=yetanotherguest" } });
+  const fin2Data = JSON.parse((await fin2.text()).slice("__sbhTestFin2(".length, -2));
+  assert.equal(fin2Data.ok, true, "finish rotating cookie capability"); assert.equal(fin2Data.remaining, 8);
+  const pageRes = await fetch(`${base}/qr-upload/${jsonpData.token}?v=myqr-csp-20261223`);
+  const page = await pageRes.text();
+  // CSP regression: app CSP is script-src 'self' (no unsafe-inline), so
+  // the upload page must have NO inline script — external same-origin
+  // client only, version marker visible, cache-busted src.
+  assert.ok(!/<script>(?!\s*<\/script>)/.test(page.replace(/<script src=[^>]*><\/script>/g, "")), "no inline script on upload page (CSP)");
+  assert.ok(page.includes('/qr-upload-client.js?v=myqr-csp-20261223'), "external client script cache-busted");
+  assert.ok(page.includes("myqr-csp-20261223") && page.includes("আবার যাচাই করুন"), "visible version marker + retry");
+  assert.match(pageRes.headers.get("cache-control") || "", /no-store/, "upload page no-store");
+  const clientRes = await fetch(`${base}/qr-upload-client.js?v=myqr-csp-20261223`);
+  assert.equal(clientRes.status, 200, "client js served");
+  assert.match(clientRes.headers.get("content-type") || "", /javascript/, "client js content-type");
+  const clientJs = await clientRes.text();
+  new Function(clientJs); // parses
+  assert.ok(clientJs.includes("function jsonp(") && clientJs.includes("location.pathname"), "client JSONP + token from path");
+  assert.ok(clientJs.includes("8000") && clientJs.includes("remaining !== 0"), "8s verify deadline + send enabled regardless");
+  assert.ok(!clientJs.includes(jsonpData.token), "token not embedded in client js");
 
   // Img-beacon delete + close: owner cookie AND token AND CSRF guard.
   const up = await fetch(`${base}/api/hub/myqr/upload/${jsonpData.token}`, {
@@ -414,7 +441,7 @@ try {
   assert.equal(up.status, 201, "upload for beacon delete test");
   await up.json();
   const withPhoto = await (await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}`, { headers: { cookie } })).json();
-  assert.equal(withPhoto.photos.length, 2);
+  assert.equal(withPhoto.photos.length, 3);
   const beaconPhotoId = withPhoto.photos[0].id;
   const delWrongToken = await fetch(
     `${base}/api/hub/myqr/session/${jsonpData.id}/photos/${beaconPhotoId}/delete-beacon?t=${"A".repeat(43)}`,
@@ -436,7 +463,7 @@ try {
   assert.match(delBeacon.headers.get("content-type") || "", /image\/gif/);
   await delBeacon.arrayBuffer();
   const afterBeaconDelete = await (await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}`, { headers: { cookie } })).json();
-  assert.equal(afterBeaconDelete.photos.length, 1, "beacon delete removed photo");
+  assert.equal(afterBeaconDelete.photos.length, 2, "beacon delete removed photo");
   const closeBeacon = await fetch(
     `${base}/api/hub/myqr/session/${jsonpData.id}/close-beacon?t=${encodeURIComponent(jsonpData.token)}`,
     { headers: { cookie, "Sec-Fetch-Site": "same-origin" } }
