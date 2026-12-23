@@ -688,5 +688,19 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
   const shellSrc = readFileSync(root + "src/app/WorkspaceShell.tsx", "utf8");
   ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 sm:px-4"'),
     "photo studio full-width, no centred island");
+  // User 2026-12-23: remove only the big box/container around the
+  // studio online tools — tools directly on the full page, no
+  // inner scrolling, page scrolls naturally.
+  const styleCss = readFileSync(root + "style.css", "utf8");
+  const indexHtml = readFileSync(root + "index.html", "utf8");
+  const scriptJs = readFileSync(root + "script.js", "utf8");
+  ok(styleCss.includes("#page-studio-hub {") && styleCss.includes("max-width: none;") && styleCss.includes("padding: 0;"),
+    "studio page full-width, no page padding box");
+  ok(!styleCss.includes("border-radius: 14px;\n  background: #0b1117;") && styleCss.includes("border: 0;"),
+    "studio frame no border/radius island");
+  ok(indexHtml.includes('scrolling="no"'), "studio frame inner scrolling removed");
+  ok(scriptJs.includes("sera-studio-hub-height") && shellSrc.includes("sera-studio-hub-height"),
+    "frame auto-height from hub content, page scrolls naturally");
+  ok(shellSrc.includes("{!embedded && ("), "embedded hub hides own bottom nav");
 }
 console.log(`tools-photo: ${n} checks passed`);

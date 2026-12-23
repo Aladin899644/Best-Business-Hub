@@ -8081,28 +8081,26 @@ body[data-entry-stage="shop-select"] #mobile-bottom-nav {
   }
 }
 
-/* Studio-only IT Information & Digital Service Workspace (#page-studio-hub) */
+/* Studio tools directly on the full page (#page-studio-hub):
+   no big box/container around the tools, no inner scrolling —
+   the frame grows to its content height (postMessage from the
+   hub) and the page itself scrolls naturally. */
+#page-studio-hub {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
 #page-studio-hub .studio-hub-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100vh - 96px);
+  display: block;
 }
 #page-studio-hub .studio-hub-frame {
+  display: block;
   width: 100%;
-  flex: 1 1 auto;
-  min-height: calc(100vh - 108px);
-  border: 1px solid #263445;
-  border-radius: 14px;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
   background: #0b1117;
-}
-@media (max-width: 760px) {
-  #page-studio-hub .studio-hub-shell {
-    min-height: calc(100dvh - 128px);
-  }
-  #page-studio-hub .studio-hub-frame {
-    min-height: calc(100dvh - 140px);
-    border-radius: 12px;
-  }
+  overflow: hidden;
 }
 
 

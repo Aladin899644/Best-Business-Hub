@@ -7268,6 +7268,17 @@ function showPage(page){
  if(page==="bkash"||page==="nagad")syncWalletWebhookLink({forceSync:false});
  if(page==="product-photos"&&lastScannedBarcode)showProductPhotoSearch(lastScannedBarcode);
  if(page==="studio-hub"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
+/* Studio tools sit directly on the page: the hub reports its content
+   height and the frame grows to fit, so there is no inner scrolling
+   and no boxed container — the page scrolls naturally. */
+window.addEventListener("message",function(ev){
+ if(ev.origin!==window.location.origin)return;
+ const d=ev.data;
+ if(!d||d.type!=="sera-studio-hub-height")return;
+ const f=$("studio-hub-frame");
+ const h=Math.ceil(Number(d.height)||0);
+ if(f&&h>200)f.style.height=h+"px";
+});
  if(page==="cloud")loadCloudStorage();
  if(page==="ai-agent"){initJarvisView();updateJarvisLiveBar();}
  if(page==="settings")loadAccountSecurity();

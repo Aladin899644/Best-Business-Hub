@@ -59,6 +59,31 @@ export function WorkspaceShell() {
       new URLSearchParams(window.location.search).get("embed") === "1"
   );
 
+  // Embedded in the business app: report content height so the
+  // parent frame grows to fit — tools sit directly on the full
+  // page with no boxed container and no inner scrolling.
+  useEffect(() => {
+    if (!embedded || typeof window === "undefined") return;
+    const send = () => {
+      const height = Math.max(
+        document.documentElement.scrollHeight,
+        document.body?.scrollHeight || 0
+      );
+      window.parent?.postMessage(
+        { type: "sera-studio-hub-height", height },
+        window.location.origin
+      );
+    };
+    send();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(send) : null;
+    if (ro && document.body) ro.observe(document.body);
+    const t = window.setInterval(send, 1500);
+    return () => {
+      ro?.disconnect();
+      window.clearInterval(t);
+    };
+  }, [embedded, activeModule]);
+
   useEffect(() => {
     void hydrateWorkspace();
 
@@ -158,7 +183,9 @@ export function WorkspaceShell() {
 
       <Footer />
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar (standalone only; the parent
+          app provides its own navigation when embedded) */}
+      {!embedded && (
       <nav
         className="no-print fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#263445] bg-[#0b1117]/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         aria-label="মোবাইল নেভিগেশন"
@@ -194,6 +221,7 @@ export function WorkspaceShell() {
           <span>সব টুলস</span>
         </button>
       </nav>
+      )}
 
       <CommandOpener />
       <ToastStack />
