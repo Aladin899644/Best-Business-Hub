@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Printer, RotateCcw, Save, ShieldAlert } from "lucide-react";
-import { DOCUMENT_TEMPLATES } from "@/data/tools";
+import { DOCUMENT_TEMPLATES, TOOL_ITEMS } from "@/data/tools";
+import { ToolFreeLink } from "@/components/ToolFreeLink";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import type { DocumentTemplate } from "@/types";
 
@@ -333,6 +334,9 @@ export default function DocumentGeneratorModule() {
               )}
             </h1>
             <p className="text-xs text-[#94a3b8] sm:text-sm">{template.subtitle}</p>
+            <div className="mt-2">
+              <ToolFreeLink tool={TOOL_ITEMS.find((t) => t.docTemplateId === template.id)} />
+            </div>
           </div>
         </div>
 

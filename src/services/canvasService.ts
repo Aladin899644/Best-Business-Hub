@@ -533,19 +533,37 @@ export function autoFitDrawRect(
   imgW: number, imgH: number, targetW: number, targetH: number,
   box: { minX: number; minY: number; maxX: number; maxY: number } | null,
   zoom = 100,
-  head: { centerX: number; crownY: number; headW: number; headH: number } | null = null
+  head: { centerX: number; crownY: number; headW: number; headH: number } | null = null,
+  fillFrame = false
 ) {
   const z = clampNumber(zoom, 10, 400, 100) / 100;
   // Head framing first: works for cutouts (alpha head) AND opaque
   // originals (skin-face head estimate) — no bg removal needed.
   if (head && head.headH > 0 && head.headW > 0) {
-    const scale = Math.min((targetH * 0.62) / head.headH, (targetW * 0.74) / head.headW) * z;
-    return {
-      x: targetW / 2 - head.centerX * scale,
-      y: targetH * 0.05 - head.crownY * scale,
-      w: imgW * scale,
-      h: imgH * scale
-    };
+    let scale = Math.min((targetH * 0.62) / head.headH, (targetW * 0.74) / head.headW) * z;
+    let x = targetW / 2 - head.centerX * scale;
+    let y = targetH * 0.05 - head.crownY * scale;
+    if (fillFrame && z >= 1) {
+      // Opaque original (live defect head de3641e): landscape photo
+      // framed by head height left a ~5% white strip at the bottom
+      // (rect bottom 509/531), head read 57-60% and chin sat above
+      // the oval bottom. Scale up just enough to fill the frame
+      // bottom (capped +12% so framing stays passport-like; the
+      // bigger scale also brings the real head to ~62% and chin
+      // down to the oval bottom), then shift any remaining gap
+      // away so no white strip survives on any side.
+      const belowCrown = Math.max(1, imgH - head.crownY);
+      const bottomFillScale = (targetH * 0.95) / belowCrown;
+      if (bottomFillScale > scale) {
+        scale = Math.min(bottomFillScale, scale * 1.12);
+        x = targetW / 2 - head.centerX * scale;
+        y = targetH * 0.05 - head.crownY * scale;
+      }
+      if (y + imgH * scale < targetH) y = targetH - imgH * scale;
+      if (x > 0) x = 0;
+      if (x + imgW * scale < targetW) x = targetW - imgW * scale;
+    }
+    return { x, y, w: imgW * scale, h: imgH * scale };
   }
   if (!box) {
     // Opaque photo, no face found: cover the frame, centred.
@@ -607,6 +625,7 @@ export async function renderPassportCanvas(
     // Subject-aware framing for cutouts; plain cover for opaque photos.
     let box = null;
     let head = null;
+    let opaqueOriginal = false;
     try {
       const sw = Math.min(220, img.width);
       const sh = Math.max(1, Math.round((img.height / img.width) * sw));
@@ -635,6 +654,7 @@ export async function renderPassportCanvas(
           // Center frame the passport head immediately on upload.
           const faceHead = faceHeadBoxFromRgba(rgba, sw, sh);
           if (faceHead) {
+            opaqueOriginal = true;
             head = {
               centerX: faceHead.centerX * fx,
               crownY: faceHead.crownY * fy,
@@ -645,7 +665,7 @@ export async function renderPassportCanvas(
         }
       }
     } catch { box = null; head = null; }
-    const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom, head);
+    const rect = autoFitDrawRect(img.width, img.height, targetW, targetH, box, settings.zoom, head, opaqueOriginal);
     // Undo the centre translate: draw in absolute target coords,
     // keeping user offsets.
     ctx.translate(-targetW / 2, -targetH / 2);

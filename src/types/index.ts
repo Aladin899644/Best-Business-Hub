@@ -60,6 +60,8 @@ export interface ToolItem {
   targetModule?: ModuleId;
   docTemplateId?: string;
   externalUrl?: string;
+  /** Free/official website for this tool's job (new-tab link button). */
+  freeLink?: { label: string; url: string; official?: boolean };
   isExpandable?: boolean;
   isUnofficialHelper?: boolean;
   keywords: string[];

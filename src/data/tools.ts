@@ -71,7 +71,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "nid-info-draft",
     isUnofficialHelper: true,
-    keywords: ["nid", "national id", "এনআইডি", "ভোটার"]
+    keywords: ["nid", "national id", "এনআইডি", "ভোটার"],
+    freeLink: { label: "অফিসিয়াল NID সার্ভিস (services.nidw.gov.bd)", url: "https://services.nidw.gov.bd/nid-pub/", official: true }
   },
   {
     id: "registration-copy",
@@ -83,7 +84,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "registration-draft",
     isUnofficialHelper: true,
-    keywords: ["registration", "রেজিস্ট্রেশন", "পরীক্ষা"]
+    keywords: ["registration", "রেজিস্ট্রেশন", "পরীক্ষা"],
+    freeLink: { label: "অফিসিয়াল শিক্ষা বোর্ড ফলাফল (educationboardresults.gov.bd)", url: "https://educationboardresults.gov.bd/", official: true }
   },
   {
     id: "birth-cert-copy",
@@ -95,7 +97,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "birth-reg-draft",
     isUnofficialHelper: true,
-    keywords: ["birth", "certificate", "জন্মনিবন্ধন"]
+    keywords: ["birth", "certificate", "জন্মনিবন্ধন"],
+    freeLink: { label: "অফিসিয়াল জন্মনিবন্ধন (bdris.gov.bd)", url: "https://bdris.gov.bd/", official: true }
   },
   {
     id: "visa-helper",
@@ -107,7 +110,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "visa-cover",
     isUnofficialHelper: true,
-    keywords: ["visa", "passport", "ভিসা", "পাসপোর্ট"]
+    keywords: ["visa", "passport", "ভিসা", "পাসপোর্ট"],
+    freeLink: { label: "অফিসিয়াল ভিসা আবেদন (visa.gov.bd)", url: "https://www.visa.gov.bd/", official: true }
   },
   {
     id: "land-registration",
@@ -119,7 +123,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "land-info-sheet",
     isUnofficialHelper: true,
-    keywords: ["land", "khatian", "জমি", "দলিল", "খতিয়ান"]
+    keywords: ["land", "khatian", "জমি", "দলিল", "খতিয়ান"],
+    freeLink: { label: "অফিসিয়াল ভূমি সেবা (land.gov.bd)", url: "https://land.gov.bd/", official: true }
   },
   {
     id: "health-helper",
@@ -131,7 +136,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "health-info-sheet",
     isUnofficialHelper: true,
-    keywords: ["health", "medical", "স্বাস্থ্য", "টিকা"]
+    keywords: ["health", "medical", "স্বাস্থ্য", "টিকা"],
+    freeLink: { label: "অফিসিয়াল স্বাস্থ্য অধিদপ্তর (dghs.gov.bd)", url: "https://dghs.gov.bd/", official: true }
   },
   {
     id: "namjari-info",
@@ -143,7 +149,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "namjari-draft",
     isUnofficialHelper: true,
-    keywords: ["namjari", "mutation", "নামজারি"]
+    keywords: ["namjari", "mutation", "নামজারি"],
+    freeLink: { label: "অফিসিয়াল ই-নামজারি (mutation.land.gov.bd)", url: "https://mutation.land.gov.bd/", official: true }
   },
   {
     id: "admission-helper",
@@ -155,7 +162,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "admission-draft",
     isUnofficialHelper: true,
-    keywords: ["admission", "college", "university", "ভর্তি", "শিক্ষা"]
+    keywords: ["admission", "college", "university", "ভর্তি", "শিক্ষা"],
+    freeLink: { label: "অফিসিয়াল একাদশ শ্রেণি ভর্তি (xiclassadmission.gov.bd)", url: "https://xiclassadmission.gov.bd/", official: true }
   },
   {
     id: "cv-builder",
@@ -167,7 +175,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "cv-builder",
     keywords: ["cv", "resume", "biodata", "জীবনবৃত্তান্ত"],
-    badge: "জনপ্রিয়"
+    badge: "জনপ্রিয়",
+    freeLink: { label: "ফ্রি CV তৈরি — Canva", url: "https://www.canva.com/create/cv/" }
   },
   {
     id: "routine-maker",
@@ -178,7 +187,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     iconName: "CalendarDays",
     actionType: "doc-generator",
     docTemplateId: "schedule-maker",
-    keywords: ["routine", "schedule", "সময়সূচী", "রুটিন"]
+    keywords: ["routine", "schedule", "সময়সূচী", "রুটিন"],
+    freeLink: { label: "ফ্রি সময়সূচী তৈরি — Canva", url: "https://www.canva.com/create/timetables/" }
   },
   {
     id: "citizen-cert",
@@ -190,7 +200,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "citizen-cert-draft",
     isUnofficialHelper: true,
-    keywords: ["citizen", "certificate", "নাগরিক", "সনদ"]
+    keywords: ["citizen", "certificate", "নাগরিক", "সনদ"],
+    freeLink: { label: "অফিসিয়াল সনদ আবেদন — প্রত্যয়ন (prottoyon.gov.bd)", url: "https://prottoyon.gov.bd/", official: true }
   },
   {
     id: "gov-form-helper",
@@ -202,7 +213,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "general-application",
     isUnofficialHelper: true,
-    keywords: ["government", "form", "সরকারি", "ফরম"]
+    keywords: ["government", "form", "সরকারি", "ফরম"],
+    freeLink: { label: "অফিসিয়াল সরকারি সেবা — myGov (mygov.bd)", url: "https://www.mygov.bd/", official: true }
   },
   {
     id: "pdf-to-word-info",
@@ -212,7 +224,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     commandCategory: "tools",
     iconName: "FileType2",
     actionType: "utility-pdf-info",
-    keywords: ["pdf", "info", "page", "image", "word", "doc", "কনভার্ট", "তথ্য", "মেটাডেটা"]
+    keywords: ["pdf", "info", "page", "image", "word", "doc", "কনভার্ট", "তথ্য", "মেটাডেটা"],
+    freeLink: { label: "ফ্রি PDF তথ্য/মেটাডেটা — Sejda", url: "https://www.sejda.com/edit-pdf-metadata" }
   },
   {
     id: "written-application",
@@ -224,7 +237,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "written-application",
     keywords: ["application", "letter", "আবেদন", "দরখাস্ত"],
-    badge: "জনপ্রিয়"
+    badge: "জনপ্রিয়",
+    freeLink: { label: "ফ্রি আবেদনপত্র টেমপ্লেট — Canva", url: "https://www.canva.com/letters/templates/application/" }
   },
   {
     id: "pdf-editor-tool",
@@ -234,7 +248,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     commandCategory: "tools",
     iconName: "Layers",
     actionType: "utility-pdf-merge",
-    keywords: ["pdf", "editor", "merge", "combine", "জোড়া", "মার্জ", "সাজান"]
+    keywords: ["pdf", "editor", "merge", "combine", "জোড়া", "মার্জ", "সাজান"],
+    freeLink: { label: "ফ্রি PDF Merge — iLovePDF", url: "https://www.ilovepdf.com/merge_pdf" }
   },
   {
     id: "charter-certificate",
@@ -246,7 +261,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "doc-generator",
     docTemplateId: "certificate-card",
     isUnofficialHelper: true,
-    keywords: ["certificate", "charter", "সার্টিফিকেট", "সনদ"]
+    keywords: ["certificate", "charter", "সার্টিফিকেট", "সনদ"],
+    freeLink: { label: "ফ্রি সার্টিফিকেট টেমপ্লেট — Canva", url: "https://www.canva.com/certificates/templates/" }
   },
 
   // Expandable 10 utility tools

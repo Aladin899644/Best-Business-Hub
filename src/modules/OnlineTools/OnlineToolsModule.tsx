@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { TOOL_ITEMS } from "@/data/tools";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { ToolIcon } from "@/components/Icon";
+import { ToolFreeLink } from "@/components/ToolFreeLink";
 import {
   loadImage,
   readFileAsDataUrl,
@@ -513,6 +514,7 @@ function UtilityModal({
       >
         <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#263445] pb-3">
           <h3 className="text-base font-bold text-[#f8fafc]">{titles[actionType] || "অনলাইন ইউটিলিটি"}</h3>
+          <ToolFreeLink tool={TOOL_ITEMS.find((t) => t.actionType === actionType)} />
           <button
             type="button"
             onClick={onClose}
@@ -1073,6 +1075,11 @@ export default function OnlineToolsModule() {
                 <p className="mt-1.5 text-xs leading-relaxed text-[#94a3b8]">{tool.shortDesc}</p>
               </div>
 
+              {tool.freeLink && (
+                <div className="mt-3">
+                  <ToolFreeLink tool={tool} className="w-full justify-center" />
+                </div>
+              )}
               <div className="mt-4 flex items-center justify-between border-t border-[#263445] pt-3">
                 <span className="text-[11px] text-[#64748b]">{tool.category}</span>
                 <button

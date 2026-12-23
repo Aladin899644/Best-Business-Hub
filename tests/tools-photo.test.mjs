@@ -666,6 +666,25 @@ ok(!bgSrc.includes("clearColorPockets(srcData.data"), "no pocket clearing: cloth
     ok(Math.abs(0.05+headH*1047/153*scale/tH-0.67)<0.02,"original upload chin at 67% inside oval");
     ok(crown>0 && crown/153<0.2,"crown estimate above forehead, near hair top");
   }
+  // Live defect head de3641e: original AutoFit left ~5% white strip
+  // at bottom (rect bottom 509/531), head 57-60%, chin above oval
+  // bottom. Opaque originals now fill the frame bottom.
+  ok(canvasSrc.includes("fillFrame") && canvasSrc.includes("bottomFillScale") && canvasSrc.includes("opaqueOriginal"),
+    "opaque original AutoFit fills frame bottom, no white strip");
+  { // Portrait geometry with bottom-fill: bottom reaches frame edge,
+    // estimated head grows past 62% so the real head lands ~62%.
+    const imgW=1502,imgH=1047,tW=413,tH=531;
+    const head={centerX:836,crownY:143,headW:435,headH:616};
+    let scale=Math.min((tH*0.62)/head.headH,(tW*0.74)/head.headW);
+    const y0=tH*0.05-head.crownY*scale;
+    ok(y0+imgH*scale<tH*0.97,"pre-fix geometry reproduces bottom white strip");
+    const fill=(tH*0.95)/(imgH-head.crownY);
+    if(fill>scale) scale=Math.min(fill,scale*1.12);
+    let y=tH*0.05-head.crownY*scale;
+    if(y+imgH*scale<tH) y=tH-imgH*scale;
+    ok(y+imgH*scale>=tH-0.5,"bottom filled, no white strip");
+    ok(head.headH*scale/tH>0.62&&head.headH*scale/tH<0.67,"head scaled up toward real 62%, chin to oval bottom");
+  }
   const shellSrc = readFileSync(root + "src/app/WorkspaceShell.tsx", "utf8");
   ok(shellSrc.includes('activeModule === "photo-studio"') && shellSrc.includes('"w-full min-w-0 px-3 py-3 sm:px-4"'),
     "photo studio full-width, no centred island");

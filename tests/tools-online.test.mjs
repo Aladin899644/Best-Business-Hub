@@ -203,4 +203,40 @@ try {
   }
 }
 
+// ---- Free/official website link per listed tool (2026-12-23) ----
+check("16 listed tools carry a labelled free/official website link", () => {
+  const toolsSrc2 = readFileSync(join(root, "src/data/tools.ts"), "utf8");
+  const expected = {
+    "nid-print-helper": "https://services.nidw.gov.bd/nid-pub/",
+    "registration-copy": "https://educationboardresults.gov.bd/",
+    "birth-cert-copy": "https://bdris.gov.bd/",
+    "visa-helper": "https://www.visa.gov.bd/",
+    "land-registration": "https://land.gov.bd/",
+    "health-helper": "https://dghs.gov.bd/",
+    "namjari-info": "https://mutation.land.gov.bd/",
+    "admission-helper": "https://xiclassadmission.gov.bd/",
+    "cv-builder": "https://www.canva.com/create/cv/",
+    "routine-maker": "https://www.canva.com/create/timetables/",
+    "citizen-cert": "https://prottoyon.gov.bd/",
+    "gov-form-helper": "https://www.mygov.bd/",
+    "pdf-to-word-info": "https://www.sejda.com/edit-pdf-metadata",
+    "written-application": "https://www.canva.com/letters/templates/application/",
+    "pdf-editor-tool": "https://www.ilovepdf.com/merge_pdf",
+    "charter-certificate": "https://www.canva.com/certificates/templates/"
+  };
+  for (const [id, url] of Object.entries(expected)) {
+    const at = toolsSrc2.indexOf(`id: "${id}"`);
+    assert.ok(at >= 0, id + " exists");
+    const block = toolsSrc2.slice(at, toolsSrc2.indexOf("\n  },", at));
+    assert.ok(block.includes("freeLink:") && block.includes(url), id + " freeLink " + url);
+    assert.ok(/freeLink: \{ label: "[^"]+"/.test(block), id + " labelled");
+  }
+  const linkSrc = readFileSync(join(root, "src/components/ToolFreeLink.tsx"), "utf8");
+  assert.ok(linkSrc.includes('target="_blank"') && linkSrc.includes("noopener noreferrer"), "new tab, safe rel");
+  assert.ok(linkSrc.includes("ফ্রি ওয়েবসাইট") && linkSrc.includes("অফিসিয়াল ওয়েবসাইট"), "clear Bengali label");
+  for (const f of ["src/modules/Home/HomeModule.tsx", "src/modules/OnlineTools/OnlineToolsModule.tsx", "src/modules/OnlineTools/DocumentGeneratorModule.tsx"]) {
+    assert.ok(readFileSync(join(root, f), "utf8").includes("ToolFreeLink"), f + " renders link button");
+  }
+});
+
 console.log(`\n${passed} checks passed`);

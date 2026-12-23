@@ -21,6 +21,7 @@ import {
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { TOOL_ITEMS } from "@/data/tools";
 import { ToolIcon } from "@/components/Icon";
+import { ToolFreeLink } from "@/components/ToolFreeLink";
 import type { ApplicationPortalItem, CircularCategory, ToolCategory } from "@/types";
 
 const PORTAL_CATEGORIES: CircularCategory[] = [
@@ -437,6 +438,11 @@ export default function HomeModule() {
                       {tool.shortDesc}
                     </p>
                   </div>
+                  {tool.freeLink && (
+                    <div className="mt-3">
+                      <ToolFreeLink tool={tool} className="w-full justify-center" />
+                    </div>
+                  )}
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#263445] pt-3">
                     <span className="min-w-0 truncate text-[11px] text-[#64748b]">{tool.category}</span>
                     <button
