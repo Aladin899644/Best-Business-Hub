@@ -1,0 +1,14 @@
+node_modules
+dist
+.cloud-storage
+.env
+.env.*
+!.env.example
+*.log
+.git
+.github
+android-apk
+sera-business-hub-apk
+windows-exe
+tests
+*.jpg

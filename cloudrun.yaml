@@ -1,0 +1,45 @@
+# Google Cloud Run — strongest free option for this app.
+# Free tier (request-based, per billing account/month): 2M requests,
+# 180,000 vCPU-seconds, 360,000 GiB-seconds, 1 GiB NA egress.
+# minScale 0 = scale to zero (no idle cost); maxScale caps surprise bills.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: sera-business-hub
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT/sera/sera-business-hub:latest
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: HUB_PREBUILT
+              value: "1"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30

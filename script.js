@@ -468,10 +468,10 @@ let accountMfaEnabled=false;
 const $=id=>document.getElementById(id);
 const translations={
  bn:{
-  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",grandTotal:"সর্বমোট (Total)",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা / Language",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
+  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট (Total)",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা / Language",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
  },
  en:{
-  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
+  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",dataLoading:"Loading data...",dataLoadRetry:"Data could not load; retrying...",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
  }
 };
 Object.assign(translations.bn,{
@@ -4050,12 +4050,15 @@ const handleAuthState=user=>{
      onlineEnabled=false;onlineDistrict="all";
     });
     initialDataReady=new Promise(r=>{resolveInitialData=r;});
-    loadUserData(); loadAllModules();
+    if(tableBody)tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("dataLoading")}</td></tr>`;
+    const dataGen=beginDataLoad();
+    loadUserData(dataGen); loadAllModules(dataGen);
     loadSubscriptionStatus();
     loadAccountSecurity();
     if(activePageId==="online-products")loadOnlineProducts("all");
     resolveAuthenticatedEntry(user,seq);
   }else{
+    dataLoadGeneration++; if(dataRetryTimer){clearTimeout(dataRetryTimer);dataRetryTimer=null;}
     authMode="none";
     currentShopType="";
     adminAccessReady=Promise.resolve(false);
@@ -4499,32 +4502,105 @@ form.addEventListener("submit",async e=>{
  finally{if(submitBtn)submitBtn.disabled=false}
 });
 
-let initialSnapshotsSeen=0;
-function noteInitialSnapshot(){initialSnapshotsSeen++;if(initialSnapshotsSeen>=2&&resolveInitialData){resolveInitialData();resolveInitialData=null;}}
-function loadUserData(){
- initialSnapshotsSeen=0;
- const qp=query(collection(db,"products"),where("uid","==",currentUser.uid));
- if(unsubscribeProducts)unsubscribeProducts();
- unsubscribeProducts=onSnapshot(qp,snap=>{
-  noteInitialSnapshot();
-  productsData=snap.docs.map(d=>({id:d.id,...d.data()}));
-  renderDashboardTable(productsData); renderProductPages(); updateCategoryPages(); renderTotals();
+let dataLoadGeneration=0,dataRetryTimer=null,dataRetryAttempt=0,dataRetryToastShown=false;
+const dataCollectionsOk=new Set(),dataFallbackTried=new Set();
+function beginDataLoad(){
+ dataLoadGeneration++; dataRetryAttempt=0; dataRetryToastShown=false;
+ dataCollectionsOk.clear(); dataFallbackTried.clear();
+ if(dataRetryTimer){clearTimeout(dataRetryTimer);dataRetryTimer=null;}
+ return dataLoadGeneration;
+}
+function noteInitialSnapshot(coll){
+ dataCollectionsOk.add(coll);
+ if(dataCollectionsOk.has("products")&&dataCollectionsOk.has("sales")&&resolveInitialData){resolveInitialData();resolveInitialData=null;}
+}
+function applyCollectionDocs(coll,docs){
+ if(coll==="products"){
+  productsData=docs; renderDashboardTable(productsData); renderProductPages(); updateCategoryPages(); renderTotals();
   if(lastScannedBarcode){updateBarcodeInventoryResult(lastScannedBarcode);showProductPhotoSearch(lastScannedBarcode)}
   updateJarvisLiveBar();
-  if(typeof renderDashboardInsights==="function")renderDashboardInsights();
+ }else if(coll==="sales"){
+  salesData=docs; renderSalesSummary(salesData); renderSalesHistory(salesData); refreshWalletLedgers();
+ }else if(coll==="bkashTransactions"){
+  moduleData.bkash=docs; renderAgent("bkash-list",moduleData.bkash,"bkashTransactions");
+ }else if(coll==="nagadTransactions"){
+  moduleData.nagad=docs; renderAgent("nagad-list",moduleData.nagad,"nagadTransactions");
+ }else if(coll==="dueLedger"){
+  moduleData.due=docs; renderDue(moduleData.due);
+  const total=getDueLedgerTotalOutstanding();
+  if($("total-due-val"))$("total-due-val").textContent="৳"+total;
+  if($("mob-total-due-val"))$("mob-total-due-val").textContent="৳"+total;
+  refreshWalletLedgers();
+ }else if(coll==="schoolFormQuestions"){
+  moduleData.schoolQuestions=docs; renderSchoolQuestions(); renderSchoolFormFields(); renderSchoolStudents();
+ }else{
+  moduleData[coll]=docs;
+  if(coll==="schoolStudents")renderSchoolStudents();
+  else if(coll==="computerServices")renderGeneric("computer-list",docs,coll,["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"]);
+  else if(coll==="printOrders")renderGeneric("print-list",docs,coll,["name","phone","type","qty","price","advance","dueAmount","status","paymentMethod"]);
+  if(coll==="computerServices"||coll==="printOrders"||coll==="schoolStudents")refreshWalletLedgers();
+ }
+ if(typeof renderDashboardInsights==="function")renderDashboardInsights();
+}
+async function fetchMirrorDocs(coll){
+ const headers=workspaceHeaders();
+ if(currentUser&&typeof currentUser.getIdToken==="function"){
+  try{headers.authorization="Bearer "+await currentUser.getIdToken();}catch{}
+ }
+ const res=await fetchWithTimeout(`/api/workspace/docs/${encodeURIComponent(coll)}?mine=1`,{headers,credentials:"same-origin",cache:"no-store"},8000);
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||"Mirror load failed");
+ return Array.isArray(data.docs)?data.docs:[];
+}
+function scheduleDataRetry(gen){
+ if(gen!==dataLoadGeneration||!currentUser||dataRetryTimer||dataRetryAttempt>=6)return;
+ const delay=Math.min(60000,4000*Math.pow(2,dataRetryAttempt));
+ dataRetryAttempt++;
+ dataRetryTimer=setTimeout(()=>{
+  dataRetryTimer=null;
+  if(gen!==dataLoadGeneration||!currentUser)return;
+  loadUserData(gen); loadAllModules(gen);
+ },delay);
+}
+function handleDataSubscriptionError(coll,error,gen){
+ if(gen!==dataLoadGeneration||!currentUser)return;
+ console.warn("Data subscription failed:",coll,error?.code||error?.message||error);
+ dataCollectionsOk.delete(coll);
+ if(!dataRetryToastShown){dataRetryToastShown=true;showToast(t("dataLoadRetry"),"warning",4200);}
+ if(coll==="products"&&tableBody&&!productsData.length){
+  tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("dataLoadRetry")}</td></tr>`;
+ }
+ const fallbackKey=gen+":"+coll;
+ if(!dataFallbackTried.has(fallbackKey)){
+  dataFallbackTried.add(fallbackKey);
+  fetchMirrorDocs(coll).then(docs=>{
+   if(gen!==dataLoadGeneration||!currentUser)return;
+   if(docs.length||!(coll==="products"?productsData.length:coll==="sales"?salesData.length:(moduleData[coll]||[]).length)){
+    applyCollectionDocs(coll,docs);
+   }
+   if(docs.length)noteInitialSnapshot(coll);
+  }).catch(()=>{});
+ }
+ scheduleDataRetry(gen);
+}
+function loadUserData(gen=dataLoadGeneration){
+ const uid=currentUser?.uid; if(!uid)return;
+ const qp=query(collection(db,"products"),where("uid","==",uid));
+ if(unsubscribeProducts)unsubscribeProducts();
+ unsubscribeProducts=onSnapshot(qp,snap=>{
+  if(gen!==dataLoadGeneration||currentUser?.uid!==uid)return;
+  noteInitialSnapshot("products");
+  applyCollectionDocs("products",snap.docs.map(d=>({id:d.id,...d.data()})));
   scheduleMirrorFirestoreSnapshotToWorkspace();
- });
- const qs=query(collection(db,"sales"),where("uid","==",currentUser.uid));
+ },err=>handleDataSubscriptionError("products",err,gen));
+ const qs=query(collection(db,"sales"),where("uid","==",uid));
  if(unsubscribeSales)unsubscribeSales();
  unsubscribeSales=onSnapshot(qs,snap=>{
-  noteInitialSnapshot();
-  salesData=snap.docs.map(d=>({id:d.id,...d.data()}));
-  renderSalesSummary(salesData);
-  renderSalesHistory(salesData);
-  refreshWalletLedgers();
-  if(typeof renderDashboardInsights==="function")renderDashboardInsights();
+  if(gen!==dataLoadGeneration||currentUser?.uid!==uid)return;
+  noteInitialSnapshot("sales");
+  applyCollectionDocs("sales",snap.docs.map(d=>({id:d.id,...d.data()})));
   scheduleMirrorFirestoreSnapshotToWorkspace();
- });
+ },err=>handleDataSubscriptionError("sales",err,gen));
 }
 function renderDashboardTable(list){
  tableBody.innerHTML="";
@@ -5264,22 +5340,36 @@ $("due-form").addEventListener("submit",async e=>{
  }catch(err){alert(t("saveError")+err.message)}
 });
 
-function loadAllModules(){
- unsubscribeComputer=listenAndRender("computerServices","computer-list",["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"]);
- unsubscribeSchoolStudents=listenAndRender("schoolStudents","school-list",["schoolName","name","phone","className","fee"]);
- unsubscribePrintOrders=listenAndRender("printOrders","print-list",["name","phone","type","qty","price","advance","dueAmount","status","paymentMethod"]);
+function loadAllModules(gen=dataLoadGeneration){
+ const uid=currentUser?.uid; if(!uid)return;
+ if(unsubscribeComputer)unsubscribeComputer();
+ if(unsubscribeSchoolStudents)unsubscribeSchoolStudents();
+ if(unsubscribePrintOrders)unsubscribePrintOrders();
+ unsubscribeComputer=listenAndRender("computerServices","computer-list",["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"],gen,uid);
+ unsubscribeSchoolStudents=listenAndRender("schoolStudents","school-list",["schoolName","name","phone","className","fee"],gen,uid);
+ unsubscribePrintOrders=listenAndRender("printOrders","print-list",["name","phone","type","qty","price","advance","dueAmount","status","paymentMethod"],gen,uid);
  if(unsubscribeBkash)unsubscribeBkash(); if(unsubscribeNagad)unsubscribeNagad(); if(unsubscribeDue)unsubscribeDue();
  if(unsubscribeSchoolQuestions)unsubscribeSchoolQuestions();if(unsubscribeSchoolDocuments)unsubscribeSchoolDocuments();
- unsubscribeSchoolQuestions=onSnapshot(query(collection(db,"schoolFormQuestions"),where("uid","==",currentUser.uid)),snapshot=>{
-  moduleData.schoolQuestions=snapshot.docs.map(d=>({id:d.id,...d.data()}));renderSchoolQuestions();renderSchoolFormFields();renderSchoolStudents();
- });
+ const snapDocs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+ const guard=()=>gen===dataLoadGeneration&&currentUser?.uid===uid;
+ unsubscribeSchoolQuestions=onSnapshot(query(collection(db,"schoolFormQuestions"),where("uid","==",uid)),snapshot=>{
+  if(!guard())return; dataCollectionsOk.add("schoolFormQuestions"); applyCollectionDocs("schoolFormQuestions",snapDocs(snapshot));
+ },err=>handleDataSubscriptionError("schoolFormQuestions",err,gen));
  unsubscribeSchoolDocuments=null;
- const qB=query(collection(db,"bkashTransactions"),where("uid","==",currentUser.uid));unsubscribeBkash=onSnapshot(qB,s=>{moduleData.bkash=s.docs.map(d=>({id:d.id,...d.data()}));renderAgent("bkash-list",moduleData.bkash,"bkashTransactions");if(typeof renderDashboardInsights==="function")renderDashboardInsights();});
- const qN=query(collection(db,"nagadTransactions"),where("uid","==",currentUser.uid));unsubscribeNagad=onSnapshot(qN,s=>{moduleData.nagad=s.docs.map(d=>({id:d.id,...d.data()}));renderAgent("nagad-list",moduleData.nagad,"nagadTransactions");if(typeof renderDashboardInsights==="function")renderDashboardInsights();});
- const qD=query(collection(db,"dueLedger"),where("uid","==",currentUser.uid));unsubscribeDue=onSnapshot(qD,s=>{moduleData.due=s.docs.map(d=>({id:d.id,...d.data()}));renderDue(moduleData.due);const total=getDueLedgerTotalOutstanding();$("total-due-val").textContent="৳"+total;if($("mob-total-due-val"))$("mob-total-due-val").textContent="৳"+total;refreshWalletLedgers();if(typeof renderDashboardInsights==="function")renderDashboardInsights();});
+ const qB=query(collection(db,"bkashTransactions"),where("uid","==",uid));
+ unsubscribeBkash=onSnapshot(qB,s=>{if(!guard())return;dataCollectionsOk.add("bkashTransactions");applyCollectionDocs("bkashTransactions",snapDocs(s));},err=>handleDataSubscriptionError("bkashTransactions",err,gen));
+ const qN=query(collection(db,"nagadTransactions"),where("uid","==",uid));
+ unsubscribeNagad=onSnapshot(qN,s=>{if(!guard())return;dataCollectionsOk.add("nagadTransactions");applyCollectionDocs("nagadTransactions",snapDocs(s));},err=>handleDataSubscriptionError("nagadTransactions",err,gen));
+ const qD=query(collection(db,"dueLedger"),where("uid","==",uid));
+ unsubscribeDue=onSnapshot(qD,s=>{if(!guard())return;dataCollectionsOk.add("dueLedger");applyCollectionDocs("dueLedger",snapDocs(s));},err=>handleDataSubscriptionError("dueLedger",err,gen));
 }
-function listenAndRender(coll,id,fields){
- const q=query(collection(db,coll),where("uid","==",currentUser.uid));return onSnapshot(q,s=>{moduleData[coll]=s.docs.map(d=>({id:d.id,...d.data()}));if(coll==="schoolStudents")renderSchoolStudents();else renderGeneric(id,moduleData[coll],coll,fields);if(coll==="computerServices"||coll==="printOrders"||coll==="schoolStudents")refreshWalletLedgers();});
+function listenAndRender(coll,id,fields,gen=dataLoadGeneration,uid=currentUser?.uid){
+ const q=query(collection(db,coll),where("uid","==",uid));
+ return onSnapshot(q,s=>{
+  if(gen!==dataLoadGeneration||currentUser?.uid!==uid)return;
+  dataCollectionsOk.add(coll);
+  applyCollectionDocs(coll,s.docs.map(d=>({id:d.id,...d.data()})));
+ },err=>handleDataSubscriptionError(coll,err,gen));
 }
 function renderCachedModules(){
  if(moduleData.computerServices)renderGeneric("computer-list",moduleData.computerServices,"computerServices",["name","details","type","qty","price","advance","dueAmount","status","paymentMethod"]);
@@ -11760,8 +11850,7 @@ $("sub-pay-form")?.addEventListener("submit",async e=>{
   }
   closeSubPayModal();
   showToast(t("subPaySuccess"),"success",4500);
-  loadUserData();
-  loadAllModules();
+  const dataGen=beginDataLoad(); loadUserData(dataGen); loadAllModules(dataGen);
   if($("page-cloud")?.classList.contains("active"))loadCloudStorage();
   if($("page-admin")?.classList.contains("active"))loadAdminPanel();
  }catch(err){

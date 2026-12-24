@@ -7505,6 +7505,10 @@ function hubBundleStale() {
 }
 
 function ensureHubBuilt() {
+  // Free-tier containers (Cloud Run/Render/Railway) prebuild the hub in
+  // the image; HUB_PREBUILT=1 skips the source-hash check so cold starts
+  // never spend CPU/memory rebuilding Vite at runtime.
+  if (process.env.HUB_PREBUILT === "1" && fs.existsSync(HUB_INDEX_FILE)) return Promise.resolve(true);
   if (fs.existsSync(HUB_INDEX_FILE) && !hubBundleStale()) return Promise.resolve(true);
   if (hubBuildPromise) return hubBuildPromise;
   if (!fs.existsSync(HUB_VITE_BIN) || !fs.existsSync(HUB_VITE_CONFIG)) {
@@ -7774,10 +7778,15 @@ app.use(express.static(__dirname, {
   etag: true,
   setHeaders(res, filePath) {
     const base = path.basename(filePath).toLowerCase();
-    if (base === "index.html" || base === "service-worker.js" || /\.(?:js|css|html|json|webmanifest)$/i.test(base)) {
+    // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
+    // them a year, saving free-tier bandwidth and repeat loading.
+    const versioned = /[?&]v=/.test(String(res.req?.originalUrl || ""));
+    if (versioned && /\.(?:js|css)$/i.test(base)) {
+      res.setHeader("cache-control", "public, max-age=31536000, immutable");
+    } else if (base === "index.html" || base === "service-worker.js" || /\.(?:js|css|html|json|webmanifest)$/i.test(base)) {
       res.setHeader("cache-control", "no-cache");
-    } else if (/\.(?:png|svg|webp|ico|jpg|jpeg)$/i.test(base)) {
-      res.setHeader("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
+    } else if (/\.(?:png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
+      res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
     }
   }
 }));
@@ -7817,6 +7826,14 @@ const server = app.listen(PORT, HOST, () => {
     console.warn("Initial maintenance task warning:", err?.message || err);
   }
 });
+
+// Keep-alive tuned for free-tier proxies (Cloud Run/Render): reuse
+// connections, but never hang forever on slow clients. Long AI jobs
+// get 5 minutes; headers must arrive within ~66s.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.requestTimeout = 300000;
+if (Number(process.env.MAX_CONNECTIONS) > 0) server.maxConnections = Number(process.env.MAX_CONNECTIONS);
 
 const jarvisWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 server.on("upgrade", (req, socket, head) => {

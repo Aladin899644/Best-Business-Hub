@@ -1,0 +1,19 @@
+# Render Free — no card, public link. 0.1 CPU / 512 MB,
+# 750 instance-hours/month/workspace, sleeps after 15 min idle
+# (~1 min wake). One service pinged every 14 min stays awake
+# within 750h (max 744h/month); do not keep two awake.
+services:
+  - type: web
+    name: sera-business-hub
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HUB_PREBUILT
+        value: "1"
+      - key: PORT
+        value: "10000"
