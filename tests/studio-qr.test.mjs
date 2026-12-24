@@ -121,11 +121,12 @@ assert.equal(filesLeft.length, 0, "photo files deleted from disk");
   assert.ok(up.photo, "upload works on adopting instance");
   const routes = fs.readFileSync(new URL("../lib/hub-routes.js", import.meta.url), "utf8");
   assert.ok(routes.includes("persistMyQrSession") && routes.includes("loadMyQrSessionByToken") && routes.includes("persistMyQrPhoto"), "shared session/photo persistence wired");
-  assert.ok(routes.includes("myqr-chunkfix-20261223"), "shared version marker");
+  assert.ok(routes.includes("myqr-connfix-20261224"), "shared version marker");
   const modal = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
   assert.ok(modal.includes("sessionIdRef.current = null"), "stale session not polled");
   const upload = fs.readFileSync(new URL("../lib/myqr-sessions.js", import.meta.url), "utf8");
   assert.ok(upload.includes("function shrink(file)") && upload.includes("function jsonp(") && upload.includes("upload-finish") && upload.includes("chunk-jsonp"), "phone photo shrink + JSONP verify/chunk upload");
+  assert.ok(upload.includes("JSONP_TIMEOUT") && upload.includes("viaPost") && upload.includes("fetchJson") && upload.includes("কোড:") && upload.includes("var size = 3500"), "connection fallback JSONP/fetch/POST + exact Bengali stage/code error");
 }
 
 // Prompt composition: outfit + chips + custom, unknown chips dropped
@@ -215,7 +216,7 @@ assert.match(saveSeg, /fs\.promises\.writeFile/);
 // 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
 const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
-assert.equal(MYQR_VERSION, "myqr-chunkfix-20261223");
+assert.equal(MYQR_VERSION, "myqr-connfix-20261224");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -291,9 +292,9 @@ try {
   assert.equal(poll.status, 200, "poll created session");
 
   // Round 5: version marker + server-rendered QR PNG, owner-only.
-  assert.equal(MYQR_VERSION, "myqr-chunkfix-20261223");
+  assert.equal(MYQR_VERSION, "myqr-connfix-20261224");
   const pingRound6 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
-  assert.equal(pingRound6.version, "myqr-chunkfix-20261223");
+  assert.equal(pingRound6.version, "myqr-connfix-20261224");
   const qrRes = await fetch(
     `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
     { headers: { cookie } }
@@ -342,7 +343,7 @@ try {
   assert.ok(jsonpBody.startsWith("__sbhTestCb1(") && jsonpBody.endsWith(");"), "JSONP wrapper");
   const jsonpData = JSON.parse(jsonpBody.slice("__sbhTestCb1(".length, -2));
   assert.ok(jsonpData.id && jsonpData.uploadPath?.startsWith("/qr-upload/"));
-  assert.equal(jsonpData.version, "myqr-chunkfix-20261223");
+  assert.equal(jsonpData.version, "myqr-connfix-20261224");
 
   // Invalid callback names are rejected before any session is created.
   for (const bad of ["alert(1)", "a.b", "1abc", "x".repeat(65), "cb-name"]) {
@@ -364,7 +365,7 @@ try {
   const jsonpPing = await fetch(`${base}/api/hub/myqr/ping?callback=__sbhTestCb3`);
   assert.equal(jsonpPing.status, 200, "JSONP ping");
   const pingBody = await jsonpPing.text();
-  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-chunkfix-20261223");
+  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-connfix-20261224");
   const jsonpPoll = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb4`, {
     headers: { cookie, "Sec-Fetch-Site": "same-origin" }
   });
@@ -411,16 +412,16 @@ try {
     { headers: { "Sec-Fetch-Site": "same-origin", cookie: "sbh_guest_id=yetanotherguest" } });
   const fin2Data = JSON.parse((await fin2.text()).slice("__sbhTestFin2(".length, -2));
   assert.equal(fin2Data.ok, true, "finish rotating cookie capability"); assert.equal(fin2Data.remaining, 8);
-  const pageRes = await fetch(`${base}/qr-upload/${jsonpData.token}?v=myqr-chunkfix-20261223`);
+  const pageRes = await fetch(`${base}/qr-upload/${jsonpData.token}?v=myqr-connfix-20261224`);
   const page = await pageRes.text();
   // CSP regression: app CSP is script-src 'self' (no unsafe-inline), so
   // the upload page must have NO inline script — external same-origin
   // client only, version marker visible, cache-busted src.
   assert.ok(!/<script>(?!\s*<\/script>)/.test(page.replace(/<script src=[^>]*><\/script>/g, "")), "no inline script on upload page (CSP)");
-  assert.ok(page.includes('/qr-upload-client.js?v=myqr-chunkfix-20261223'), "external client script cache-busted");
-  assert.ok(page.includes("myqr-chunkfix-20261223") && page.includes("আবার যাচাই করুন"), "visible version marker + retry");
+  assert.ok(page.includes('/qr-upload-client.js?v=myqr-connfix-20261224'), "external client script cache-busted");
+  assert.ok(page.includes("myqr-connfix-20261224") && page.includes("আবার যাচাই করুন"), "visible version marker + retry");
   assert.match(pageRes.headers.get("cache-control") || "", /no-store/, "upload page no-store");
-  const clientRes = await fetch(`${base}/qr-upload-client.js?v=myqr-chunkfix-20261223`);
+  const clientRes = await fetch(`${base}/qr-upload-client.js?v=myqr-connfix-20261224`);
   assert.equal(clientRes.status, 200, "client js served");
   assert.match(clientRes.headers.get("content-type") || "", /javascript/, "client js content-type");
   const clientJs = await clientRes.text();
