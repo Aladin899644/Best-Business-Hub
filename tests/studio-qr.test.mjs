@@ -121,7 +121,7 @@ assert.equal(filesLeft.length, 0, "photo files deleted from disk");
   assert.ok(up.photo, "upload works on adopting instance");
   const routes = fs.readFileSync(new URL("../lib/hub-routes.js", import.meta.url), "utf8");
   assert.ok(routes.includes("persistMyQrSession") && routes.includes("loadMyQrSessionByToken") && routes.includes("persistMyQrPhoto"), "shared session/photo persistence wired");
-  assert.ok(routes.includes("myqr-connfix-20261224"), "shared version marker");
+  assert.ok(routes.includes("myqr-deletefix-20261224"), "shared version marker");
   const modal = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
   assert.ok(modal.includes("sessionIdRef.current = null"), "stale session not polled");
   const upload = fs.readFileSync(new URL("../lib/myqr-sessions.js", import.meta.url), "utf8");
@@ -216,7 +216,7 @@ assert.match(saveSeg, /fs\.promises\.writeFile/);
 // 3) Route mounting: ping, simple GET/POST create, CSRF guard, poll.
 const express = require("express");
 const { registerHubRoutes, MYQR_VERSION } = require("../lib/hub-routes.js");
-assert.equal(MYQR_VERSION, "myqr-connfix-20261224");
+assert.equal(MYQR_VERSION, "myqr-deletefix-20261224");
 const routeTmp = fs.mkdtempSync(path.join(os.tmpdir(), "myqr-route-"));
 const app = express();
 registerHubRoutes(app, {
@@ -292,9 +292,9 @@ try {
   assert.equal(poll.status, 200, "poll created session");
 
   // Round 5: version marker + server-rendered QR PNG, owner-only.
-  assert.equal(MYQR_VERSION, "myqr-connfix-20261224");
+  assert.equal(MYQR_VERSION, "myqr-deletefix-20261224");
   const pingRound6 = await (await fetch(`${base}/api/hub/myqr/ping`)).json();
-  assert.equal(pingRound6.version, "myqr-connfix-20261224");
+  assert.equal(pingRound6.version, "myqr-deletefix-20261224");
   const qrRes = await fetch(
     `${base}/api/hub/myqr/session/${latestData.id}/qr?t=${encodeURIComponent(latestData.token)}`,
     { headers: { cookie } }
@@ -343,7 +343,7 @@ try {
   assert.ok(jsonpBody.startsWith("__sbhTestCb1(") && jsonpBody.endsWith(");"), "JSONP wrapper");
   const jsonpData = JSON.parse(jsonpBody.slice("__sbhTestCb1(".length, -2));
   assert.ok(jsonpData.id && jsonpData.uploadPath?.startsWith("/qr-upload/"));
-  assert.equal(jsonpData.version, "myqr-connfix-20261224");
+  assert.equal(jsonpData.version, "myqr-deletefix-20261224");
 
   // Invalid callback names are rejected before any session is created.
   for (const bad of ["alert(1)", "a.b", "1abc", "x".repeat(65), "cb-name"]) {
@@ -365,7 +365,7 @@ try {
   const jsonpPing = await fetch(`${base}/api/hub/myqr/ping?callback=__sbhTestCb3`);
   assert.equal(jsonpPing.status, 200, "JSONP ping");
   const pingBody = await jsonpPing.text();
-  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-connfix-20261224");
+  assert.equal(JSON.parse(pingBody.slice("__sbhTestCb3(".length, -2)).version, "myqr-deletefix-20261224");
   const jsonpPoll = await fetch(`${base}/api/hub/myqr/session/${jsonpData.id}?callback=__sbhTestCb4`, {
     headers: { cookie, "Sec-Fetch-Site": "same-origin" }
   });
@@ -412,16 +412,16 @@ try {
     { headers: { "Sec-Fetch-Site": "same-origin", cookie: "sbh_guest_id=yetanotherguest" } });
   const fin2Data = JSON.parse((await fin2.text()).slice("__sbhTestFin2(".length, -2));
   assert.equal(fin2Data.ok, true, "finish rotating cookie capability"); assert.equal(fin2Data.remaining, 8);
-  const pageRes = await fetch(`${base}/qr-upload/${jsonpData.token}?v=myqr-connfix-20261224`);
+  const pageRes = await fetch(`${base}/qr-upload/${jsonpData.token}?v=myqr-deletefix-20261224`);
   const page = await pageRes.text();
   // CSP regression: app CSP is script-src 'self' (no unsafe-inline), so
   // the upload page must have NO inline script — external same-origin
   // client only, version marker visible, cache-busted src.
   assert.ok(!/<script>(?!\s*<\/script>)/.test(page.replace(/<script src=[^>]*><\/script>/g, "")), "no inline script on upload page (CSP)");
-  assert.ok(page.includes('/qr-upload-client.js?v=myqr-connfix-20261224'), "external client script cache-busted");
-  assert.ok(page.includes("myqr-connfix-20261224") && page.includes("আবার যাচাই করুন"), "visible version marker + retry");
+  assert.ok(page.includes('/qr-upload-client.js?v=myqr-deletefix-20261224'), "external client script cache-busted");
+  assert.ok(page.includes("myqr-deletefix-20261224") && page.includes("আবার যাচাই করুন"), "visible version marker + retry");
   assert.match(pageRes.headers.get("cache-control") || "", /no-store/, "upload page no-store");
-  const clientRes = await fetch(`${base}/qr-upload-client.js?v=myqr-connfix-20261224`);
+  const clientRes = await fetch(`${base}/qr-upload-client.js?v=myqr-deletefix-20261224`);
   assert.equal(clientRes.status, 200, "client js served");
   assert.match(clientRes.headers.get("content-type") || "", /javascript/, "client js content-type");
   const clientJs = await clientRes.text();
@@ -837,6 +837,30 @@ try {
     assert.equal(finData.received, 1);
     const grid = await (await fetch(`${baseA}/api/hub/myqr/session/${sess.id}`, { headers: { cookie: ownerCookie } })).json();
     assert.equal(grid.photos.length, 1, "photo in owner grid on other instance");
+    // Delete via JSONP on B; grid on A must go 1 -> 0 and a stale
+    // shared session copy must not resurrect the photo (tombstone).
+    const photoId = grid.photos[0].id;
+    let staleKey = "", staleVal = "";
+    for (const [k, v] of docs) { try { const o = JSON.parse(v); if (o.kind === "myqr-session") { staleKey = k; staleVal = v; } } catch {} }
+    const delWrong = await fetch(`${baseB}/api/hub/myqr/session/${sess.id}/photos/${photoId}/delete-jsonp?callback=cbd&t=${"A".repeat(43)}`,
+      { headers: { "Sec-Fetch-Site": "same-origin", cookie: ownerCookie } });
+    const delWrongData = JSON.parse((await delWrong.text()).slice(4, -2));
+    assert.equal(delWrongData.httpStatus, 404, "delete-jsonp wrong token status");
+    assert.match(delWrongData.error, /ছবি মোছা যায়নি/, "delete-jsonp exact Bengali error");
+    const del = await fetch(`${baseB}/api/hub/myqr/session/${sess.id}/photos/${photoId}/delete-jsonp?callback=cbd&t=${encodeURIComponent(sess.token)}`,
+      { headers: { "Sec-Fetch-Site": "same-origin", cookie: ownerCookie } });
+    const delData = JSON.parse((await del.text()).slice(4, -2));
+    assert.equal(delData.photos.length, 0, "delete-jsonp returns empty grid");
+    assert.equal(delData.deletedPhotoId, photoId, "delete-jsonp confirms photo id");
+    assert.equal(delData.version, "myqr-deletefix-20261224", "deletefix marker");
+    const gridAfter = await (await fetch(`${baseA}/api/hub/myqr/session/${sess.id}`, { headers: { cookie: ownerCookie } })).json();
+    assert.equal(gridAfter.photos.length, 0, "grid 0/10 on other instance after delete");
+    if (staleKey) docs.set(staleKey, staleVal); // stale shared copy lands late
+    const gridStale = await (await fetch(`${baseA}/api/hub/myqr/session/${sess.id}`, { headers: { cookie: ownerCookie } })).json();
+    assert.equal(gridStale.photos.length, 0, "stale shared copy cannot resurrect deleted photo");
+    const modalSrc = fs.readFileSync(new URL("../src/modules/AIPhotoStudio/MyQrModal.tsx", import.meta.url), "utf8");
+    assert.ok(modalSrc.includes("delete-jsonp") && modalSrc.includes("deletedIdsRef") && modalSrc.includes("ছবিটি মুছে ফেলা হয়েছে।"), "modal JSONP delete + poll tombstone + success toast");
+    assert.ok(modalSrc.indexOf("delete-jsonp") < modalSrc.indexOf("delete-beacon"), "JSONP delete before beacon fallback");
     const client = fs.readFileSync(new URL("../lib/myqr-sessions.js", import.meta.url), "utf8");
     assert.ok(client.includes("UPLOAD_INCOMPLETE") && client.includes("&total=' + total"), "client resend rounds + total in finish");
   } finally { A.srv.close(); B.srv.close(); fs.rmSync(A.dir, { recursive: true, force: true }); fs.rmSync(B.dir, { recursive: true, force: true }); }

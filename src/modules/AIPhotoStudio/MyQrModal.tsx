@@ -134,6 +134,8 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const qrFallbackRef = useRef<((url: string) => Promise<void>) | null>(null);
   const qrArmRef = useRef<((url: string) => void) | null>(null);
   const pollBusyRef = useRef(false);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
 
   const createSession = useCallback(async () => {
     if (busyRef.current) return; // effect re-entry guard
@@ -325,6 +327,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       // Session is usable NOW — countdown and copy-link do not wait
       // for the QR image.
       sessionIdRef.current = data.id;
+      deletedIdsRef.current = new Set();
       setSession(data);
       setSelected(new Set());
       setUploadUrl(url);
@@ -384,8 +387,10 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       if (!id || pollBusyRef.current) return;
       pollBusyRef.current = true;
       const apply = (data: SessionView | null) => {
-        if (data && data.id) {
-          setSession((prev) => (prev ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : data));
+        if (data && data.id && data.id === sessionIdRef.current) {
+          // An in-flight poll from before a delete must not resurrect it.
+          const filtered = { ...data, photos: (data.photos || []).filter((ph) => !deletedIdsRef.current.has(ph.id)) };
+          setSession((prev) => (prev ? { ...filtered, token: prev.token, uploadPath: prev.uploadPath } : filtered));
         }
       };
       void jsonpRequest<SessionView>(`/api/hub/myqr/session/${id}`, 2500)
@@ -530,56 +535,54 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   };
 
   const deletePhoto = async (photo: MyQrPhoto) => {
-    if (!session) return;
-    const removeLocally = () => {
-      setSession((prev) => (prev
-        ? { ...prev, photos: prev.photos.filter((p) => p.id !== photo.id) }
-        : prev));
-      setSelected((prev) => {
-        const next = new Set(prev);
-        next.delete(photo.id);
-        return next;
+    if (!session || deletingIds.has(photo.id)) return;
+    const sessionId = session.id;
+    setDeletingIds((prev) => new Set(prev).add(photo.id));
+    const confirmDeleted = (data?: SessionView) => {
+      deletedIdsRef.current.add(photo.id);
+      setSession((prev) => {
+        if (!prev || prev.id !== sessionId) return prev;
+        const base = data && data.id === sessionId ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : prev;
+        return { ...base, photos: (base.photos || []).filter((ph) => ph.id !== photo.id) };
       });
+      setSelected((prev) => { const next = new Set(prev); next.delete(photo.id); return next; });
+      pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
     };
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => { try { controller.abort(); } catch {} }, 4000);
-      let data: SessionView & { error?: string };
-      try {
-        const res = await fetch(`/api/hub/myqr/session/${session.id}/photos/${photo.id}`, {
-          method: "DELETE",
-          credentials: "same-origin",
-          signal: controller.signal
-        });
-        data = await res.json();
-        if (!res.ok) throw new Error(data.error || "ছবি মোছা যায়নি।");
-      } finally {
-        clearTimeout(timer);
-      }
-      setSession((prev) => (prev ? { ...data, token: prev.token, uploadPath: prev.uploadPath } : data));
-      setSelected((prev) => {
-        const next = new Set(prev);
-        next.delete(photo.id);
-        return next;
-      });
-      pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
-    } catch (err) {
-      // Fetch hung/failed: img-beacon delete (owner + token checked).
+      // Primary: JSONP script-tag delete (proven transport). DELETE
+      // fetch hung through the proxy and the grid silently stayed.
       if (session.token) {
-        const ok = await beaconRequest(
-          `/api/hub/myqr/session/${session.id}/photos/${photo.id}/delete-beacon?t=${encodeURIComponent(session.token)}`,
-          3000
-        );
-        if (ok) {
-          removeLocally();
-          pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
+        try {
+          const data = await jsonpRequest<SessionView & { error?: string; httpStatus?: number; deletedPhotoId?: string }>(
+            `/api/hub/myqr/session/${sessionId}/photos/${photo.id}/delete-jsonp?t=${encodeURIComponent(session.token)}`,
+            6000
+          );
+          if (data.error || (data.httpStatus && data.httpStatus >= 400)) {
+            throw new Error(data.error || "ছবি মোছা যায়নি। আবার চেষ্টা করুন।");
+          }
+          if ((data.photos || []).some((ph) => ph.id === photo.id)) {
+            throw new Error("ছবি মোছা যায়নি। আবার চেষ্টা করুন।");
+          }
+          confirmDeleted(data);
           return;
+        } catch (err) {
+          const msg = (err as Error).message || "";
+          // Exact server Bengali errors are final; transport errors fall through.
+          if (/[\u0980-\u09FF]/.test(msg)) throw err;
         }
+        const ok = await beaconRequest(
+          `/api/hub/myqr/session/${sessionId}/photos/${photo.id}/delete-beacon?t=${encodeURIComponent(session.token)}`,
+          4000
+        );
+        if (ok) { confirmDeleted(); return; }
       }
-      pushToast("error", (err as Error).message || "ছবি মোছা যায়নি।");
+      throw new Error("ছবি মোছা যায়নি। সংযোগ সমস্যা, আবার চেষ্টা করুন।");
+    } catch (err) {
+      pushToast("error", (err as Error).message || "ছবি মোছা যায়নি। আবার চেষ্টা করুন।");
+    } finally {
+      setDeletingIds((prev) => { const next = new Set(prev); next.delete(photo.id); return next; });
     }
   };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="My QR">
       <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#263445] bg-[#111827] shadow-2xl">
@@ -694,8 +697,8 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
                       <button type="button" onClick={() => toggleSelect(photo.id)} className="absolute left-2 top-2 rounded-md bg-black/60 p-1 text-white" title="সিলেক্ট করুন">
                         {selected.has(photo.id) ? <CheckSquare className="h-4 w-4 text-[#10b981]" /> : <Square className="h-4 w-4" />}
                       </button>
-                      <button type="button" onClick={() => void deletePhoto(photo)} className="absolute right-2 top-2 rounded-md bg-black/60 p-1 text-white hover:text-[#fca5a5]" title="মুছে ফেলুন">
-                        <Trash2 className="h-4 w-4" />
+                      <button type="button" disabled={deletingIds.has(photo.id)} onClick={() => void deletePhoto(photo)} className="absolute right-2 top-2 rounded-md bg-black/60 p-1 text-white hover:text-[#fca5a5] disabled:opacity-50" title="মুছে ফেলুন" aria-label="ছবি মুছে ফেলুন">
+                        {deletingIds.has(photo.id) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                       </button>
                       <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{timeAgo(photo.createdAt)}</span>
                     </div>
