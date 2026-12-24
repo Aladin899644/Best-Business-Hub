@@ -92,24 +92,12 @@ function updateApkReadinessUi() {
 }
 
 if ("serviceWorker" in navigator) {
-  const hadSwController = Boolean(navigator.serviceWorker.controller);
-  let swRefreshing = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadSwController || swRefreshing) return;
-    // Reload at most once per tab session: a new service worker on
-    // every deploy must not make the site load twice / loop.
-    try {
-      if (sessionStorage.getItem("sera-sw-reloaded")) return;
-      sessionStorage.setItem("sera-sw-reloaded", "1");
-    } catch {}
-    swRefreshing = true;
-    location.reload();
-  });
+  // Never reload on controllerchange: skipWaiting+claim on a deploy
+  // made the whole site visibly load twice. The network-first shell
+  // already serves fresh code; a new worker simply takes over for
+  // the next navigation.
   navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" })
-    .then(reg => {
-      reg.update().catch(() => {});
-      updateApkReadinessUi();
-    })
+    .then(() => updateApkReadinessUi())
     .catch(error => console.error("Service worker registration failed:", error));
 }
 

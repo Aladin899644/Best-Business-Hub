@@ -12,6 +12,9 @@ ok(script.includes("raceTimeout(onlineSettingsReady,5000)"),"entry not blocked b
 ok((script.match(/sera-studio-hub-height/g)||[]).length===1,"height listener registered once");
 ok(script.includes("Math.abs(h-lastHubHeight)>2"),"height dedupe");
 ok(shell.includes("Math.abs(height - lastHeight) <= 2"),"hub sends height only on change");
-ok(pwa.includes("sera-sw-reloaded"),"SW reload once per session");
-ok(sw.includes("sera-business-hub-v113")&&index.includes("script.js?v=111")&&sw.includes("script.js?v=111"),"cache/version bump so fix loads");
+ok(!pwa.includes("location.reload"),"SW update must never reload page (double load)");
+ok(script.includes("lastAuthKey")&&script.includes("restoreWorkspacePromise"),"auth/restore deduped");
+ok(script.includes("raceTimeout(initialDataReady,2500)"),"boot waits first data, no zero flash");
+ok(!script.includes("testConnection();"),"no quota test-connection read");
+ok(sw.includes("sera-business-hub-v114")&&index.includes("script.js?v=112")&&sw.includes("script.js?v=112"),"cache/version bump so fix loads");
 console.log(`boot-loading: ${n} checks passed`);

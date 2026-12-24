@@ -73,12 +73,7 @@ async function initFirebaseSdk() {
       sdkTimeout
     ]);
 
-    let loadedConfig = await configPromise;
-    if (!loadedConfig || !loadedConfig.apiKey) {
-      loadedConfig = await fetch("./firebase-applet-config.json")
-        .then(r => (r.ok ? r.json() : {}))
-        .catch(() => ({}));
-    }
+    const loadedConfig = await configPromise;
     firebaseConfig = (loadedConfig && loadedConfig.apiKey) ? loadedConfig : { ...PUBLIC_FIREBASE_CONFIG };
 
     if (firebaseConfig.apiKey) {
@@ -125,7 +120,6 @@ async function initFirebaseSdk() {
       provider.setCustomParameters({ prompt: "select_account" });
       authMod.setPersistence(auth, authMod.browserLocalPersistence).catch(() => {});
 
-      testConnection();
       if (firebaseConfig.oAuthClientId) {
         ensureGisInitialized().catch(() => {});
       }
@@ -2468,7 +2462,7 @@ productPhotoForm.addEventListener("submit",event=>{event.preventDefault();showPr
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&barcodeScanning)stopBarcodeScanner()});
 window.addEventListener("pagehide",()=>stopBarcodeScanner(false));
 let language=localStorage.getItem("sera-language")==="en"?"en":"bn";
-let authInitialSettled=false;
+let authInitialSettled=false,lastAuthKey="__unset__",restoreWorkspacePromise=null,initialDataReady=Promise.resolve(),resolveInitialData=null;
 let currentEntryStage="booting";
 let currentShopType="";
 let dbShopTypeLoaded="";
@@ -3998,6 +3992,8 @@ async function resolveAuthenticatedEntry(user,seq){
  }
  if(seq!==entryResolveSeq||currentUser!==user)return;
  if(chosen==="studio"||chosen==="grocery"){
+  await raceTimeout(initialDataReady,2500);
+  if(seq!==entryResolveSeq||currentUser!==user)return;
   applyShopModeUi(chosen);
   setEntryStage("app");
   const startPage=parsedLoc.page&&$("page-"+parsedLoc.page)&&isPageAllowedInShop(parsedLoc.page,chosen)?parsedLoc.page:"dashboard";
@@ -4010,6 +4006,9 @@ async function resolveAuthenticatedEntry(user,seq){
 }
 
 const handleAuthState=user=>{
+  const authKey=user?String(user.uid||user.email||"user")+":"+(user.workspaceAuth?"ws":"fb"):"none";
+  if(authKey===lastAuthKey&&authInitialSettled&&!isCustomerMode())return;
+  lastAuthKey=authKey;
   currentUser=user;
   const seq=++entryResolveSeq;
   dbShopTypeLoaded="";
@@ -4050,13 +4049,11 @@ const handleAuthState=user=>{
      if($("settings-status"))$("settings-status").textContent=t("onlineSettingsLoadError")+error.message;
      onlineEnabled=false;onlineDistrict="all";
     });
-    googleAliasSyncReady.then(()=>{
-     if(seq!==entryResolveSeq||currentUser!==user)return;
-     loadUserData(); loadAllModules();
-     loadSubscriptionStatus();
-     loadAccountSecurity();
-     if(activePageId==="online-products")loadOnlineProducts("all");
-    });
+    initialDataReady=new Promise(r=>{resolveInitialData=r;});
+    loadUserData(); loadAllModules();
+    loadSubscriptionStatus();
+    loadAccountSecurity();
+    if(activePageId==="online-products")loadOnlineProducts("all");
     resolveAuthenticatedEntry(user,seq);
   }else{
     authMode="none";
@@ -4097,7 +4094,7 @@ const handleAuthState=user=>{
   if($("page-cloud")?.classList.contains("active"))loadCloudStorage();
   if($("page-admin")?.classList.contains("active"))loadAdminPanel();
 };
-async function restoreWorkspaceSession(){
+async function restoreWorkspaceSessionOnce(){
  try{
   const res=await fetchWithTimeout("/api/auth/me",{headers:workspaceHeaders(),credentials:"same-origin",cache:"no-store"},6000);
   const ct=res.headers.get("content-type")||"";
@@ -4157,6 +4154,11 @@ async function restoreWorkspaceSession(){
   }
  }
  return false;
+}
+function restoreWorkspaceSession(){
+ if(restoreWorkspacePromise)return restoreWorkspacePromise;
+ restoreWorkspacePromise=restoreWorkspaceSessionOnce().finally(()=>{restoreWorkspacePromise=null;});
+ return restoreWorkspacePromise;
 }
 restoreWorkspaceSession().then(restored=>{
  if(restored)return;
@@ -4497,10 +4499,14 @@ form.addEventListener("submit",async e=>{
  finally{if(submitBtn)submitBtn.disabled=false}
 });
 
+let initialSnapshotsSeen=0;
+function noteInitialSnapshot(){initialSnapshotsSeen++;if(initialSnapshotsSeen>=2&&resolveInitialData){resolveInitialData();resolveInitialData=null;}}
 function loadUserData(){
+ initialSnapshotsSeen=0;
  const qp=query(collection(db,"products"),where("uid","==",currentUser.uid));
  if(unsubscribeProducts)unsubscribeProducts();
  unsubscribeProducts=onSnapshot(qp,snap=>{
+  noteInitialSnapshot();
   productsData=snap.docs.map(d=>({id:d.id,...d.data()}));
   renderDashboardTable(productsData); renderProductPages(); updateCategoryPages(); renderTotals();
   if(lastScannedBarcode){updateBarcodeInventoryResult(lastScannedBarcode);showProductPhotoSearch(lastScannedBarcode)}
@@ -4511,6 +4517,7 @@ function loadUserData(){
  const qs=query(collection(db,"sales"),where("uid","==",currentUser.uid));
  if(unsubscribeSales)unsubscribeSales();
  unsubscribeSales=onSnapshot(qs,snap=>{
+  noteInitialSnapshot();
   salesData=snap.docs.map(d=>({id:d.id,...d.data()}));
   renderSalesSummary(salesData);
   renderSalesHistory(salesData);
@@ -7223,6 +7230,7 @@ function showPage(page){
  const targetPageEl=$("page-"+page);
  if(!targetPageEl)return;
  if(page===activePageId&&targetPageEl.classList.contains("active")){
+  if(page==="studio-hub"&&currentEntryStage==="app"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
   if(currentEntryStage==="app")syncEntryUrl("app",page);
   if(window.scrollY>40)window.scrollTo({top:0,behavior:"smooth"});
   return;
@@ -7275,7 +7283,7 @@ function showPage(page){
  if(page==="online-products"){const df=$("online-district-filter");if(df){if(!df.value)df.value="all";loadOnlineProducts(df.value);}}
  if(page==="bkash"||page==="nagad")syncWalletWebhookLink({forceSync:false});
  if(page==="product-photos"&&lastScannedBarcode)showProductPhotoSearch(lastScannedBarcode);
- if(page==="studio-hub"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
+ if(page==="studio-hub"&&currentEntryStage==="app"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
 /* Studio tools sit directly on the page: the hub reports its content
    height and the frame grows to fit, so there is no inner scrolling
    and no boxed container — the page scrolls naturally. */
@@ -11764,7 +11772,6 @@ $("sub-pay-form")?.addEventListener("submit",async e=>{
 });
 
 loadPublicSiteConfig();
-loadSubscriptionStatus();
 initFirebaseSdk();
 
 window.SeraJarvisBridge={
