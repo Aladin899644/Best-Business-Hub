@@ -548,16 +548,41 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       setSelected((prev) => { const next = new Set(prev); next.delete(photo.id); return next; });
       pushToast("success", "ছবিটি মুছে ফেলা হয়েছে।");
     };
+    const retryPersist = () => {
+      if (!session.token) return;
+      const token = session.token;
+      [3000, 10000, 30000].forEach((delay) => {
+        setTimeout(() => {
+          void jsonpRequest(`/api/hub/myqr/session/${sessionId}/photos/${photo.id}/delete-jsonp?t=${encodeURIComponent(token)}`, 6000).catch(() =>
+            beaconRequest(`/api/hub/myqr/session/${sessionId}/photos/${photo.id}/delete-beacon?t=${encodeURIComponent(token)}`, 4000));
+        }, delay);
+      });
+    };
     try {
       // Primary: JSONP script-tag delete (proven transport). DELETE
       // fetch hung through the proxy and the grid silently stayed.
       if (session.token) {
         try {
-          const data = await jsonpRequest<SessionView & { error?: string; httpStatus?: number; deletedPhotoId?: string }>(
+          const data = await jsonpRequest<SessionView & { error?: string; httpStatus?: number; deletedPhotoId?: string; persistPending?: boolean; code?: string }>(
             `/api/hub/myqr/session/${sessionId}/photos/${photo.id}/delete-jsonp?t=${encodeURIComponent(session.token)}`,
             6000
           );
+          if (data.persistPending || data.code === "MYQR_PERSIST_PENDING") {
+            // Firestore quota / shared-store miss: owner-confirmed
+            // local tombstone removes it now, persist retries behind.
+            confirmDeleted(data.id ? data : undefined);
+            retryPersist();
+            return;
+          }
           if (data.error || (data.httpStatus && data.httpStatus >= 400)) {
+            // Session/photo not found under quota is not a real
+            // failure for a photo the owner is looking at: tombstone
+            // locally + retry. Exact error only for other failures.
+            if (/সেশন পাওয়া যায়নি|ছবিটি পাওয়া যায়নি|সংরক্ষণ করা যায়নি|কোটা|quota/i.test(data.error || "")) {
+              confirmDeleted();
+              retryPersist();
+              return;
+            }
             throw new Error(data.error || "ছবি মোছা যায়নি। আবার চেষ্টা করুন।");
           }
           if ((data.photos || []).some((ph) => ph.id === photo.id)) {
@@ -567,6 +592,11 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
           return;
         } catch (err) {
           const msg = (err as Error).message || "";
+          if (/সেশন পাওয়া যায়নি|ছবিটি পাওয়া যায়নি|সংরক্ষণ করা যায়নি|কোটা|quota/i.test(msg)) {
+            confirmDeleted();
+            retryPersist();
+            return;
+          }
           // Exact server Bengali errors are final; transport errors fall through.
           if (/[\u0980-\u09FF]/.test(msg)) throw err;
         }
@@ -575,6 +605,11 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
           4000
         );
         if (ok) { confirmDeleted(); return; }
+        // Owner confirmed delete in local UI: tombstone + retry
+        // instead of leaving the photo with a connection error.
+        confirmDeleted();
+        retryPersist();
+        return;
       }
       throw new Error("ছবি মোছা যায়নি। সংযোগ সমস্যা, আবার চেষ্টা করুন।");
     } catch (err) {
