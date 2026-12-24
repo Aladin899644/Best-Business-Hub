@@ -16,7 +16,7 @@ ok(!pwa.includes("location.reload"),"SW update must never reload page (double lo
 ok(script.includes("lastAuthKey")&&script.includes("restoreWorkspacePromise"),"auth/restore deduped");
 ok(script.includes("raceTimeout(initialDataReady,2500)"),"boot waits first data, no zero flash");
 ok(!script.includes("testConnection();"),"no quota test-connection read");
-ok(sw.includes("sera-business-hub-v116")&&index.includes("script.js?v=114")&&sw.includes("script.js?v=114"),"cache/version bump so fix loads");
+ok(sw.includes("sera-business-hub-v117")&&index.includes("script.js?v=114")&&sw.includes("script.js?v=114"),"cache/version bump so fix loads");
 ok(script.includes("handleDataSubscriptionError")&&script.includes("fetchMirrorDocs")&&script.includes("scheduleDataRetry"),"quota/subscription error fallback + retry, no persistent zero");
 ok(script.includes('noteInitialSnapshot("products")')&&script.includes('noteInitialSnapshot("sales")'),"initial data waits products and sales separately");
 ok(script.includes("dataLoadRetry")&&script.includes("beginDataLoad"),"logged-in dashboard shows loading/retry, not please-login");

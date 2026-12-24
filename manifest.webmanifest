@@ -2,16 +2,24 @@
   "id": "/",
   "name": "সেরা বিজনেস হাব",
   "short_name": "সেরা বিজনেস",
-  "description": "আপনার ব্যবসার পণ্য, বিক্রি ও হিসাব ব্যবস্থাপনা করুন।",
+  "description": "সেরা বিজনেস হাব — ডিজিটাল হিসাব, বাকি খাতা, ফটো স্টুডিও ও অনলাইন বিজনেস ম্যানেজমেন্ট।",
   "lang": "bn-BD",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#07194b",
   "theme_color": "#07194b",
-  "categories": ["business", "finance", "productivity"],
+  "categories": [
+    "business",
+    "finance",
+    "productivity"
+  ],
   "prefer_related_applications": false,
   "icons": [
     {
@@ -45,14 +53,26 @@
       "short_name": "JARVIS AI",
       "description": "সরাসরি JARVIS ভয়েস ও টেক্সট কমান্ড সেন্টার খুলুন",
       "url": "/?jarvis=1#ai-agent",
-      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "বাকি খাতা",
       "short_name": "বাকি খাতা",
       "description": "কাস্টমারের বাকি হিসাব দেখুন",
       "url": "/#due",
-      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

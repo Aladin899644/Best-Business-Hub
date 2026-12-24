@@ -236,6 +236,11 @@ app.use((req, res, next) => {
   if (!req.path.startsWith("/api/")) {
     res.setHeader("content-security-policy", APP_PAGE_CSP);
   }
+  // Private app areas must never be indexed (robots.txt is not access
+  // control; data APIs enforce auth separately). Public: / and /customer.
+  if (/^\/(?:api|studio|grocery|business|login|shop-select|admin|account|qr-upload|jarvis-remote)(?:\/|$)/i.test(req.path)) {
+    res.setHeader("x-robots-tag", "noindex, nofollow");
+  }
   next();
 });
 
@@ -7798,9 +7803,18 @@ if (fs.existsSync(MEDIAPIPE_WASM_DIR)) {
 // old dist/ bundle is still on disk.
 ensureHubBuilt().catch(() => {});
 
+// Public SEO landing page. The app itself lives behind /login and
+// /studio/* (auth + noindex); existing bookmarks to / now land here
+// with clear login/dashboard entry points.
 app.get("/", (_req, res) => {
-  res.setHeader("cache-control", "no-store");
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.setHeader("cache-control", "public, max-age=300, stale-while-revalidate=3600");
+  res.sendFile(path.join(__dirname, "landing.html"));
+});
+app.get("/landing.html", (_req, res) => res.redirect(301, "/"));
+app.get("/manifest.json", (_req, res) => {
+  res.setHeader("content-type", "application/manifest+json; charset=utf-8");
+  res.setHeader("cache-control", "no-cache");
+  res.sendFile(path.join(__dirname, "manifest.webmanifest"));
 });
 
 app.get([

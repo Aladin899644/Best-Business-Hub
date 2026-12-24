@@ -1,9 +1,10 @@
-const CACHE_NAME = "sera-business-hub-v116";
+const CACHE_NAME = "sera-business-hub-v117";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./landing.html",
   "./boot-init.js",
   "./boot-loader.js",
   "./style.css?v=108",
@@ -127,7 +128,11 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  const isSpaRoute = request.mode === "navigate" && /^\/($|index\.html$|login|shop-select|studio|grocery)(\/|$)/i.test(url.pathname);
+  const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|studio|grocery)(\/|$)/i.test(url.pathname);
+  if (request.mode === "navigate" && url.pathname === "/") {
+    event.respondWith(networkWithFastCacheFallback(event, request, "./landing.html"));
+    return;
+  }
   if (isSpaRoute) {
     event.respondWith(networkWithFastCacheFallback(event, request, "./index.html"));
     return;

@@ -1,4 +1,15 @@
 User-agent: *
-Allow: /
+Allow: /$
+Allow: /customer$
+Disallow: /api/
+Disallow: /studio
+Disallow: /grocery
+Disallow: /business
+Disallow: /login
+Disallow: /shop-select
+Disallow: /admin
+Disallow: /account
+Disallow: /qr-upload
+Disallow: /jarvis-remote
 
-Sitemap: https://businesshisab.pages.dev/sitemap.xml
+Sitemap: https://sera-business-hub.onrender.com/sitemap.xml
