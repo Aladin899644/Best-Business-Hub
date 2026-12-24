@@ -107,6 +107,53 @@ function beaconRequest(url: string, timeoutMs: number): Promise<boolean> {
   });
 }
 
+// Copy-link fix (myqr-copyfix-20261224): navigator.clipboard alone
+// fails inside the embedded AI Studio iframe (clipboard-write
+// permission policy / non-secure context), so the button appeared
+// dead. Robust path: (1) select the visible readonly link input and
+// document.execCommand("copy") synchronously inside the click
+// gesture, (2) navigator.clipboard.writeText with a deadline,
+// (3) temporary textarea + execCommand. Returns true only when a
+// path actually copied.
+async function copyTextRobust(text: string, input?: HTMLInputElement | null): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (input) {
+      input.focus();
+      input.select();
+      input.setSelectionRange(0, text.length);
+      if (document.execCommand("copy")) return true;
+    }
+  } catch { /* fall through */ }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await Promise.race([
+        navigator.clipboard.writeText(text),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("clipboard-timeout")), 2000))
+      ]);
+      return true;
+    }
+  } catch { /* fall through */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function bnNum(n: number): string {
   return String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 }
@@ -148,6 +195,9 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const [dlFormat, setDlFormat] = useState<PhotoDownloadFormat>("original");
   const [dlQuality, setDlQuality] = useState(HIGH_QUALITY);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const createSession = useCallback(async () => {
     if (busyRef.current) return; // effect re-entry guard
@@ -156,6 +206,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     busyRef.current = true;
     sessionIdRef.current = null; // never poll the previous session
     setBusy(true);
+    setCopied(false);
     setError("");
     setQrError("");
     setQrState("idle");
@@ -454,11 +505,23 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   };
 
   const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(uploadUrl);
+    if (!uploadUrl) {
+      pushToast("warning", "লিংক এখনো তৈরি হয়নি। একটু অপেক্ষা করে আবার চেষ্টা করুন।");
+      return;
+    }
+    const ok = await copyTextRobust(uploadUrl, linkInputRef.current);
+    if (ok) {
+      setCopied(true);
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setCopied(false), 3000);
       pushToast("success", "আপলোড লিংক কপি হয়েছে।");
-    } catch {
-      pushToast("warning", "লিংক কপি করা যায়নি। QR কোডটি স্ক্যান করতে বলুন।");
+    } else {
+      // Leave the link selected so Ctrl+C / long-press copy works.
+      try {
+        linkInputRef.current?.focus();
+        linkInputRef.current?.select();
+      } catch { /* noop */ }
+      pushToast("error", "লিংক অটো-কপি করা যায়নি। লিংকটি সিলেক্ট করা আছে — Ctrl+C চাপুন অথবা QR কোডটি স্ক্যান করতে বলুন।");
     }
   };
 
@@ -635,8 +698,12 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     if (downloadingId) return;
     setDownloadingId(photo.id);
     try {
-      await downloadImageAsFormat(photo.url, photo.filename, dlFormat, dlQuality);
-      pushToast("success", "ছবিটি হাই কোয়ালিটিতে ডাউনলোড হয়েছে।");
+      const result = await downloadImageAsFormat(photo.url, photo.filename, dlFormat, dlQuality);
+      if (result.mode === "fallback") {
+        pushToast("warning", "আসল ফাইল সরাসরি আসেনি, তাই ছবিটি আসল সাইজে সর্বোচ্চ কোয়ালিটিতে ডাউনলোড হয়েছে।");
+      } else {
+        pushToast("success", "ছবিটি হাই কোয়ালিটিতে ডাউনলোড হয়েছে।");
+      }
     } catch (err) {
       pushToast("error", (err as Error).message || "ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।");
     } finally {
@@ -721,8 +788,20 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
             <p className="mt-1.5 text-[11px] leading-relaxed text-[#f59e0b]">
               নিরাপত্তা: সবসময় চালু থাকলে লিংক যার কাছে থাকবে সে ছবি পাঠাতে পারবে — কাজ শেষে সেশন বন্ধ করুন।
             </p>
-            <button type="button" disabled={!uploadUrl} onClick={() => void copyLink()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] py-2.5 text-sm font-semibold text-[#06281c] disabled:opacity-50">
-              <Copy className="h-4 w-4" /> লিংক কপি করুন
+            <input
+              ref={linkInputRef}
+              type="text"
+              readOnly
+              dir="ltr"
+              value={uploadUrl}
+              placeholder="লিংক তৈরি হচ্ছে…"
+              aria-label="আপলোড লিংক"
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
+              className="mt-3 w-full truncate rounded-lg border border-[#263445] bg-[#0b1117] px-3 py-2 text-left text-xs text-[#cbd5e1] outline-none focus:border-[#10b981]/70"
+            />
+            <button type="button" disabled={!uploadUrl} onClick={() => void copyLink()} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] py-2.5 text-sm font-semibold text-[#06281c] disabled:opacity-50">
+              <Copy className="h-4 w-4" /> {copied ? "কপি হয়েছে ✓" : "লিংক কপি করুন"}
             </button>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" disabled={qrState !== "ready"} onClick={() => void downloadQrImage()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50">

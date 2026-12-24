@@ -56,20 +56,70 @@ export function downloadCanvasAsFormat(
   triggerDownload(dataUrl, `${baseName(filename)}.${extFor(format)}`);
 }
 
+export interface PhotoDownloadResult {
+  /** "exact" = stored bytes saved as-is; "fallback" = re-encoded at
+   * natural size/high quality because the exact-byte fetch failed. */
+  mode: "exact" | "converted" | "fallback";
+}
+
 /** Download an image URL/data-URL. "original" fetches and saves the
- * exact stored bytes; other formats convert at natural pixel size. */
+ * exact stored bytes; other formats convert at natural pixel size.
+ * Original-download fix (myqr-copyfix-20261224): plain fetch through
+ * the AI Studio applet proxy can hang forever (live >2.5 min, button
+ * stuck disabled), while <img> loading works. So the exact-byte fetch
+ * gets a hard 8s deadline (headers + body), and on timeout/failure we
+ * fall back to img-load + canvas export in the original format at
+ * natural size, highest quality — never an endless spinner. */
 export async function downloadImageAsFormat(
   url: string,
   filename: string,
   format: PhotoDownloadFormat,
   quality: number = HIGH_QUALITY
-): Promise<void> {
+): Promise<PhotoDownloadResult> {
   if (format === "original") {
-    const res = await fetch(url, { credentials: "same-origin" });
-    if (!res.ok) throw new Error("ছবি ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।");
-    const blob = await res.blob();
-    triggerBlobDownload(blob, filename || "photo.jpg");
-    return;
+    if (url.startsWith("data:")) {
+      triggerDownload(url, filename || "photo.jpg");
+      return { mode: "exact" };
+    }
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => { try { controller.abort(); } catch { /* noop */ } }, 8000);
+      try {
+        const blob = await Promise.race([
+          (async () => {
+            const res = await fetch(url, { credentials: "same-origin", signal: controller.signal });
+            if (!res.ok) throw new Error(`http-${res.status}`);
+            return res.blob();
+          })(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("original-download-timeout")), 9000))
+        ]);
+        triggerBlobDownload(blob, filename || "photo.jpg");
+        return { mode: "exact" };
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // Fallback: img transport (proven live) + natural-size export
+      // in the original format. Exact Bengali error only if this too
+      // fails.
+      try {
+        const img = await loadImage(url);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("no-ctx");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const ext = (filename || "").toLowerCase().split(".").pop() || "";
+        const fallbackFormat: Exclude<PhotoDownloadFormat, "original"> =
+          ext === "png" ? "png" : ext === "webp" ? "webp" : "jpeg";
+        downloadCanvasAsFormat(canvas, filename, fallbackFormat, Math.max(quality, HIGH_QUALITY));
+        return { mode: "fallback" };
+      } catch {
+        throw new Error("আসল ফরম্যাটে ডাউনলোড করা যায়নি (সংযোগ সমস্যা)। PNG বা JPG ফরম্যাট বেছে আবার চেষ্টা করুন।");
+      }
+    }
   }
   const img = await loadImage(url);
   const canvas = document.createElement("canvas");
@@ -79,4 +129,5 @@ export async function downloadImageAsFormat(
   if (!ctx) throw new Error("ছবি তৈরি করা যায়নি। আবার চেষ্টা করুন।");
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   downloadCanvasAsFormat(canvas, filename, format, quality);
+  return { mode: "converted" };
 }
