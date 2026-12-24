@@ -7467,7 +7467,7 @@ app.get("/manifest.webmanifest", (req, res) => {
     } catch {}
   }
   res.setHeader("content-type", "application/manifest+json; charset=utf-8");
-  res.setHeader("cache-control", "no-cache");
+  res.setHeader("cache-control", "no-cache, must-revalidate");
   res.sendFile(path.join(__dirname, "manifest.webmanifest"));
 });
 
@@ -7807,13 +7807,15 @@ ensureHubBuilt().catch(() => {});
 // /studio/* (auth + noindex); existing bookmarks to / now land here
 // with clear login/dashboard entry points.
 app.get("/", (_req, res) => {
-  res.setHeader("cache-control", "public, max-age=300, stale-while-revalidate=3600");
+  // HTML must revalidate on every visit so a new landing deploy is
+  // visible immediately; ETag still lets unchanged pages answer 304.
+  res.setHeader("cache-control", "no-cache, must-revalidate");
   res.sendFile(path.join(__dirname, "landing.html"));
 });
 app.get("/landing.html", (_req, res) => res.redirect(301, "/"));
 app.get("/manifest.json", (_req, res) => {
   res.setHeader("content-type", "application/manifest+json; charset=utf-8");
-  res.setHeader("cache-control", "no-cache");
+  res.setHeader("cache-control", "no-cache, must-revalidate");
   res.sendFile(path.join(__dirname, "manifest.webmanifest"));
 });
 
@@ -7839,7 +7841,7 @@ app.get([
 ], async (_req, res) => {
   const ok = await ensureHubBuilt();
   if (ok && fs.existsSync(HUB_INDEX_FILE)) {
-    res.setHeader("cache-control", "no-cache");
+    res.setHeader("cache-control", "no-cache, must-revalidate");
     return res.sendFile(HUB_INDEX_FILE);
   }
   res.setHeader("cache-control", "no-store");
@@ -7861,10 +7863,10 @@ app.use(express.static(__dirname, {
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
     const versioned = /[?&]v=/.test(String(res.req?.originalUrl || ""));
-    if (versioned && /\.(?:js|css)$/i.test(base)) {
+    if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
       res.setHeader("cache-control", "public, max-age=31536000, immutable");
-    } else if (base === "index.html" || base === "service-worker.js" || /\.(?:js|css|html|json|webmanifest)$/i.test(base)) {
-      res.setHeader("cache-control", "no-cache");
+    } else if (base === "index.html" || base === "landing.html" || base === "service-worker.js" || /\.(?:js|css|html|json|webmanifest)$/i.test(base)) {
+      res.setHeader("cache-control", "no-cache, must-revalidate");
     } else if (/\.(?:png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
       res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
     }

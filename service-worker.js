@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v117";
+const CACHE_NAME = "sera-business-hub-v118";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -18,7 +18,7 @@ const APP_SHELL = [
   "./payment-gateway-ui.js?v=108",
   "./jarvis-assistant.js?v=108",
   "./mark58-face.json",
-  "./pwa.js?v=110",
+  "./pwa.js?v=111",
   "./manifest.webmanifest",
   "./app-icon.svg",
   "./app-icon-192.png",
@@ -37,7 +37,9 @@ const CACHEABLE_CDN_HOSTS = new Set([
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      // Bypass HTTP cache while precaching so a new worker never
+      // re-caches the previous deploy's HTML shell.
+      .then(cache => cache.addAll(APP_SHELL.map(path => new Request(path, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -81,31 +83,21 @@ async function staleWhileRevalidate(cacheName, request, fallbackRequest = null) 
   return new Response("Offline", { status: 503, statusText: "Offline" });
 }
 
-async function networkWithFastCacheFallback(event, request, fallbackUrl = null) {
+async function networkFirst(event, request, fallbackUrl = null) {
   const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request) || (fallbackUrl ? await cache.match(fallbackUrl) : null);
-  const preloadOrFetch = (async () => {
-    try {
-      const preload = event.preloadResponse ? await event.preloadResponse : null;
-      const resp = preload || await fetch(request, { cache: "no-cache" });
-      if (resp && resp.ok) {
-        cache.put(request, resp.clone()).catch(() => {});
-      }
+  try {
+    const preload = event.preloadResponse ? await event.preloadResponse : null;
+    const resp = preload || await fetch(request, { cache: "no-cache" });
+    if (resp && resp.ok) {
+      cache.put(request, resp.clone()).catch(() => {});
       return resp;
-    } catch {
-      return null;
     }
-  })();
-
-  if (!cached) {
-    const netResp = await preloadOrFetch;
-    return netResp || new Response("Offline", { status: 503, statusText: "Offline" });
+    throw new Error("Network response not ok");
+  } catch {
+    // Offline / network failure only: serve the last good copy.
+    const cached = await cache.match(request) || (fallbackUrl ? await cache.match(fallbackUrl) : null);
+    return cached || new Response("Offline", { status: 503, statusText: "Offline" });
   }
-
-  // Race fresh network against a 1200ms timeout so online reloads get latest code & 3G/offline falls back cleanly
-  const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 1200));
-  const fastNet = await Promise.race([preloadOrFetch, timeoutPromise]);
-  return fastNet || cached;
 }
 
 self.addEventListener("fetch", event => {
@@ -130,17 +122,23 @@ self.addEventListener("fetch", event => {
 
   const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|studio|grocery)(\/|$)/i.test(url.pathname);
   if (request.mode === "navigate" && url.pathname === "/") {
-    event.respondWith(networkWithFastCacheFallback(event, request, "./landing.html"));
+    event.respondWith(networkFirst(event, request, "./landing.html"));
     return;
   }
   if (isSpaRoute) {
-    event.respondWith(networkWithFastCacheFallback(event, request, "./index.html"));
+    event.respondWith(networkFirst(event, request, "./index.html"));
     return;
   }
 
   if (!APP_SHELL_PATHS.has(url.pathname)) return;
+  const versionedAsset = /[?&]v=/.test(url.search) && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(url.pathname);
+  if (versionedAsset) {
+    // Immutable versioned asset: cache-first with background refresh.
+    event.respondWith(staleWhileRevalidate(CACHE_NAME, request));
+    return;
+  }
   if (/\.(?:js|css|html|json|webmanifest)$/i.test(url.pathname) || url.pathname === "/") {
-    event.respondWith(networkWithFastCacheFallback(event, request));
+    event.respondWith(networkFirst(event, request));
     return;
   }
   event.respondWith(staleWhileRevalidate(CACHE_NAME, request, "./index.html"));

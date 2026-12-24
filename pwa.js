@@ -97,7 +97,16 @@ if ("serviceWorker" in navigator) {
   // already serves fresh code; a new worker simply takes over for
   // the next navigation.
   navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" })
-    .then(() => updateApkReadinessUi())
+    .then(registration => {
+      // Check for a new worker immediately and whenever the app
+      // returns to the foreground; activation is skipWaiting+claim
+      // and navigations are network-first, so no reload is needed.
+      registration.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") registration.update().catch(() => {});
+      });
+      updateApkReadinessUi();
+    })
     .catch(error => console.error("Service worker registration failed:", error));
 }
 
