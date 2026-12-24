@@ -945,7 +945,7 @@ async function ocrRun(base, init) {
   ok(Buffer.byteLength(rules) < 200000 && !/^\s/m.test(rules), "rules compact <200KB, no indent bloat on publish");
   ok(studioUi.includes("প্রিমিয়াম AI ব্যর্থ: ${msg}"), "premium UI shows exact server error+code, not generic");
   ok(read("src/services/aiPhotoJob.ts").includes("view.code || view.errorCode"), "job client appends error code");
-  ok(read("lib/shared-store.js").includes("lastErrorStatus === 403"), "degraded store fresh-get falls back to memory");
+  ok(read("lib/shared-store.js").includes("memory.get(memKey(coll, id)) ?? null"), "degraded store fresh-get falls back to memory");
   ok(read("lib/hub-routes.js").includes('shared.lastErrorStatus === 403'), "degraded store accepts memory so job completes via drive");
   const cleanupUi = read("src/modules/Cleanup/CleanupModule.tsx");
   ok(cleanupUi.includes("Gemini API key বসানো হয়নি") && cleanupUi.includes("aiConfigured === false"),
