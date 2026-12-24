@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckSquare, Copy, Download, FileDown, Loader2, Square, Trash2, X } from "lucide-react";
 import QRCode from "qrcode";
+import {
+  PHOTO_FORMAT_OPTIONS, PHOTO_QUALITY_OPTIONS, HIGH_QUALITY,
+  downloadImageAsFormat, type PhotoDownloadFormat
+} from "@/services/photoDownload";
 
 export interface MyQrPhoto {
   id: string;
@@ -18,7 +22,9 @@ interface SessionView {
   token?: string;
   uploadPath?: string;
   createdAt: number;
-  expiresAt: number;
+  ttlMinutes?: number;
+  unlimited?: boolean;
+  expiresAt: number | null;
   closedAt: number | null;
   open: boolean;
   maxPhotos: number;
@@ -136,6 +142,12 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
   const pollBusyRef = useRef(false);
   const deletedIdsRef = useRef<Set<string>>(new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+  // All-time by default (owner request): 0 = unlimited, else minutes.
+  const [ttlMinutes, setTtlMinutes] = useState(0);
+  const ttlRef = useRef(0);
+  const [dlFormat, setDlFormat] = useState<PhotoDownloadFormat>("original");
+  const [dlQuality, setDlQuality] = useState(HIGH_QUALITY);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const createSession = useCallback(async () => {
     if (busyRef.current) return; // effect re-entry guard
@@ -179,7 +191,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
     const attempt = async (kind: "jsonp" | "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
       if (kind === "jsonp") {
         const data = await jsonpRequest<SessionView & { uploadPath?: string; error?: string; version?: string }>(
-          "/api/hub/myqr/session/new",
+          `/api/hub/myqr/session/new?ttl=${ttlRef.current}`,
           5000
         );
         return validateSession(data);
@@ -198,7 +210,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       try {
         const work = (async () => {
           const res = kind === "get"
-            ? await fetch(`/api/hub/myqr/session/new?t=${Date.now()}`, {
+            ? await fetch(`/api/hub/myqr/session/new?ttl=${ttlRef.current}&t=${Date.now()}`, {
                 credentials: "same-origin",
                 signal: controller.signal
               })
@@ -206,7 +218,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "text/plain" },
-                body: "{}",
+                body: JSON.stringify({ ttl: ttlRef.current }),
                 signal: controller.signal
               });
           const data = await res.json().catch(() => ({}));
@@ -412,11 +424,12 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
 
   if (!open) return null;
 
-  const remainingSec = session ? Math.max(0, Math.round((session.expiresAt - now) / 1000)) : 0;
+  const unlimited = Boolean(session && (session.unlimited || !session.expiresAt));
+  const remainingSec = session?.expiresAt ? Math.max(0, Math.round((session.expiresAt - now) / 1000)) : 0;
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
   const ss = String(remainingSec % 60).padStart(2, "0");
   const photos = session?.photos || [];
-  const sessionOpen = Boolean(session?.open) && remainingSec > 0;
+  const sessionOpen = Boolean(session?.open) && (unlimited || remainingSec > 0);
 
   const closeSession = async () => {
     generationRef.current += 1;
@@ -618,6 +631,18 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       setDeletingIds((prev) => { const next = new Set(prev); next.delete(photo.id); return next; });
     }
   };
+  const downloadPhoto = async (photo: MyQrPhoto) => {
+    if (downloadingId) return;
+    setDownloadingId(photo.id);
+    try {
+      await downloadImageAsFormat(photo.url, photo.filename, dlFormat, dlQuality);
+      pushToast("success", "ছবিটি হাই কোয়ালিটিতে ডাউনলোড হয়েছে।");
+    } catch (err) {
+      pushToast("error", (err as Error).message || "ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="My QR">
       <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#263445] bg-[#111827] shadow-2xl">
@@ -625,12 +650,12 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
           <div>
             <h2 className="text-lg font-bold text-[#f8fafc]">My QR — মোবাইল থেকে সরাসরি ছবি নিন</h2>
             <p className="mt-0.5 text-xs text-[#94a3b8]">
-              সেশন চালু থাকা অবস্থায় কাস্টমার ছবি পাঠাতে পারবেন (সর্বোচ্চ ৫ মিনিট)
+              সেশন চালু থাকা অবস্থায় কাস্টমার ছবি পাঠাতে পারবেন — ডিফল্ট সবসময় চালু (সময়সীমা নেই)
             </p>
           </div>
           <div className="flex items-center gap-2">
             <span className={`rounded-full border px-3 py-1 text-sm font-bold tabular-nums ${sessionOpen ? "border-[#10b981]/50 text-[#10b981]" : "border-[#ef4444]/50 text-[#fca5a5]"}`}>
-              {session ? `${mm}:${ss}` : "--:--"}
+              {session ? (unlimited ? "∞ সবসময় চালু" : `${mm}:${ss}`) : "--:--"}
             </span>
             <button type="button" onClick={() => void closeSession()} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263445] text-[#cbd5e1] hover:border-[#ef4444]/60" title="সেশন বন্ধ করুন">
               <X className="h-4 w-4" />
@@ -680,6 +705,22 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
                 </div>
               ) : null}
             </div>
+            <label className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-2 text-xs text-[#cbd5e1]">
+              <span>QR টাইমার</span>
+              <select
+                value={ttlMinutes}
+                onChange={(e) => { const v = Number(e.target.value); setTtlMinutes(v); ttlRef.current = v; void createSession(); }}
+                className="rounded border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]"
+              >
+                <option value={0}>সবসময় চালু (সময়সীমা নেই)</option>
+                <option value={5}>৫ মিনিট</option>
+                <option value={15}>১৫ মিনিট</option>
+                <option value={60}>৬০ মিনিট</option>
+              </select>
+            </label>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[#f59e0b]">
+              নিরাপত্তা: সবসময় চালু থাকলে লিংক যার কাছে থাকবে সে ছবি পাঠাতে পারবে — কাজ শেষে সেশন বন্ধ করুন।
+            </p>
             <button type="button" disabled={!uploadUrl} onClick={() => void copyLink()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#10b981] py-2.5 text-sm font-semibold text-[#06281c] disabled:opacity-50">
               <Copy className="h-4 w-4" /> লিংক কপি করুন
             </button>
@@ -699,7 +740,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
             <ul className="mt-3 space-y-1.5 rounded-xl border border-[#263445] bg-[#0b1117] p-3 text-[11px] leading-relaxed text-[#94a3b8]">
               <li>• কাস্টমার একবারে সর্বোচ্চ ১০টি ছবি পাঠাতে পারবেন (প্রতিটি ২ MB)।</li>
               <li>• সার্ভারে সর্বোচ্চ ১০টি ছবি থাকবে ও ১২ ঘণ্টা পর অটো ডিলিট হবে।</li>
-              <li>• সেশন বন্ধ করলে বা ৫ মিনিট শেষ হলে আপলোড অটো বন্ধ হয়ে যাবে।</li>
+              <li>• টাইমার শেষ হলে বা সেশন বন্ধ করলে আপলোড বন্ধ হয়ে যাবে; সবসময় চালু থাকলে নিজে বন্ধ করতে হবে।</li>
             </ul>
           </div>
 
@@ -716,6 +757,17 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
               >
                 সব সিলেক্ট
               </button>
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#263445] bg-[#17212d] px-3 py-2 text-xs text-[#cbd5e1]">
+              <span>ডাউনলোড ফরম্যাট</span>
+              <select value={dlFormat} onChange={(e) => setDlFormat(e.target.value as PhotoDownloadFormat)} className="rounded border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]">
+                {PHOTO_FORMAT_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+              <span>কোয়ালিটি</span>
+              <select value={dlQuality} onChange={(e) => setDlQuality(Number(e.target.value))} className="rounded border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]">
+                {PHOTO_QUALITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <span className="text-[11px] text-[#64748b]">ডাউনলোডে ছবি ছোট করা হয় না</span>
             </div>
             {photos.length === 0 ? (
               <div className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#263445] bg-[#0b1117] px-6 text-center">
@@ -737,13 +789,25 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
                       </button>
                       <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{timeAgo(photo.createdAt)}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void onTakeToCanvas(photo)}
-                      className="w-full bg-[#10b981] py-2 text-xs font-semibold text-[#06281c] hover:bg-[#059669] hover:text-white"
-                    >
-                      ক্যানভাসে নিন
-                    </button>
+                    <div className="flex">
+                      <button
+                        type="button"
+                        onClick={() => void onTakeToCanvas(photo)}
+                        className="flex-1 bg-[#10b981] py-2 text-xs font-semibold text-[#06281c] hover:bg-[#059669] hover:text-white"
+                      >
+                        ক্যানভাসে নিন
+                      </button>
+                      <button
+                        type="button"
+                        disabled={downloadingId === photo.id}
+                        onClick={() => void downloadPhoto(photo)}
+                        className="inline-flex items-center gap-1 bg-[#17212d] px-2.5 py-2 text-xs font-semibold text-[#f8fafc] disabled:opacity-50"
+                        title="হাই কোয়ালিটিতে ডাউনলোড"
+                      >
+                        {downloadingId === photo.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        ডাউনলোড
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

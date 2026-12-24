@@ -43,7 +43,7 @@ const DEFAULT_PHOTO_SETTINGS: PhotoEditSettings = {
   marginMm: 6,
   cuttingMarks: true,
   autoArrange: true,
-  exportQuality: 0.94
+  exportQuality: 0.98
 };
 
 const DEFAULT_AI_STATE: AIStudioState = {

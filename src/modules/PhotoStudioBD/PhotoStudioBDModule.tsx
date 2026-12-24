@@ -33,6 +33,7 @@ import {
   createPrintSheet,
   exportJPEG,
   exportPNG,
+  exportWebP,
   exportSheetAsPDF,
   exportSheetsAsPDF,
   getPresetDimensionsMm,
@@ -696,7 +697,7 @@ export default function PhotoStudioBDModule() {
     }
   };
 
-  const handleExport = async (format: "png" | "jpeg" | "pdf", asSheet: boolean) => {
+  const handleExport = async (format: "png" | "jpeg" | "webp" | "pdf", asSheet: boolean) => {
     if (!sourceUrl) {
       pushToast("warning", "ডাউনলোড করার আগে প্রথমে একটি ছবি আপলোড করুন।");
       return;
@@ -718,8 +719,11 @@ export default function PhotoStudioBDModule() {
       } else if (format === "png") {
         exportPNG(target, baseName);
         pushToast("success", `${asSheet ? "প্রিন্ট শিট" : "একক ছবি"} PNG ডাউনলোড হয়েছে।`);
+      } else if (format === "webp") {
+        exportWebP(target, baseName, settings.exportQuality ?? 0.98);
+        pushToast("success", `${asSheet ? "প্রিন্ট শিট" : "একক ছবি"} WebP হাই কোয়ালিটিতে ডাউনলোড হয়েছে।`);
       } else {
-        exportJPEG(target, baseName, settings.exportQuality ?? 0.94);
+        exportJPEG(target, baseName, settings.exportQuality ?? 0.98);
         pushToast("success", `${asSheet ? "প্রিন্ট শিট" : "একক ছবি"} JPG ডাউনলোড হয়েছে।`);
       }
     } catch (err) {
@@ -764,7 +768,7 @@ export default function PhotoStudioBDModule() {
         canvases.push(c);
         if (mode === "zip-free-jpg") {
           const cleanName = item.name.replace(/\.[^.]+$/, "") || "photo";
-          exportJPEG(c, `${cleanName}-${settings.preset}`, settings.exportQuality ?? 0.94);
+          exportJPEG(c, `${cleanName}-${settings.preset}`, settings.exportQuality ?? 0.98);
           // Browsers block rapid-fire multiple downloads; space them out.
           await new Promise((r) => window.setTimeout(r, 400));
         }
@@ -1676,14 +1680,15 @@ export default function PhotoStudioBDModule() {
 
               <div className="border-t border-[#263445] pt-3">
                 <div className="flex items-center justify-between text-xs text-[#cbd5e1]">
-                  <span>JPG এক্সপোর্ট কোয়ালিটি</span>
+                  <span>JPG/WebP এক্সপোর্ট কোয়ালিটি</span>
                   <select
-                    value={settings.exportQuality ?? 0.94}
+                    value={settings.exportQuality ?? 0.98}
                     onChange={(e) => updateSettings({ exportQuality: Number(e.target.value) })}
                     className="rounded border border-[#263445] bg-[#111827] px-2 py-1 text-xs text-[#f8fafc]"
                   >
                     <option value={0.85}>স্ট্যান্ডার্ড (85%)</option>
-                    <option value={0.94}>হাই কোয়ালিটি (94%)</option>
+                    <option value={0.92}>হাই কোয়ালিটি (92%)</option>
+                    <option value={0.98}>সর্বোচ্চ হাই কোয়ালিটি (98%)</option>
                     <option value={1}>সর্বোচ্চ রেজুলেশন (100%)</option>
                   </select>
                 </div>
@@ -1822,6 +1827,15 @@ export default function PhotoStudioBDModule() {
                     <Download className="h-3.5 w-3.5" />
                     একক JPG
                   </button>
+                  <button
+                    type="button"
+                    disabled={!sourceUrl || rendering}
+                    onClick={() => void handleExport("webp", false)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-xs font-medium text-[#f8fafc] disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    একক WebP
+                  </button>
                 </div>
               </div>
             </div>
@@ -1846,7 +1860,7 @@ export default function PhotoStudioBDModule() {
                 </div>
               )}
 
-              <div className="no-print mt-4 grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="no-print mt-4 grid w-full grid-cols-2 gap-2 sm:grid-cols-5">
                 <button
                   type="button"
                   disabled={!sourceUrl || rendering}
@@ -1864,6 +1878,15 @@ export default function PhotoStudioBDModule() {
                 >
                   <Download className="h-3 w-3" />
                   JPG
+                </button>
+                <button
+                  type="button"
+                  disabled={!sourceUrl || rendering}
+                  onClick={() => void handleExport("webp", true)}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#263445] bg-[#17212d] py-2 text-[11px] font-medium text-[#f8fafc] disabled:opacity-50"
+                >
+                  <Download className="h-3 w-3" />
+                  WebP
                 </button>
                 <button
                   type="button"

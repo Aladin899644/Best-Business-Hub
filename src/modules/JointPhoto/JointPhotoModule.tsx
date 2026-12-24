@@ -125,7 +125,7 @@ export default function JointPhotoModule() {
     try {
       const out = await composeJointPhoto(joint);
       if (format === "png") exportPNG(out, "joint-photo-sera-hub");
-      else exportJPEG(out, "joint-photo-sera-hub", 0.94);
+      else exportJPEG(out, "joint-photo-sera-hub", 0.98);
       pushToast("success", "যৌথ ছবি ডাউনলোড হয়েছে।");
     } catch (err) {
       pushToast("error", (err as Error).message);

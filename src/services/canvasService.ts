@@ -980,7 +980,7 @@ export function exportPNG(canvas: HTMLCanvasElement, filename: string): void {
   triggerDownload(dataUrl, withExtension(filename, "png"));
 }
 
-export function exportJPEG(canvas: HTMLCanvasElement, filename: string, quality = 0.92): void {
+export function exportJPEG(canvas: HTMLCanvasElement, filename: string, quality = 0.98): void {
   // Flatten transparency to white for JPEG (JPEG has no alpha channel).
   const flat = document.createElement("canvas");
   flat.width = canvas.width;
@@ -991,13 +991,13 @@ export function exportJPEG(canvas: HTMLCanvasElement, filename: string, quality 
     ctx.fillRect(0, 0, flat.width, flat.height);
     ctx.drawImage(canvas, 0, 0);
   }
-  const dataUrl = flat.toDataURL("image/jpeg", clampNumber(quality, 0.1, 1, 0.92));
+  const dataUrl = flat.toDataURL("image/jpeg", clampNumber(quality, 0.1, 1, 0.98));
   const name = /\.jpe?g$/i.test(filename) ? filename : `${filename}.jpg`;
   triggerDownload(dataUrl, name);
 }
 
-export function exportWebP(canvas: HTMLCanvasElement, filename: string, quality = 0.9): void {
-  const dataUrl = canvas.toDataURL("image/webp", clampNumber(quality, 0.1, 1, 0.9));
+export function exportWebP(canvas: HTMLCanvasElement, filename: string, quality = 0.98): void {
+  const dataUrl = canvas.toDataURL("image/webp", clampNumber(quality, 0.1, 1, 0.98));
   triggerDownload(dataUrl, withExtension(filename, "webp"));
 }
 

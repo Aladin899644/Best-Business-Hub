@@ -20,6 +20,10 @@ import {
 import QRCode from "qrcode";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { loadImage, readFileAsDataUrl, triggerDownload } from "@/services/canvasService";
+import {
+  PHOTO_FORMAT_OPTIONS, PHOTO_QUALITY_OPTIONS, HIGH_QUALITY,
+  downloadCanvasAsFormat, type PhotoDownloadFormat
+} from "@/services/photoDownload";
 import { idbDeleteImage, idbGetImage, idbSetImage, lsGetJson, lsSetJson } from "@/services/storageService";
 import MyQrModal, { type MyQrPhoto } from "./MyQrModal";
 import { compressForAiUpload, refreshAiBalance, runAiPhotoJob } from "@/services/aiPhotoJob";
@@ -108,6 +112,8 @@ export default function AIPhotoStudioModule() {
   const [costs, setCosts] = useState({ enhance: 2, generate: 2 });
   const [verifyQr, setVerifyQr] = useState<string | null>(null);
   const [myQrOpen, setMyQrOpen] = useState(false);
+  const [dlFormat, setDlFormat] = useState<Exclude<PhotoDownloadFormat, "original">>("png");
+  const [dlQuality, setDlQuality] = useState(HIGH_QUALITY);
   const [myQrEnabled, setMyQrEnabled] = useState(true);
   const [history, setHistory] = useState<HistoryItem[]>(() =>
     lsGetJson<HistoryItem[]>(HISTORY_KEY, [])
@@ -362,11 +368,13 @@ export default function AIPhotoStudioModule() {
     try {
       const canvas = await renderCanvas();
       if (!canvas) return;
-      triggerDownload(
-        canvas.toDataURL("image/png"),
-        aiStudio.resultImageDataUrl ? "sera-ai-studio-result.png" : "sera-studio-local-edit.png"
+      downloadCanvasAsFormat(
+        canvas,
+        aiStudio.resultImageDataUrl ? "sera-ai-studio-result" : "sera-studio-local-edit",
+        dlFormat,
+        dlQuality
       );
-      pushToast("success", "ছবিটি ডাউনলোড হয়েছে।");
+      pushToast("success", "ছবিটি হাই কোয়ালিটিতে ডাউনলোড হয়েছে।");
     } catch (err) {
       pushToast("error", (err as Error).message);
     }
@@ -880,6 +888,14 @@ export default function AIPhotoStudioModule() {
               <Wand2 className="h-4 w-4" />
               AI Enhance ({bnNum(costs.enhance)} কয়েন)
             </button>
+            <div className="flex items-center gap-2 text-xs text-[#cbd5e1]">
+              <select value={dlFormat} onChange={(e) => setDlFormat(e.target.value as Exclude<PhotoDownloadFormat, "original">)} className="flex-1 rounded-lg border border-[#263445] bg-[#111827] px-2 py-2 text-xs text-[#f8fafc]" aria-label="ডাউনলোড ফরম্যাট">
+                {PHOTO_FORMAT_OPTIONS.filter((o) => o.id !== "original").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+              <select value={dlQuality} onChange={(e) => setDlQuality(Number(e.target.value))} className="rounded-lg border border-[#263445] bg-[#111827] px-2 py-2 text-xs text-[#f8fafc]" aria-label="ডাউনলোড কোয়ালিটি">
+                {PHOTO_QUALITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
             <button
               type="button"
               disabled={!aiStudio.sourceImageDataUrl}
