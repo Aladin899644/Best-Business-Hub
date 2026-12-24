@@ -1874,26 +1874,18 @@
               </div>
 
               <hr>
-              <h4 class="admin-subhead" data-i18n="adminSubSettingsTitle">সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/সপ্তাহ)</h4>
-              <label class="online-toggle"><input id="admin-sub-enabled" type="checkbox"><span data-i18n="adminSubToggle">৭ দিন ফ্রি ট্রায়াল ও সাপ্তাহিক পেমেন্ট লক চালু</span></label>
+              <h4 class="admin-subhead" data-i18n="adminSubSettingsTitle">সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/মাস)</h4>
+              <label class="online-toggle"><input id="admin-sub-enabled" type="checkbox"><span data-i18n="adminSubToggle">৭ দিন ফ্রি ট্রায়াল ও মাসিক পেমেন্ট লক চালু</span></label>
               <div class="admin-two-col">
                 <label class="admin-field-label"><span data-i18n="adminSubTrialDaysLabel">ফ্রি ট্রায়াল (দিন)</span><input id="admin-sub-trial-days" type="number" min="1" max="30" value="7"></label>
-                <label class="admin-field-label"><span data-i18n="adminSubPriceLabel">সাপ্তাহিক ফি (৳)</span><input id="admin-sub-price" type="number" min="1" max="50000" value="200"></label>
+                <label class="admin-field-label"><span data-i18n="adminSubPriceLabel">মাসিক ফি (৳)</span><input id="admin-sub-price" type="number" min="1" max="50000" value="200"></label>
               </div>
               <div class="admin-two-col">
-                <input id="admin-sub-bkash" type="text" maxlength="20" placeholder="পেমেন্ট গ্রহণের বিকাশ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="adminSubBkashPlaceholder">
+                <input id="admin-sub-bkash" type="text" maxlength="20" value="01626375270" placeholder="পেমেন্ট গ্রহণের বিকাশ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="adminSubBkashPlaceholder">
                 <select id="admin-sub-bkash-type" class="language-select" aria-label="bKash Type">
                   <option value="Personal">bKash Personal</option>
                   <option value="Merchant">bKash Merchant</option>
                   <option value="Agent">bKash Agent</option>
-                </select>
-              </div>
-              <div class="admin-two-col">
-                <input id="admin-sub-nagad" type="text" maxlength="20" placeholder="পেমেন্ট গ্রহণের নগদ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="adminSubNagadPlaceholder">
-                <select id="admin-sub-nagad-type" class="language-select" aria-label="Nagad Type">
-                  <option value="Personal">Nagad Personal</option>
-                  <option value="Merchant">Nagad Merchant</option>
-                  <option value="Agent">Nagad Agent</option>
                 </select>
               </div>
 
@@ -2683,7 +2675,7 @@
     <div class="sub-plan-banner is-visual-plan">
       <span class="module-emblem is-gold" aria-hidden="true"><svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 25l3-12 6 5 3-8 3 8 6-5 3 12H6z" fill="#fff" fill-opacity=".26" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="7" y="27" width="22" height="3" rx="1.5" fill="#fef08a"/></svg></span>
       <div class="sub-plan-banner-copy">
-        <strong>সবার জন্য সম্পূর্ণ ফ্রি · সব ফিচার আনলকড</strong>
+        <strong>৭ দিন ফ্রি ট্রায়াল · তারপর মাসে মাত্র ৳২০০</strong>
         <p id="sub-modal-status-text" class="hint" style="margin:4px 0 0"></p>
       </div>
     </div>
@@ -2715,9 +2707,9 @@
 
       <label class="admin-field-label" style="margin-top:8px"><span data-i18n="subSelectWeeks">প্যাকেজ মেয়াদ</span>
         <select id="pg-weeks-select" class="language-select">
-          <option value="1">১ সপ্তাহ (৭ দিন) — ৳২০০</option>
-          <option value="2">২ সপ্তাহ (১৪ দিন) — ৳৪০০</option>
-          <option value="4">৪ সপ্তাহ (২৮ দিন) — ৳৮০০</option>
+          <option value="1">১ মাস (৩০ দিন) — ৳২০০</option>
+          <option value="2">২ মাস (৬০ দিন) — ৳৪০০</option>
+          <option value="3">৩ মাস (৯০ দিন) — ৳৬০০</option>
         </select>
       </label>
 
@@ -2739,20 +2731,20 @@
           <span id="sub-receiver-label"></span>
           <button type="button" id="sub-copy-receiver-btn" class="jarvis-copy-btn" data-i18n="copyNumber" hidden>কপি</button>
         </div>
-        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের নম্বরে Send Money / Payment করে নিচে আপনার নম্বর ও TrxID দিলে অ্যাপ অটোমেটিক চালু হবে।</span>
+        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন অনুমোদন দিলে ৩০ দিন প্রিমিয়াম চালু হবে।</span>
       </div>
       <form id="sub-pay-form" class="auth-form">
         <label class="admin-field-label"><span data-i18n="subSelectWeeks">প্যাকেজ মেয়াদ</span>
           <select id="sub-weeks-select" class="language-select">
-            <option value="1">১ সপ্তাহ (৭ দিন) — ৳২০০</option>
-            <option value="2">২ সপ্তাহ (১৪ দিন) — ৳৪০০</option>
-            <option value="4">৪ সপ্তাহ (২৮ দিন) — ৳৮০০</option>
+            <option value="1">১ মাস (৩০ দিন) — ৳২০০</option>
+            <option value="2">২ মাস (৬০ দিন) — ৳৪০০</option>
+            <option value="3">৩ মাস (৯০ দিন) — ৳৬০০</option>
           </select>
         </label>
-        <input id="sub-sender-phone" type="tel" maxlength="15" autocomplete="tel" placeholder="আপনার বিকাশ/নগদ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="subSenderPlaceholder" required>
+        <input id="sub-sender-phone" type="tel" maxlength="15" autocomplete="tel" placeholder="আপনার বিকাশ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="subSenderPlaceholder" required>
         <input id="sub-trx-id" type="text" maxlength="24" autocomplete="off" placeholder="Transaction ID (TrxID যেমন: BKA9X7Y2K1)" data-i18n-placeholder="subTrxPlaceholder" required>
         <p id="sub-pay-error" class="hint" style="color:#dc5558;margin:0" hidden></p>
-        <button type="submit" id="sub-pay-submit" class="btn btn-primary" data-i18n="subPaySubmitBtn">পেমেন্ট নিশ্চিত ও অটো-চালু করুন</button>
+        <button type="submit" id="sub-pay-submit" class="btn btn-primary" data-i18n="subPaySubmitBtn">পেমেন্ট জমা দিন (অনুমোদনের জন্য)</button>
       </form>
     </div>
 
@@ -2962,6 +2954,6 @@
 <script src="jarvis-assistant.js?v=108" defer></script>
 <script src="payment-gateway-ui.js?v=108" defer></script>
 <script src="customer-helpers.js?v=1"></script>
-<script type="module" src="script.js?v=113"></script>
+<script type="module" src="script.js?v=114"></script>
 </body>
 </html>

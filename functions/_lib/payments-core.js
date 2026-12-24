@@ -316,7 +316,7 @@ export function getNagadRuntimeConfig(env) {
 export function getPublicGatewayCapabilities(env, planConfig = null) {
   const bk = getBkashRuntimeConfig(env);
   const ng = getNagadRuntimeConfig(env);
-  const weeklyPrice = Math.max(1, Number(planConfig?.weeklyPrice || env?.SUBSCRIPTION_WEEKLY_PRICE || 200));
+  const weeklyPrice = Math.max(1, Number(planConfig?.monthlyPrice || planConfig?.weeklyPrice || env?.SUBSCRIPTION_MONTHLY_PRICE || 200));
   const sandboxSim = isSandboxSimulationAllowed(env);
 
   return {
@@ -325,9 +325,9 @@ export function getPublicGatewayCapabilities(env, planConfig = null) {
     environment: isProductionEnv(env) ? "production" : "development",
     sandboxSimulationEnabled: sandboxSim,
     plans: [
-      { code: "weekly_1", weeks: 1, label: "১ সপ্তাহ (৭ দিন) Pro প্ল্যান", labelEn: "1 Week (7 Days) Pro Plan", amount: weeklyPrice },
-      { code: "weekly_2", weeks: 2, label: "২ সপ্তাহ (১৪ দিন) Pro প্ল্যান", labelEn: "2 Weeks (14 Days) Pro Plan", amount: weeklyPrice * 2 },
-      { code: "weekly_4", weeks: 4, label: "৪ সপ্তাহ (২৮ দিন) Pro প্ল্যান", labelEn: "4 Weeks (28 Days) Pro Plan", amount: weeklyPrice * 4 }
+      { code: "monthly_1", weeks: 1, months: 1, label: "১ মাস (৩০ দিন) Pro প্ল্যান", labelEn: "1 Month (30 Days) Pro Plan", amount: weeklyPrice },
+      { code: "monthly_2", weeks: 2, months: 2, label: "২ মাস (৬০ দিন) Pro প্ল্যান", labelEn: "2 Months (60 Days) Pro Plan", amount: weeklyPrice * 2 },
+      { code: "monthly_3", weeks: 3, months: 3, label: "৩ মাস (৯০ দিন) Pro প্ল্যান", labelEn: "3 Months (90 Days) Pro Plan", amount: weeklyPrice * 3 }
     ],
     gateways: {
       bkash: {
@@ -994,7 +994,7 @@ export class D1PaymentRepository {
       .bind(
         sub.user_id,
         sub.email || "",
-        sub.plan_code || "weekly_1",
+        sub.plan_code || "monthly_1",
         sub.status,
         sub.active_order_id || "",
         sub.trial_started_at || 0,
@@ -1230,19 +1230,19 @@ export async function createPaymentSession({
     ? String(body?.orderType || "subscription").toLowerCase()
     : "subscription";
 
-  const weeklyPrice = Math.max(1, Number(planConfig?.weeklyPrice || env?.SUBSCRIPTION_WEEKLY_PRICE || 200));
+  const weeklyPrice = Math.max(1, Number(planConfig?.monthlyPrice || planConfig?.weeklyPrice || env?.SUBSCRIPTION_MONTHLY_PRICE || 200));
   let authoritativeAmount = 0;
-  let planCode = String(body?.planCode || "weekly_1").trim().slice(0, 64);
+  let planCode = String(body?.planCode || "monthly_1").trim().slice(0, 64);
   let itemTitle = "";
   let weeks = 1;
   const quantity = Math.max(1, Math.min(500, Math.floor(Number(body?.quantity) || 1)));
 
   if (orderType === "subscription") {
-    const reqWeeks = Math.floor(Number(body?.weeks) || (planCode === "weekly_4" ? 4 : planCode === "weekly_2" ? 2 : 1));
-    weeks = [1, 2, 4, 8, 12, 52].includes(reqWeeks) ? reqWeeks : 1;
+    const reqWeeks = Math.floor(Number(body?.months ?? body?.weeks) || (planCode.endsWith("_3") ? 3 : planCode.endsWith("_2") ? 2 : 1));
+    weeks = [1, 2, 3, 6, 12].includes(reqWeeks) ? reqWeeks : 1;
     authoritativeAmount = sanitizeAmountBdt(weeklyPrice * weeks);
-    planCode = `weekly_${weeks}`;
-    itemTitle = `Sera Business Hub Pro (${weeks} Week${weeks > 1 ? "s" : ""})`;
+    planCode = `monthly_${weeks}`;
+    itemTitle = `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
   } else {
     authoritativeAmount = sanitizeAmountBdt(body?.amount);
     itemTitle = String(body?.itemTitle || body?.productName || "Business Order Payment").trim().slice(0, 160) || "Business Order Payment";
@@ -1407,12 +1407,12 @@ async function activateOrderFulfillment(repo, order, customerMsisdn, onSubscript
     const weeks = Math.max(1, Math.floor(Number(meta.weeks) || 1));
     const existingSub = await repo.getSubscription(order.user_id);
     const baseTime = Math.max(now, Number(existingSub?.paid_until) || 0, Number(existingSub?.trial_ends_at) || 0);
-    const newPaidUntil = baseTime + weeks * 7 * DAY_MS;
+    const newPaidUntil = baseTime + weeks * 30 * DAY_MS;
 
     await repo.upsertSubscription({
       user_id: order.user_id,
       email: order.user_email || "",
-      plan_code: order.plan_code || `weekly_${weeks}`,
+      plan_code: order.plan_code || `monthly_${weeks}`,
       status: "active",
       active_order_id: order.order_id,
       trial_started_at: Number(existingSub?.trial_started_at) || now,

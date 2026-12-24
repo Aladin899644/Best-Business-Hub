@@ -449,5 +449,56 @@ allow update: if isValidId(profileId) && profileId == request.auth.uid
 allow delete: if isValidId(profileId) && profileId == request.auth.uid
 && isVerifiedUser() && existing().ownerUid == request.auth.uid;
 }
+function isValidSubAccountCreate(data, uid) {
+return data.keys().hasOnly(['uid','email','name','trialStartedAt','trialEndsAt','paidUntil','lastPaymentAt','createdAt','updatedAt'])
+&& data.uid == uid
+&& isOptString(data, 'email', 254) && isOptString(data, 'name', 200)
+&& data.trialStartedAt is number && data.trialEndsAt is number
+&& data.trialEndsAt > data.trialStartedAt
+&& data.trialEndsAt <= request.time.toMillis() + 8 * 24 * 60 * 60 * 1000
+&& data.paidUntil == 0 && data.lastPaymentAt == 0
+&& data.createdAt is number && data.updatedAt is number;
+}
+function isValidSubPaymentCreate(data) {
+return data.keys().hasOnly(['uid','email','name','method','senderPhone','trxId','amount','months','status','paidUntil','createdAt','updatedAt','reviewedAt'])
+&& data.uid == request.auth.uid
+&& isOptString(data, 'email', 254) && isOptString(data, 'name', 200)
+&& data.method == 'bkash'
+&& data.senderPhone is string && data.senderPhone.matches('^01[3-9][0-9]{8}$')
+&& data.trxId is string && data.trxId.matches('^[A-Z0-9]{6,24}$')
+&& data.amount is number && data.amount >= 200 && data.amount <= 2400
+&& data.months is number && data.months >= 1 && data.months <= 12
+&& data.status == 'pending' && data.paidUntil == 0 && data.reviewedAt == 0
+&& data.createdAt is number && data.updatedAt is number;
+}
+function isValidSubSettings(data) {
+return data.keys().hasOnly(['enabled','trialDays','monthlyPrice','weeklyPrice','periodDays','bkashNumber','bkashType','method','updatedAt'])
+&& data.enabled is bool
+&& data.trialDays is number && data.trialDays >= 1 && data.trialDays <= 30
+&& data.monthlyPrice is number && data.monthlyPrice >= 1 && data.monthlyPrice <= 50000
+&& data.periodDays == 30
+&& data.bkashNumber is string && data.bkashNumber.matches('^[0-9+]{6,20}$')
+&& data.method == 'bkash';
+}
+match /subscriptionAccounts/{uid} {
+allow get: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+allow list: if isAdmin();
+allow create: if isValidId(uid) && isVerifiedUser() && request.auth.uid == uid && isValidSubAccountCreate(incoming(), uid);
+allow update: if isAdmin();
+allow delete: if false;
+}
+match /subscriptionPayments/{paymentId} {
+allow get: if isValidId(paymentId) && (isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid));
+allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+allow create: if isValidId(paymentId) && isVerifiedUser() && isValidSubPaymentCreate(incoming());
+allow update: if isAdmin();
+allow delete: if false;
+}
+match /subscriptionSettings/{settingId} {
+allow get: if settingId == 'plan';
+allow list: if false;
+allow create, update: if isAdmin() && settingId == 'plan' && isValidSubSettings(incoming());
+allow delete: if false;
+}
 }
 }

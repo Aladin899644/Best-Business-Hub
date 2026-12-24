@@ -11,6 +11,8 @@ const { GoogleGenAI, Type, ThinkingLevel } = require("@google/genai");
 const { MsEdgeTTS, OUTPUT_FORMAT } = require("msedge-tts");
 const { WebSocketServer } = require("ws");
 const QRCode = require("qrcode");
+const subCore = require("./lib/subscription-core");
+const { createSubscriptionFirestore } = require("./lib/subscription-firestore");
 
 if (typeof process.loadEnvFile === "function" && fs.existsSync(path.join(__dirname, ".env"))) {
   try {
@@ -923,13 +925,13 @@ const DEFAULT_ADMIN_SETTINGS = {
   requireAdminMfa: false,
   supportPhone: "",
   supportEmail: "mbaladin295@gmail.com",
-  subscriptionEnabled: false,
+  subscriptionEnabled: true,
   subscriptionTrialDays: 7,
+  subscriptionMonthlyPrice: 200,
   subscriptionWeeklyPrice: 200,
-  subscriptionBkashNumber: "",
-  subscriptionBkashType: "Personal",
-  subscriptionNagadNumber: "",
-  subscriptionNagadType: "Personal"
+  subscriptionPeriodDays: 30,
+  subscriptionBkashNumber: "01626375270",
+  subscriptionBkashType: "Personal"
 };
 
 let adminStore = {
@@ -1240,22 +1242,63 @@ function saveSubscriptionStore() {
 
 loadSubscriptionStore();
 
+let subPlanCache = null;
+let subPlanCacheAt = 0;
 function getSubscriptionPlanConfig() {
-  const trialDays = Math.max(1, Math.min(30, Number(adminStore.settings.subscriptionTrialDays) || 7));
-  const weeklyPrice = Math.max(1, Math.min(50000, Number(adminStore.settings.subscriptionWeeklyPrice) || 200));
-  return {
-    enabled: adminStore.settings.subscriptionEnabled !== false,
-    trialDays,
-    weeklyPrice,
-    bkashNumber: String(adminStore.settings.subscriptionBkashNumber || "").trim(),
-    bkashType: ["Personal", "Merchant", "Agent"].includes(adminStore.settings.subscriptionBkashType)
-      ? adminStore.settings.subscriptionBkashType
-      : "Personal",
-    nagadNumber: String(adminStore.settings.subscriptionNagadNumber || "").trim(),
-    nagadType: ["Personal", "Merchant", "Agent"].includes(adminStore.settings.subscriptionNagadType)
-      ? adminStore.settings.subscriptionNagadType
-      : "Personal"
-  };
+  if (subPlanCache) return subPlanCache;
+  return subCore.normalizePlan({
+    enabled: true,
+    trialDays: adminStore.settings.subscriptionTrialDays,
+    monthlyPrice: adminStore.settings.subscriptionMonthlyPrice || adminStore.settings.subscriptionWeeklyPrice,
+    periodDays: adminStore.settings.subscriptionPeriodDays,
+    bkashNumber: adminStore.settings.subscriptionBkashNumber,
+    bkashType: adminStore.settings.subscriptionBkashType
+  }, process.env);
+}
+function subFirestore() { return createSubscriptionFirestore(getFirebaseConfig()); }
+function bearerToken(req) {
+  const h = String(req?.headers?.authorization || "");
+  const t = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+  return t && !/^[a-f0-9]{64}$/i.test(t) ? t : "";
+}
+async function refreshSubscriptionPlan() {
+  if (subPlanCache && Date.now() - subPlanCacheAt < 60000) return subPlanCache;
+  try {
+    const doc = await subFirestore().getDoc("subscriptionSettings", "plan", "");
+    subPlanCache = subCore.normalizePlan(doc || {}, process.env);
+  } catch { subPlanCache = getSubscriptionPlanConfig(); }
+  subPlanCacheAt = Date.now();
+  return subPlanCache;
+}
+async function getSubscriptionForRequest(req, user, adminSessionActive = false) {
+  const plan = await refreshSubscriptionPlan();
+  if (adminSessionActive || (user && isAdmin(user))) {
+    return { state: "admin", active: true, locked: false, isAdmin: true, trialStartedAt: 0, trialEndsAt: 0, paidUntil: 0, activeUntil: 0, daysLeft: 9999, hoursLeft: 9999, renewalDue: false, pendingPayment: null, plan, payments: [] };
+  }
+  if (!user || !user.uid || user.uid === "local-workspace") {
+    return { state: plan.enabled ? "guest" : "free", active: true, locked: false, isAdmin: false, trialStartedAt: 0, trialEndsAt: 0, paidUntil: 0, activeUntil: 0, daysLeft: plan.trialDays, hoursLeft: plan.trialDays * 24, renewalDue: false, pendingPayment: null, plan, payments: [] };
+  }
+  const token = bearerToken(req);
+  if (token && !user.workspaceAuth) {
+    try {
+      const fsx = subFirestore();
+      let acct = await fsx.getDoc("subscriptionAccounts", user.uid, token);
+      if (!acct) {
+        const now = Date.now();
+        acct = { uid: user.uid, email: String(user.email || ""), name: String(user.name || ""), trialStartedAt: now, trialEndsAt: now + plan.trialDays * DAY_MS, paidUntil: 0, lastPaymentAt: 0, createdAt: now, updatedAt: now };
+        try { acct = await fsx.createDoc("subscriptionAccounts", user.uid, acct, token); }
+        catch (err) { if (err.status === 409) acct = await fsx.getDoc("subscriptionAccounts", user.uid, token); else throw err; }
+      }
+      const payments = (await fsx.queryByUid("subscriptionPayments", user.uid, token).catch(() => []))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      // keep a local mirror for admin overview fallback
+      subscriptionStore.accounts[user.uid] = { ...acct };
+      return subCore.computeStatus(acct, plan, Date.now(), payments);
+    } catch (err) {
+      console.warn("subscription firestore status fallback:", err.message);
+    }
+  }
+  return getOrCreateUserSubscription(user, false);
 }
 
 function getOrCreateUserSubscription(user, adminSessionActive = false) {
@@ -1321,34 +1364,8 @@ function getOrCreateUserSubscription(user, adminSessionActive = false) {
   }
   if (dirty) saveSubscriptionStore();
 
-  const trialEndsAt = Number(acct.trialEndsAt) || 0;
-  const paidUntil = Number(acct.paidUntil) || 0;
-  const activeUntil = Math.max(trialEndsAt, paidUntil);
-  const inPaid = paidUntil > now;
-  const inTrial = !inPaid && trialEndsAt > now;
-  const active = !plan.enabled || activeUntil > now;
-  const locked = !active;
-  const remainingMs = Math.max(0, activeUntil - now);
-  const daysLeft = !plan.enabled ? 9999 : Math.ceil(remainingMs / DAY_MS);
-  const hoursLeft = !plan.enabled ? 9999 : Math.ceil(remainingMs / (60 * 60 * 1000));
-  const payments = subscriptionStore.payments
-    .filter((p) => p.uid === user.uid)
-    .slice(0, 15);
-
-  return {
-    state: !plan.enabled ? "free" : inPaid ? "paid" : inTrial ? "trial" : "expired",
-    active,
-    locked,
-    isAdmin: false,
-    trialStartedAt: Number(acct.trialStartedAt) || now,
-    trialEndsAt,
-    paidUntil,
-    activeUntil,
-    daysLeft,
-    hoursLeft,
-    plan,
-    payments
-  };
+  const payments = subscriptionStore.payments.filter((p) => p.uid === user.uid).slice(0, 15);
+  return subCore.computeStatus(acct, plan, now, payments);
 }
 
 async function checkUserSubscriptionGate(req) {
@@ -1358,7 +1375,7 @@ async function checkUserSubscriptionGate(req) {
   if (!user || user.uid === "local-workspace") {
     return { ok: true, user, sub: getOrCreateUserSubscription(user, false) };
   }
-  const sub = getOrCreateUserSubscription(user, false);
+  const sub = await getSubscriptionForRequest(req, user, false);
   return { ok: !sub.locked, user, sub };
 }
 
@@ -5510,101 +5527,59 @@ app.post("/api/auth/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-// Subscription & Weekly bKash / Nagad Payment API (/api/subscription/*)
+// Subscription: 7-day trial, then ৳200/month via bKash Send Money.
+// User submits sender number + TrxID; admin approves/rejects (manual).
 app.get("/api/subscription/status", async (req, res) => {
   res.setHeader("cache-control", "no-store");
   const adminActor = await resolveAdminActor(req);
   const user = await userFromRequest(req);
-  const sub = getOrCreateUserSubscription(user, Boolean(adminActor));
+  const sub = await getSubscriptionForRequest(req, user, Boolean(adminActor));
   res.json({ subscription: sub });
 });
 
 app.post("/api/subscription/pay", express.json({ limit: "16kb" }), async (req, res) => {
-  if (!verifyCookieOrigin(req)) {
-    return res.status(403).json({ error: "Cross-origin request rejected." });
-  }
+  if (!verifyCookieOrigin(req)) return res.status(403).json({ error: "Cross-origin request rejected." });
   if (!checkRateLimitBucket(subPayRateLimits, req, 15, 5 * 60 * 1000)) {
     return res.status(429).json({ error: "অনেকবার চেষ্টা করা হয়েছে। অনুগ্রহ করে কয়েক মিনিট পরে আবার চেষ্টা করুন।" });
   }
   const user = await userFromRequest(req);
   if (!user || !user.uid || user.uid === "local-workspace") {
-    return res.status(401).json({ error: "পেমেন্ট সম্পন্ন করতে আগে লগইন করুন।" });
+    return res.status(401).json({ error: "পেমেন্ট জমা দিতে আগে লগইন করুন।" });
   }
-
-  const b = req.body && typeof req.body === "object" ? req.body : {};
-  const method = String(b.method || "").trim().toLowerCase();
-  if (method !== "bkash" && method !== "nagad") {
-    return res.status(400).json({ error: "বিকাশ (bkash) অথবা নগদ (nagad) সিলেক্ট করুন।" });
-  }
-
-  const senderPhone = String(b.senderPhone || "").replace(/[^0-9]/g, "");
-  if (!/^01[3-9]\d{8}$/.test(senderPhone)) {
-    return res.status(400).json({ error: "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।" });
-  }
-
-  const trxId = String(b.trxId || "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,24}$/.test(trxId)) {
-    return res.status(400).json({ error: "সঠিক Transaction ID (কমপক্ষে ৬ অক্ষরের TrxID) দিন।" });
-  }
-
-  if (subscriptionStore.usedTrxIds.includes(trxId)) {
-    return res.status(409).json({ error: "এই Transaction ID আগেই ব্যবহার করা হয়েছে। নতুন TrxID দিন।" });
-  }
-
-  const plan = getSubscriptionPlanConfig();
-  const amount = Math.floor(Number(b.amount) || 0);
-  if (!Number.isFinite(amount) || amount < plan.weeklyPrice) {
-    return res.status(400).json({ error: `সর্বনিম্ন ৳${plan.weeklyPrice} (১ সপ্তাহ) পেমেন্ট করতে হবে।` });
-  }
-
-  const weeks = Math.max(1, Math.floor(amount / plan.weeklyPrice));
+  const plan = await refreshSubscriptionPlan();
+  const v = subCore.validatePaymentInput(req.body || {}, plan);
+  if (v.error) return res.status(400).json({ error: v.error });
   const now = Date.now();
-  const currentSub = getOrCreateUserSubscription(user, false);
-  let acct = subscriptionStore.accounts[user.uid];
-  if (!acct || typeof acct !== "object") {
-    acct = {
-      uid: user.uid,
-      email: String(user.email || ""),
-      name: String(user.name || ""),
-      trialStartedAt: now,
-      trialEndsAt: now + plan.trialDays * DAY_MS,
-      paidUntil: 0,
-      lastPaymentAt: 0,
-      updatedAt: now
-    };
-    subscriptionStore.accounts[user.uid] = acct;
-  }
-  const baseTime = Math.max(now, Number(acct?.paidUntil) || 0, Number(acct?.trialEndsAt) || 0);
-  const newPaidUntil = baseTime + weeks * 7 * DAY_MS;
-
-  acct.paidUntil = newPaidUntil;
-  acct.lastPaymentAt = now;
-  acct.updatedAt = now;
-  subscriptionStore.usedTrxIds.push(trxId);
-
   const payment = {
-    id: crypto.randomUUID(),
-    uid: user.uid,
-    email: String(user.email || ""),
-    name: String(user.name || currentSub.name || ""),
-    method,
-    senderPhone,
-    trxId,
-    amount,
-    weeks,
-    paidUntil: newPaidUntil,
-    status: "active",
-    createdAt: now
+    uid: user.uid, email: String(user.email || ""), name: String(user.name || ""),
+    method: "bkash", senderPhone: v.senderPhone, trxId: v.trxId,
+    amount: v.amount, months: v.months, status: "pending",
+    paidUntil: 0, createdAt: now, updatedAt: now, reviewedAt: 0
   };
-  subscriptionStore.payments.unshift(payment);
-  if (subscriptionStore.payments.length > 500) {
-    subscriptionStore.payments = subscriptionStore.payments.slice(0, 500);
+  const docId = crypto.createHash("sha256").update("bkash:" + v.trxId).digest("hex");
+  const token = bearerToken(req);
+  let stored = null;
+  if (token && !user.workspaceAuth) {
+    try {
+      await getSubscriptionForRequest(req, user, false); // ensure trial account doc exists
+      stored = await subFirestore().createDoc("subscriptionPayments", docId, payment, token);
+    } catch (err) {
+      if (err.status === 409) return res.status(409).json({ error: "এই Transaction ID আগেই জমা দেওয়া হয়েছে।" });
+      console.warn("subscription payment firestore fallback:", err.message);
+    }
   }
-  saveSubscriptionStore();
-  recordAdminAudit("SUBSCRIPTION_PAID", user.email || user.uid, `${method.toUpperCase()} ৳${amount} (${weeks}w) TrxID:${trxId}`);
-
-  const updatedSub = getOrCreateUserSubscription(user, false);
-  res.status(201).json({ ok: true, payment, subscription: updatedSub });
+  if (!stored) {
+    if (subscriptionStore.payments.some((p) => p.trxId === v.trxId && p.status !== "rejected")) {
+      return res.status(409).json({ error: "এই Transaction ID আগেই জমা দেওয়া হয়েছে।" });
+    }
+    stored = { id: docId, ...payment };
+    subscriptionStore.payments.unshift(stored);
+    subscriptionStore.payments = subscriptionStore.payments.slice(0, 500);
+    saveSubscriptionStore();
+  }
+  recordAdminAudit("SUBSCRIPTION_PAYMENT_PENDING", user.email || user.uid, `BKASH ৳${v.amount} (${v.months}mo) TrxID:${v.trxId}`);
+  const subscription = await getSubscriptionForRequest(req, user, false);
+  res.status(201).json({ ok: true, pending: true, payment: stored, subscription, message: "পেমেন্ট জমা হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে প্রিমিয়াম চালু হবে।" });
 });
 
 // bKash & Nagad Verified Agent Number + Real SMS Auto-Forwarder Webhook Sync (/api/wallet/*)
@@ -6395,7 +6370,7 @@ async function requireAdminMiddleware(req, res, next) {
   next();
 }
 
-app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
+app.get("/api/admin/overview", requireAdminMiddleware, async (req, res) => {
   res.setHeader("cache-control", "no-store");
   purgeExpiredCloudTrash();
   const allFiles = [...cloudFiles.values()];
@@ -6466,14 +6441,30 @@ app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
       uptimeSeconds: Math.floor(process.uptime()),
       metrics: sampleSystemMetrics()
     },
-    subscriptions: (() => {
+    subscriptions: await (async () => {
       const now = Date.now();
-      const accts = Object.values(subscriptionStore.accounts || {}).filter((a) => a && typeof a === "object");
+      let fsPayments = [], fsAccounts = [];
+      const adminToken = bearerToken(req);
+      if (adminToken) {
+        try {
+          const fsx = subFirestore();
+          [fsPayments, fsAccounts] = await Promise.all([
+            fsx.listDocs("subscriptionPayments", adminToken, 200).catch(() => []),
+            fsx.listDocs("subscriptionAccounts", adminToken, 200).catch(() => [])
+          ]);
+        } catch {}
+      }
+      const payById = new Map();
+      for (const p of [...fsPayments, ...(subscriptionStore.payments || [])]) if (p && p.id && !payById.has(p.id)) payById.set(p.id, p);
+      const allPayments = [...payById.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const acctByUid = new Map();
+      for (const a of [...fsAccounts, ...Object.values(subscriptionStore.accounts || {})]) if (a && a.uid && !acctByUid.has(a.uid)) acctByUid.set(a.uid, a);
+      const accts = [...acctByUid.values()];
       const activePaidCount = accts.filter((a) => (Number(a?.paidUntil) || 0) > now).length;
       const activeTrialCount = accts.filter((a) => (Number(a?.paidUntil) || 0) <= now && (Number(a?.trialEndsAt) || 0) > now).length;
       const expiredCount = accts.filter((a) => Math.max(Number(a?.paidUntil) || 0, Number(a?.trialEndsAt) || 0) <= now).length;
-      const totalRevenue = (subscriptionStore.payments || [])
-        .filter((p) => p && p.status !== "revoked")
+      const totalRevenue = allPayments
+        .filter((p) => p && (p.status === "approved" || p.status === "active"))
         .reduce((sum, p) => sum + (Number(p?.amount) || 0), 0);
       return {
         accountsCount: accts.length,
@@ -6481,7 +6472,8 @@ app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
         activeTrialCount,
         expiredCount,
         totalRevenue,
-        payments: subscriptionStore.payments.slice(0, 60),
+        pendingCount: allPayments.filter((p) => p.status === "pending").length,
+        payments: allPayments.slice(0, 60),
         accounts: accts.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 60)
       };
     })(),
@@ -6501,7 +6493,7 @@ app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
   });
 });
 
-app.put("/api/admin/settings", requireAdminMiddleware, express.json({ limit: "32kb" }), (req, res) => {
+app.put("/api/admin/settings", requireAdminMiddleware, express.json({ limit: "32kb" }), async (req, res) => {
   const b = req.body && typeof req.body === "object" ? req.body : {};
   const tone = ["info", "warning", "success"].includes(b.noticeTone) ? b.noticeTone : adminStore.settings.noticeTone;
   adminStore.settings = {
@@ -6516,22 +6508,37 @@ app.put("/api/admin/settings", requireAdminMiddleware, express.json({ limit: "32
     requireAdminMfa: b.requireAdminMfa !== undefined ? Boolean(b.requireAdminMfa) : Boolean(adminStore.settings.requireAdminMfa),
     supportPhone: String(b.supportPhone || "").trim().slice(0, 40),
     supportEmail: String(b.supportEmail || "").trim().slice(0, 120),
-    subscriptionEnabled: b.subscriptionEnabled !== undefined ? Boolean(b.subscriptionEnabled) : adminStore.settings.subscriptionEnabled,
-    subscriptionTrialDays: b.subscriptionTrialDays !== undefined ? Math.max(1, Math.min(30, Number(b.subscriptionTrialDays) || 7)) : adminStore.settings.subscriptionTrialDays,
-    subscriptionWeeklyPrice: b.subscriptionWeeklyPrice !== undefined ? Math.max(1, Math.min(50000, Number(b.subscriptionWeeklyPrice) || 200)) : adminStore.settings.subscriptionWeeklyPrice,
-    subscriptionBkashNumber: b.subscriptionBkashNumber !== undefined ? String(b.subscriptionBkashNumber || "").replace(/[^0-9+]/g, "").slice(0, 20) : adminStore.settings.subscriptionBkashNumber,
-    subscriptionBkashType: ["Personal", "Merchant", "Agent"].includes(b.subscriptionBkashType) ? b.subscriptionBkashType : adminStore.settings.subscriptionBkashType,
-    subscriptionNagadNumber: b.subscriptionNagadNumber !== undefined ? String(b.subscriptionNagadNumber || "").replace(/[^0-9+]/g, "").slice(0, 20) : adminStore.settings.subscriptionNagadNumber,
-    subscriptionNagadType: ["Personal", "Merchant", "Agent"].includes(b.subscriptionNagadType) ? b.subscriptionNagadType : adminStore.settings.subscriptionNagadType
+    subscriptionEnabled: b.subscriptionEnabled !== undefined ? Boolean(b.subscriptionEnabled) : adminStore.settings.subscriptionEnabled !== false,
+    subscriptionTrialDays: b.subscriptionTrialDays !== undefined ? Math.max(1, Math.min(30, Number(b.subscriptionTrialDays) || 7)) : (adminStore.settings.subscriptionTrialDays || 7),
+    subscriptionMonthlyPrice: Math.max(1, Math.min(50000, Number(b.subscriptionMonthlyPrice ?? b.subscriptionWeeklyPrice) || adminStore.settings.subscriptionMonthlyPrice || 200)),
+    subscriptionWeeklyPrice: Math.max(1, Math.min(50000, Number(b.subscriptionMonthlyPrice ?? b.subscriptionWeeklyPrice) || adminStore.settings.subscriptionMonthlyPrice || 200)),
+    subscriptionPeriodDays: 30,
+    subscriptionBkashNumber: String(b.subscriptionBkashNumber ?? adminStore.settings.subscriptionBkashNumber ?? "01626375270").replace(/[^0-9+]/g, "").slice(0, 20) || "01626375270",
+    subscriptionBkashType: ["Personal", "Merchant", "Agent"].includes(b.subscriptionBkashType) ? b.subscriptionBkashType : (adminStore.settings.subscriptionBkashType || "Personal")
   };
+  saveAdminStore();
+  subPlanCache = subCore.normalizePlan({
+    enabled: adminStore.settings.subscriptionEnabled, trialDays: adminStore.settings.subscriptionTrialDays,
+    monthlyPrice: adminStore.settings.subscriptionMonthlyPrice, periodDays: 30,
+    bkashNumber: adminStore.settings.subscriptionBkashNumber, bkashType: adminStore.settings.subscriptionBkashType
+  }, process.env);
+  subPlanCacheAt = Date.now();
+  let persisted = false;
+  const adminToken = bearerToken(req);
+  if (adminToken) {
+    try {
+      await subFirestore().patchDoc("subscriptionSettings", "plan", { ...subPlanCache, weeklyPrice: subPlanCache.monthlyPrice, updatedAt: Date.now() }, adminToken);
+      persisted = true;
+    } catch (err) { console.warn("subscription settings firestore save failed:", err.message); }
+  }
   recordAdminAudit("UPDATE_SITE_SETTINGS", req.adminAuth.actor, "Updated site controls & subscription settings");
-  res.json({ ok: true, settings: adminStore.settings });
+  res.json({ ok: true, settings: adminStore.settings, subscriptionPersisted: persisted });
 });
 
-app.post("/api/admin/subscription/grant", requireAdminMiddleware, express.json({ limit: "16kb" }), (req, res) => {
+app.post("/api/admin/subscription/grant", requireAdminMiddleware, express.json({ limit: "16kb" }), async (req, res) => {
   const b = req.body && typeof req.body === "object" ? req.body : {};
   const uid = String(b.uid || "").trim().slice(0, 128);
-  const days = Math.max(1, Math.min(365, Math.floor(Number(b.days) || 7)));
+  const days = Math.max(1, Math.min(365, Math.floor(Number(b.days) || 30)));
   if (!uid || isForbiddenKey(uid)) return res.status(400).json({ error: "Valid User ID required." });
   const now = Date.now();
   const plan = getSubscriptionPlanConfig();
@@ -6549,10 +6556,21 @@ app.post("/api/admin/subscription/grant", requireAdminMiddleware, express.json({
     };
     subscriptionStore.accounts[uid] = acct;
   }
-  const base = Math.max(now, Number(acct?.paidUntil) || 0, Number(acct?.trialEndsAt) || 0);
+  const base = Math.max(now, Number(acct?.paidUntil) || 0);
   acct.paidUntil = base + days * DAY_MS;
   acct.updatedAt = now;
   saveSubscriptionStore();
+  const adminToken = bearerToken(req);
+  if (adminToken) {
+    try {
+      const fsx = subFirestore();
+      const remote = await fsx.getDoc("subscriptionAccounts", uid, adminToken);
+      const remoteBase = Math.max(now, Number(remote?.paidUntil) || 0);
+      const fields = { uid, email: String(remote?.email || acct.email || ""), name: String(remote?.name || acct.name || ""), trialStartedAt: Number(remote?.trialStartedAt) || acct.trialStartedAt, trialEndsAt: Number(remote?.trialEndsAt) || acct.trialEndsAt, paidUntil: remoteBase + days * DAY_MS, lastPaymentAt: now, createdAt: Number(remote?.createdAt) || now, updatedAt: now };
+      await fsx.patchDoc("subscriptionAccounts", uid, fields, adminToken);
+      acct.paidUntil = fields.paidUntil;
+    } catch (err) { console.warn("subscription grant firestore failed:", err.message); }
+  }
   recordAdminAudit("SUBSCRIPTION_GRANT", req.adminAuth.actor, `Granted +${days} days to ${uid}`);
   res.json({ ok: true, account: acct });
 });
@@ -6630,6 +6648,54 @@ app.post("/api/admin/aliases/reconcile", requireAdminMiddleware, (req, res) => {
   res.json({ ok: true, ...report });
 });
 
+app.post("/api/admin/subscription/review", requireAdminMiddleware, express.json({ limit: "16kb" }), async (req, res) => {
+  const paymentId = String(req.body?.paymentId || "").trim();
+  const action = String(req.body?.action || "").trim().toLowerCase();
+  if (!paymentId || !["approve", "reject"].includes(action)) return res.status(400).json({ error: "paymentId ও action (approve/reject) দিন।" });
+  const plan = await refreshSubscriptionPlan();
+  const now = Date.now();
+  const adminToken = bearerToken(req);
+  let payment = null, acct = null, remote = false;
+  if (adminToken) {
+    try {
+      const fsx = subFirestore();
+      payment = await fsx.getDoc("subscriptionPayments", paymentId, adminToken);
+      if (payment) { acct = await fsx.getDoc("subscriptionAccounts", payment.uid, adminToken); remote = true; }
+    } catch (err) { console.warn("subscription review firestore read failed:", err.message); }
+  }
+  if (!payment) {
+    payment = subscriptionStore.payments.find((p) => p.id === paymentId) || null;
+    if (payment) acct = subscriptionStore.accounts[payment.uid] || null;
+  }
+  if (!payment) return res.status(404).json({ error: "Payment record not found." });
+  if (payment.status !== "pending") return res.status(409).json({ error: "এই পেমেন্ট আগেই যাচাই করা হয়েছে।" });
+  if (!acct) acct = { uid: payment.uid, email: payment.email || "", name: payment.name || "", trialStartedAt: now, trialEndsAt: now, paidUntil: 0, lastPaymentAt: 0, createdAt: now, updatedAt: now };
+  let nextPayment, nextAcct = acct;
+  if (action === "approve") {
+    const out = subCore.approvePayment(acct, payment, plan, now);
+    nextAcct = out.account; nextPayment = out.payment;
+  } else {
+    nextPayment = { ...payment, status: "rejected", reviewedAt: now, updatedAt: now };
+  }
+  if (remote && adminToken) {
+    const fsx = subFirestore();
+    await fsx.patchDoc("subscriptionPayments", paymentId, { status: nextPayment.status, amount: Number(nextPayment.amount) || 0, months: Number(nextPayment.months) || 1, paidUntil: Number(nextPayment.paidUntil) || 0, reviewedAt: now, updatedAt: now }, adminToken);
+    if (action === "approve") {
+      await fsx.patchDoc("subscriptionAccounts", payment.uid, { uid: payment.uid, email: String(nextAcct.email || ""), name: String(nextAcct.name || ""), trialStartedAt: Number(nextAcct.trialStartedAt) || now, trialEndsAt: Number(nextAcct.trialEndsAt) || now, paidUntil: Number(nextAcct.paidUntil) || 0, lastPaymentAt: now, createdAt: Number(nextAcct.createdAt) || now, updatedAt: now }, adminToken);
+    }
+  }
+  const localIdx = subscriptionStore.payments.findIndex((p) => p.id === paymentId);
+  if (localIdx >= 0) subscriptionStore.payments[localIdx] = { ...subscriptionStore.payments[localIdx], ...nextPayment, id: paymentId };
+  else subscriptionStore.payments.unshift({ ...nextPayment, id: paymentId });
+  if (action === "approve") {
+    subscriptionStore.accounts[payment.uid] = { ...nextAcct };
+    if (!subscriptionStore.usedTrxIds.includes(payment.trxId)) subscriptionStore.usedTrxIds.push(payment.trxId);
+  }
+  saveSubscriptionStore();
+  recordAdminAudit(action === "approve" ? "SUBSCRIPTION_APPROVED" : "SUBSCRIPTION_REJECTED", req.adminAuth.actor, `${payment.trxId} (${payment.uid})`);
+  res.json({ ok: true, payment: { ...nextPayment, id: paymentId }, account: nextAcct });
+});
+
 app.post("/api/admin/subscription/revoke", requireAdminMiddleware, express.json({ limit: "16kb" }), (req, res) => {
   const paymentId = String(req.body?.paymentId || "").trim();
   const payment = subscriptionStore.payments.find((p) => p.id === paymentId);
@@ -6637,7 +6703,7 @@ app.post("/api/admin/subscription/revoke", requireAdminMiddleware, express.json(
   payment.status = "revoked";
   const acct = subscriptionStore.accounts[payment.uid];
   if (acct) {
-    const deductMs = (Number(payment.weeks) || 1) * 7 * DAY_MS;
+    const deductMs = (Number(payment.months ?? payment.weeks) || 1) * 30 * DAY_MS;
     acct.paidUntil = Math.max(0, (Number(acct.paidUntil) || 0) - deductMs);
     if (acct.paidUntil <= Date.now()) acct.paidUntil = 0;
     acct.updatedAt = Date.now();

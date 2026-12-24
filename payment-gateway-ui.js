@@ -90,7 +90,7 @@
   function renderGatewaySummary() {
     const provider = getSelectedProvider();
     const weeksSel = $id("pg-weeks-select");
-    const weeklyPrice = Number(hostBridge?.getSubscriptionState?.()?.plan?.weeklyPrice) || 200;
+    const weeklyPrice = Number(hostBridge?.getSubscriptionState?.()?.plan?.monthlyPrice || hostBridge?.getSubscriptionState?.()?.plan?.weeklyPrice) || 200;
 
     if (currentCheckoutContext.orderType === "subscription") {
       const weeks = Math.max(1, Number(weeksSel?.value) || 1);
@@ -104,7 +104,7 @@
         [1, 2, 4].forEach((w) => {
           const opt = document.createElement("option");
           opt.value = String(w);
-          opt.textContent = `${w} সপ্তাহ (${w * 7} দিন) — ${fmtBdt(w * weeklyPrice)}`;
+          opt.textContent = `${w} মাস (${w * 30} দিন) — ${fmtBdt(w * weeklyPrice)}`;
           weeksSel.appendChild(opt);
         });
         if (["1", "2", "4"].includes(cur)) weeksSel.value = cur;
@@ -746,7 +746,7 @@
         mode: "gateway",
         orderType: "subscription",
         itemTitle: "Sera Business Hub Pro",
-        amount: Number(hostBridge?.getSubscriptionState?.()?.plan?.weeklyPrice) || 200,
+        amount: Number(hostBridge?.getSubscriptionState?.()?.plan?.monthlyPrice || hostBridge?.getSubscriptionState?.()?.plan?.weeklyPrice) || 200,
         weeks: 1,
         quantity: 1,
         sourceRefId: "",
