@@ -3994,7 +3994,7 @@ async function resolveAuthenticatedEntry(user,seq){
   }).catch(()=>{});
  }
  if(parsedLoc.page==="admin"){
-  await adminAccessReady;
+  await raceTimeout(adminAccessReady,4000);
  }
  if(seq!==entryResolveSeq||currentUser!==user)return;
  if(chosen==="studio"||chosen==="grocery"){
@@ -4062,7 +4062,7 @@ const handleAuthState=user=>{
     loadSubscriptionStatus();
     loadAccountSecurity();
     if(activePageId==="online-products")loadOnlineProducts("all");
-    resolveAuthenticatedEntry(user,seq);
+    resolveAuthenticatedEntry(user,seq).catch(()=>dismissBootLoader());
   }else{
     dataLoadGeneration++; if(dataRetryTimer){clearTimeout(dataRetryTimer);dataRetryTimer=null;}
     authMode="none";
@@ -6692,7 +6692,7 @@ function addCanvasFitToPage(pdf,canvas,pageWmm,pageHmm){
  if(imgH>pageHmm){imgH=pageHmm;imgW=(canvas.width*imgH)/canvas.height}
  pdf.addImage(canvas.toDataURL("image/png"),"PNG",(pageWmm-imgW)/2,0,imgW,imgH,undefined,"FAST");
 }
-function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
+function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[],colWidths=null}){
  const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;const ctx=canvas.getContext("2d");ctx.scale(2,2);
  ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif";
  ctx.fillStyle="#000";ctx.font="800 26px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
@@ -6700,11 +6700,11 @@ function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
  ctx.fillStyle="#1d4ed8";ctx.fillRect(44,92,706,3);
  let y=120;ctx.font="800 16px"+font;ctx.fillStyle="#000";
  summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=26});
- y+=8;const colW=706/headers.length;
+ y+=8;const widths=colWidths&&colWidths.length===headers.length?colWidths.map(w=>706*w/100):headers.map(()=>706/headers.length);const colX=widths.map((w,i)=>44+widths.slice(0,i).reduce((a,b)=>a+b,0));
  ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
- headers.forEach((h,i)=>ctx.fillText(String(h),50+i*colW,y+25,colW-12));y+=38;
+ headers.forEach((h,i)=>ctx.fillText(String(h),colX[i]+6,y+25,widths[i]-12));y+=38;
  ctx.font="700 14px"+font;
- rows.slice(0,26).forEach((row,r)=>{const lines=row.map(c=>String(c).split("\n"));const rowH=Math.max(34,Math.max(...lines.map(x=>x.length))*22+12);ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,rowH);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,rowH);ctx.fillStyle="#000";lines.forEach((cell,i)=>cell.forEach((line,li)=>ctx.fillText(line,50+i*colW,y+23+li*22,colW-12)));y+=rowH});
+ rows.slice(0,26).forEach((row,r)=>{const lines=row.map(c=>String(c).split("\n"));const rowH=Math.max(34,Math.max(...lines.map(x=>x.length))*22+12);ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,rowH);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,rowH);ctx.fillStyle="#000";lines.forEach((cell,i)=>cell.forEach((line,li)=>ctx.fillText(line,colX[i]+6,y+23+li*22,widths[i]-12)));y+=rowH});
  if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
  return canvas;
 }
@@ -6722,8 +6722,8 @@ async function exportDuePdf(singleAccKey=""){
   ?["#",t("dueReceiptNo"),t("date"),t("type"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueRunningBal")]
   :["#",t("customerName"),t("mobile"),t("dueEntryDates"),t("status"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueCurrentBalance")];
  const sandbox=document.createElement("div");
- sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:794px;padding:34px;box-sizing:border-box;font-family:'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;color:#000;font-weight:700;";
- const colWidths=acc?[5,18,16,14,16,16,15]:[4,15,13,20,8,14,13,13];
+ sandbox.style.cssText=`position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:${acc?794:1123}px;padding:34px;box-sizing:border-box;font-family:'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;color:#000;font-weight:700;`;
+ const colWidths=acc?[5,18,16,14,16,16,15]:[4,14,12,26,8,12,12,12];
  const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 6px;font-size:14px;line-height:1.45;font-weight:700;color:#000;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(c).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("");
  sandbox.innerHTML=`
   <div style="border-bottom:3px solid #1d4ed8;padding-bottom:10px;margin-bottom:14px;">
@@ -6743,16 +6743,16 @@ async function exportDuePdf(singleAccKey=""){
  try{
   if(document.fonts?.ready)await document.fonts.ready;
   if(!jsPDF||typeof window.html2canvas!=="function"){
-   const canvas=drawTableReportCanvas({shopName:shop.shopName,title,headers,rows,summaryLines:[`${t("dueTotalOutstanding")}: ${formatPdfMoney(acc?acc.balance:sum.totalOutstanding)}`,`${t("dueTotalCredit")}: ${formatPdfMoney(acc?acc.totalDue:sum.totalDue)} · ${t("dueTotalCollected")}: ${formatPdfMoney(acc?acc.totalPaid:sum.totalPaid)}`]});
+   const canvas=drawTableReportCanvas({shopName:shop.shopName,title,headers,rows,summaryLines:[`${t("dueTotalOutstanding")}: ${formatPdfMoney(acc?acc.balance:sum.totalOutstanding)}`,`${t("dueTotalCredit")}: ${formatPdfMoney(acc?acc.totalDue:sum.totalDue)} · ${t("dueTotalCollected")}: ${formatPdfMoney(acc?acc.totalPaid:sum.totalPaid)}`],colWidths});
    const safeName2=acc?acc.name.replace(/[^\w\u0980-\u09FF-]+/g,"_"):"All";
    downloadBlobFile(canvasPagesToPdfBlob([canvas]),"application/pdf",`Due_Ledger_${safeName2}_${new Date().toISOString().slice(0,10)}.pdf`);
    showToast(language==="en"?"PDF report downloaded":"PDF রিপোর্ট ডাউনলোড হয়েছে","success");
    return;
   }
-  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const pdf=new jsPDF({orientation:acc?"portrait":"landscape",unit:"mm",format:"a4"});
   if(typeof window.html2canvas==="function"){
-   const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,width:794,windowWidth:794});
-   addCanvasFitToPage(pdf,canvas,210,297);
+   const pw=acc?794:1123;const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,width:pw,windowWidth:pw});
+   addCanvasFitToPage(pdf,canvas,acc?210:297,acc?297:210);
   }else if(typeof pdf.autoTable==="function"){
    pdf.text(title,14,16);
    pdf.autoTable({head:[headers],body:rows,startY:22});
@@ -7491,6 +7491,8 @@ if(isCustomerMode()){
  showPage(initialLocInfo.page&&$("page-"+initialLocInfo.page)?initialLocInfo.page:"dashboard");
 }
 setTimeout(()=>{if(!authInitialSettled)return;dismissBootLoader();},350);
+// Hard watchdog: splash must never stick on reload (slow auth/cache).
+setTimeout(()=>dismissBootLoader(),9000);
 
 function applyGlobalSearch(rawQuery){
  activeGlobalSearchQuery=String(rawQuery||"").trim();

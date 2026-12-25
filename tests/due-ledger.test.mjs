@@ -171,4 +171,6 @@ test("Every due/sales entry date is clear and Due Ledger has All + per-customer 
   assert.match(script, /t\("dueEntryDates"\),t\("status"\)/);
   assert.match(script, /formatPdfDate\(e\.paidAt\|\|e\.createdAt/);
   assert.match(style, /\.entry-date\{[^}]*font-weight:800/);
+  assert.match(script, /orientation:acc\?"portrait":"landscape"/);
+  assert.match(script, /\[4,14,12,26,8,12,12,12\]/);
 });

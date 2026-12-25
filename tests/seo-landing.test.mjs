@@ -39,7 +39,7 @@ ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(sw.includes('"./landing.html"') && sw.includes("sera-business-hub-v122"), "sw landing + version bump");
+ok(sw.includes('"./landing.html"') && sw.includes("sera-business-hub-v123"), "sw landing + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));
@@ -80,7 +80,7 @@ ok(toolsTs.includes("AI স্মার্ট ফটো ও আউটফিট �
 console.log("seo-landing audit checks passed");
 // PDF fit-to-page: fixed table layout so right column never cropped
 ok((scriptJs.match(/table-layout:fixed/g)||[]).length>=2, "due + monthly PDF tables fixed layout");
-ok(scriptJs.includes("colWidths=acc?[5,18,16,14,16,16,15]:[4,15,13,20,8,14,13,13]"), "due PDF column widths sum to page");
+ok(scriptJs.includes("colWidths=acc?[5,18,16,14,16,16,15]:[4,14,12,26,8,12,12,12]"), "due PDF column widths sum to page");
 ok(scriptJs.includes("addCanvasFitToPage") && !scriptJs.includes("Math.min(297"), "PDF image fit-to-page preserving aspect");
 ok(scriptJs.includes("overflow-wrap:anywhere"), "PDF cells wrap inside page width");
 console.log("seo-landing pdf-fit checks passed");

@@ -23,4 +23,8 @@
     btn.addEventListener("click", function () { location.reload(); });
     card.appendChild(msg); card.appendChild(btn);
   }, 12000);
+  setTimeout(function () {
+    var el = document.getElementById("app-boot-loader");
+    if (el && !el.classList.contains("is-done")) { el.classList.add("is-done"); setTimeout(function(){ el.hidden = true; }, 450); }
+  }, 10000);
 })();
