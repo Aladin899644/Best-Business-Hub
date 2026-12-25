@@ -78,3 +78,9 @@ ok(scriptJs.includes("canvasPagesToPdfBlob") && scriptJs.includes("ensurePdfLibs
 const toolsTs = read("src/data/tools.ts");
 ok(toolsTs.includes("AI স্মার্ট ফটো ও আউটফিট স্টুডিও") && toolsTs.includes('targetModule: "ai-studio"'), "AI outfit studio in tool list");
 console.log("seo-landing audit checks passed");
+// PDF fit-to-page: fixed table layout so right column never cropped
+ok((scriptJs.match(/table-layout:fixed/g)||[]).length>=2, "due + monthly PDF tables fixed layout");
+ok(scriptJs.includes("colWidths=[5,20,16,9,17,17,16]"), "due PDF column widths sum to page");
+ok(scriptJs.includes("addCanvasFitToPage") && !scriptJs.includes("Math.min(297"), "PDF image fit-to-page preserving aspect");
+ok(scriptJs.includes("overflow-wrap:anywhere"), "PDF cells wrap inside page width");
+console.log("seo-landing pdf-fit checks passed");

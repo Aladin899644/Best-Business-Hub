@@ -6679,6 +6679,12 @@ function canvasPagesToPdfBlob(canvases,pageWmm=210,pageHmm=297){
  push(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF`);
  return new Blob(chunks,{type:"application/pdf"});
 }
+function addCanvasFitToPage(pdf,canvas,pageWmm,pageHmm){
+ // Fit whole canvas inside page preserving aspect ratio (never crop right edge)
+ let imgW=pageWmm,imgH=(canvas.height*imgW)/canvas.width;
+ if(imgH>pageHmm){imgH=pageHmm;imgW=(canvas.width*imgH)/canvas.height}
+ pdf.addImage(canvas.toDataURL("image/png"),"PNG",(pageWmm-imgW)/2,0,imgW,imgH,undefined,"FAST");
+}
 function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
  const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;const ctx=canvas.getContext("2d");ctx.scale(2,2);
  ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif";
@@ -6689,9 +6695,9 @@ function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
  summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=26});
  y+=8;const colW=706/headers.length;
  ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
- headers.forEach((h,i)=>ctx.fillText(String(h).slice(0,16),50+i*colW,y+25));y+=38;
+ headers.forEach((h,i)=>ctx.fillText(String(h),50+i*colW,y+25,colW-12));y+=38;
  ctx.font="700 14px"+font;
- rows.slice(0,26).forEach((row,r)=>{ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,34);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);ctx.fillStyle="#000";row.forEach((c,i)=>ctx.fillText(String(c).slice(0,18),50+i*colW,y+23));y+=34});
+ rows.slice(0,26).forEach((row,r)=>{ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,34);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);ctx.fillStyle="#000";row.forEach((c,i)=>ctx.fillText(String(c),50+i*colW,y+23,colW-12));y+=34});
  if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
  return canvas;
 }
@@ -6710,7 +6716,8 @@ async function exportDuePdf(singleAccKey=""){
   :["#",t("customerName"),t("mobile"),t("status"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueCurrentBalance")];
  const sandbox=document.createElement("div");
  sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:794px;padding:34px;box-sizing:border-box;font-family:'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;color:#000;font-weight:700;";
- const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 8px;font-size:14.5px;line-height:1.45;font-weight:700;color:#000;">${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
+ const colWidths=[5,20,16,9,17,17,16];
+ const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 6px;font-size:14px;line-height:1.45;font-weight:700;color:#000;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
  sandbox.innerHTML=`
   <div style="border-bottom:3px solid #1d4ed8;padding-bottom:10px;margin-bottom:14px;">
    <h2 style="margin:0;color:#000;font-size:26px;font-weight:800;">${escapeHtml(shop.shopName)}</h2>
@@ -6721,8 +6728,8 @@ async function exportDuePdf(singleAccKey=""){
    <div style="flex:1;padding:10px 12px;background:#fff7ed;border:1.5px solid #9a3412;border-radius:8px;">${escapeHtml(t("dueTotalCredit"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalDue:sum.totalDue))}</strong></div>
    <div style="flex:1;padding:10px 12px;background:#ecfdf5;border:1.5px solid #065f46;border-radius:8px;">${escapeHtml(t("dueTotalCollected"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalPaid:sum.totalPaid))}</strong></div>
   </div>
-  <table style="width:100%;border-collapse:collapse;">
-   <thead><tr>${headers.map(h=>`<th style="border:1.5px solid #0b3d91;background:#0b3d91;color:#fff;padding:10px 8px;font-size:14.5px;font-weight:800;line-height:1.4;text-align:left;">${escapeHtml(h)}</th>`).join("")}</tr></thead>
+  <table style="width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>${colWidths.map(w=>`<col style="width:${w}%">`).join("")}</colgroup>
+   <thead><tr>${headers.map(h=>`<th style="border:1.5px solid #0b3d91;background:#0b3d91;color:#fff;padding:10px 6px;font-size:13.5px;font-weight:800;line-height:1.4;text-align:left;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(h)}</th>`).join("")}</tr></thead>
    <tbody>${tableRows||`<tr><td colspan="7" style="text-align:center;padding:16px;border:1.5px solid #64748b;font-size:16px;font-weight:800;color:#000;">${escapeHtml(t("noDues"))}</td></tr>`}</tbody>
   </table>`;
  document.body.appendChild(sandbox);
@@ -6737,9 +6744,8 @@ async function exportDuePdf(singleAccKey=""){
   }
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   if(typeof window.html2canvas==="function"){
-   const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
-   const imgW=210,imgH=Math.min(297,(canvas.height*imgW)/canvas.width);
-   pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,imgW,imgH,undefined,"FAST");
+   const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,width:794,windowWidth:794});
+   addCanvasFitToPage(pdf,canvas,210,297);
   }else if(typeof pdf.autoTable==="function"){
    pdf.text(title,14,16);
    pdf.autoTable({head:[headers],body:rows,startY:22});
@@ -6757,9 +6763,8 @@ async function downloadDueReceiptPdf(){
  try{
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a5"});
   if(typeof window.html2canvas==="function"){
-   const canvas=await window.html2canvas(paper,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
-   const imgW=148,imgH=Math.min(210,(canvas.height*imgW)/canvas.width);
-   pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,imgW,imgH,undefined,"FAST");
+   const canvas=await window.html2canvas(paper,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,onclone:doc=>{const el=doc.getElementById("due-receipt-paper");if(el){el.style.width="559px";el.style.maxWidth="559px";el.style.boxSizing="border-box";el.style.overflowWrap="anywhere"}}});
+   addCanvasFitToPage(pdf,canvas,148,210);
   }
   const rc=activeDueReceiptCtx?.receiptNo||"receipt";
   pdf.save(`${rc}.pdf`);
@@ -7548,14 +7553,17 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
  top.appendChild(header);
 
  const table=document.createElement("table");
- table.style.cssText="width:100%;border-collapse:collapse;font-size:15px;font-weight:700;color:#000;";
+ table.style.cssText="width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;font-weight:700;color:#000;";
+ const colgroup=document.createElement("colgroup");
+ [5,24,14,15,14,14,14].forEach(w=>{const col=document.createElement("col");col.style.width=w+"%";colgroup.appendChild(col)});
+ table.appendChild(colgroup);
  const thead=document.createElement("thead");
  const headRow=document.createElement("tr");
  headRow.style.cssText="background:#0b3d91;color:#ffffff;font-size:15px;";
  ["#",t("productName"),t("date"),t("pdfPaymentMethod"),t("buyPrice"),t("sellPrice"),t("monthlyProfit")==="মাসিক মোট লাভ"?"লাভ":"Profit"].forEach((label,idx)=>{
   const th=document.createElement("th");
   th.textContent=label;
-  th.style.cssText=`padding:11px 10px;border:1.5px solid #0b3d91;font-weight:800;line-height:1.4;text-align:${idx>=4?"right":idx===0?"center":"left"};`;
+  th.style.cssText=`padding:11px 6px;border:1.5px solid #0b3d91;font-weight:800;line-height:1.4;overflow-wrap:anywhere;word-break:break-word;text-align:${idx>=4?"right":idx===0?"center":"left"};`;
   headRow.appendChild(th);
  });
  thead.appendChild(headRow);
@@ -7577,7 +7585,7 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
    row.forEach((cell,cIdx)=>{
     const td=document.createElement("td");
     td.textContent=cell;
-    td.style.cssText=`padding:10px;border:1.5px solid #64748b;color:#000;font-weight:700;line-height:1.45;word-break:break-word;text-align:${cIdx>=4?"right":cIdx===0?"center":"left"};`;
+    td.style.cssText=`padding:10px 6px;border:1.5px solid #64748b;color:#000;font-weight:700;line-height:1.45;overflow-wrap:anywhere;word-break:break-word;text-align:${cIdx>=4?"right":cIdx===0?"center":"left"};`;
     tr.appendChild(td);
    });
    tbody.appendChild(tr);
@@ -7629,7 +7637,7 @@ function renderReportPageCanvasFallback({title,businessName,userLabel,dateLabel,
  const headers=["#",t("productName"),t("date"),t("pdfPaymentMethod"),t("buyPrice"),t("sellPrice"),language==="en"?"Profit":"লাভ"];
  ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);
  ctx.fillStyle="#ffffff";ctx.font="800 15px"+font;
- headers.forEach((h,i)=>ctx.fillText(h,colX[i]+6,y+25));
+ headers.forEach((h,i)=>ctx.fillText(h,colX[i]+6,y+25,colX[i+1]-colX[i]-12));
  y+=38;
  ctx.font="700 15px"+font;
  if(!rows.length){
@@ -7642,7 +7650,7 @@ function renderReportPageCanvasFallback({title,businessName,userLabel,dateLabel,
    ctx.fillRect(44,y,706,34);
    ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);
    ctx.fillStyle="#000";
-   row.forEach((cell,cIdx)=>ctx.fillText(String(cell).slice(0,20),colX[cIdx]+6,y+23));
+   row.forEach((cell,cIdx)=>ctx.fillText(String(cell),colX[cIdx]+6,y+23,colX[cIdx+1]-colX[cIdx]-12));
    y+=34;
   });
  }
@@ -7693,15 +7701,13 @@ downloadPdfBtn.addEventListener("click",async()=>{
    if(typeof window.html2canvas==="function"){
     const pageEl=buildReportPageElement(options);
     sandbox.replaceChildren(pageEl);
-    canvas=await window.html2canvas(pageEl,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
+    canvas=await window.html2canvas(pageEl,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,width:794,windowWidth:794});
    }else{
     canvas=renderReportPageCanvasFallback(options);
    }
    if(!pdf){fallbackCanvases.push(canvas);continue}
    if(i>0)pdf.addPage();
-   const pageWidth=210,pageHeight=297;
-   const imgHeight=Math.min(pageHeight,(canvas.height*pageWidth)/canvas.width);
-   pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,pageWidth,imgHeight,undefined,"FAST");
+   addCanvasFitToPage(pdf,canvas,210,297);
   }
   const now=new Date(),month=now.getMonth()+1,year=now.getFullYear();
   const filename=language==="bn"
