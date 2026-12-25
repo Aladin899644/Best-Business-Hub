@@ -334,15 +334,15 @@ export const TOOL_ITEMS: ToolItem[] = [
   },
   {
     id: "photo-bg-editor",
-    title: "Photo Background Editor",
-    shortDesc: "সাদা, আকাশী বা যেকোনো রঙিন ব্যাকগ্রাউন্ড সহ পাসপোর্ট ছবি তৈরি করুন।",
+    title: "AI স্মার্ট ফটো ও আউটফিট স্টুডিও",
+    shortDesc: "AI দিয়ে ব্যাকগ্রাউন্ড, পোশাক/আউটফিট ও স্টুডিও লুক বদলান, My QR দিয়ে ছবি নিন।",
     category: "ফটো ও প্রিন্ট",
-    commandCategory: "photo-studio",
+    commandCategory: "ai-studio",
     iconName: "Sparkles",
     actionType: "module",
-    targetModule: "photo-studio",
+    targetModule: "ai-studio",
     isExpandable: true,
-    keywords: ["background", "remove bg", "ব্যাকগ্রাউন্ড"]
+    keywords: ["ai", "smart", "outfit", "background", "remove bg", "আউটফিট", "স্মার্ট", "ব্যাকগ্রাউন্ড", "পোশাক", "my qr"]
   },
   {
     id: "passport-photo-maker",

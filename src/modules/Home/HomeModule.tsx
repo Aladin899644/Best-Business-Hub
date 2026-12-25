@@ -164,6 +164,13 @@ export default function HomeModule() {
 
   // Load saved auto-discovered portals & trigger silent refresh if older than 6 hours
   useEffect(() => {
+    if (window.location.hash === "#application-portals") {
+      const t = setTimeout(() => document.getElementById("application-portals")?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetch("/api/hub/application-portals")
       .then((r) => (r.ok ? r.json() : null))
@@ -488,7 +495,7 @@ export default function HomeModule() {
         )}
       </section>
 
-      <section className="space-y-4">
+      <section id="application-portals" className="space-y-4 scroll-mt-24">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">

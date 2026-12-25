@@ -6642,9 +6642,62 @@ function exportDueExcel(){
  const xls=eng.buildExcelHtml(sum.accounts,sum.accounts.flatMap(a=>a.chronologicalEntries||[]),{shopName:shop.shopName,lang:language,generatedAt:formatDate(new Date().toISOString())});
  downloadBlobFile(xls,"application/vnd.ms-excel;charset=utf-8;",`due_ledger_${new Date().toISOString().slice(0,10)}.xls`);
 }
+
+// PDF libraries load from CDN; if blocked/offline, retry alternate CDNs, then
+// fall back to a built-in canvas->PDF writer so reports always download.
+function loadScriptOnce(src){return new Promise((res,rej)=>{const el=document.createElement("script");el.src=src;el.async=true;const to=setTimeout(()=>{el.remove();rej(new Error("timeout"))},8000);el.onload=()=>{clearTimeout(to);res()};el.onerror=()=>{clearTimeout(to);el.remove();rej(new Error("load"))};document.head.appendChild(el)})}
+async function ensurePdfLibs(){
+ if(window.jspdf?.jsPDF&&window.html2canvas)return true;
+ const urls=[["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js","https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"],["https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js","https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"]];
+ for(const group of urls){for(const u of group){try{await loadScriptOnce(u);break}catch{}}}
+ return !!(window.jspdf?.jsPDF);
+}
+function canvasPagesToPdfBlob(canvases,pageWmm=210,pageHmm=297){
+ const enc=new TextEncoder();const chunks=[];let len=0;const offsets=[];
+ const push=x=>{const b=typeof x==="string"?enc.encode(x):x;chunks.push(b);len+=b.length};
+ const obj=(n,body)=>{offsets[n]=len;push(`${n} 0 obj\n`);if(typeof body==="function")body();else push(body);push("\nendobj\n")};
+ push("%PDF-1.4\n");
+ const pageIds=canvases.map((_,i)=>4+i*3);
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,`<< /Type /Pages /Kids [${pageIds.map(id=>id+" 0 R").join(" ")}] /Count ${canvases.length} >>`);
+ obj(3,"<< /Producer (Sera Business Hub) >>");
+ canvases.forEach((canvas,i)=>{
+  const pageId=pageIds[i],imgId=pageId+1,contentId=pageId+2;
+  const dataUrl=canvas.toDataURL("image/jpeg",0.92);
+  const bin=atob(dataUrl.split(",")[1]);const img=new Uint8Array(bin.length);
+  for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);
+  const wPt=(pageWmm*72/25.4).toFixed(2),hPt=(pageHmm*72/25.4).toFixed(2);
+  const imgH=Math.min(+hPt,(canvas.height*+wPt)/canvas.width).toFixed(2);
+  obj(pageId,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+  obj(imgId,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);push(img);push("\nendstream")});
+  const content=`q ${wPt} 0 0 ${imgH} 0 ${(hPt-imgH).toFixed(2)} cm /Im${i} Do Q`;
+  obj(contentId,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+ });
+ const xref=len;const total=4+canvases.length*3;
+ push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+ for(let n=1;n<total;n++)push(String(offsets[n]).padStart(10,"0")+" 00000 n \n");
+ push(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ return new Blob(chunks,{type:"application/pdf"});
+}
+function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
+ const canvas=document.createElement("canvas");canvas.width=794;canvas.height=1123;const ctx=canvas.getContext("2d");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali',Arial,sans-serif";
+ ctx.fillStyle="#1e3a8a";ctx.font="bold 22px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
+ ctx.fillStyle="#475569";ctx.font="13px"+font;ctx.fillText(title,44,78);
+ ctx.fillStyle="#1d4ed8";ctx.fillRect(44,92,706,3);
+ let y=118;ctx.font="13px"+font;ctx.fillStyle="#0f172a";
+ summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=22});
+ y+=8;const colW=706/headers.length;
+ ctx.fillStyle="#1d4ed8";ctx.fillRect(44,y,706,32);ctx.fillStyle="#fff";ctx.font="bold 11px"+font;
+ headers.forEach((h,i)=>ctx.fillText(String(h).slice(0,18),50+i*colW,y+21));y+=32;
+ ctx.font="11px"+font;
+ rows.slice(0,34).forEach((row,r)=>{ctx.fillStyle=r%2?"#f8fafc":"#fff";ctx.fillRect(44,y,706,28);ctx.strokeStyle="#cbd5e1";ctx.strokeRect(44,y,706,28);ctx.fillStyle="#111a2e";row.forEach((c,i)=>ctx.fillText(String(c).slice(0,20),50+i*colW,y+19));y+=28});
+ if(!rows.length){ctx.fillStyle="#64748b";ctx.fillText(t("noDues"),50,y+20)}
+ return canvas;
+}
 async function exportDuePdf(singleAccKey=""){
+ await ensurePdfLibs();
  const {jsPDF}=window.jspdf||{};
- if(!jsPDF){showToast(t("pdfError")+"jsPDF unavailable","error");return}
  const shop=getDueShopMeta();
  const sum=getDueLedgerSummary();
  const acc=singleAccKey?findDueAccountByKeyOrName(singleAccKey):null;
@@ -6675,6 +6728,13 @@ async function exportDuePdf(singleAccKey=""){
  document.body.appendChild(sandbox);
  try{
   if(document.fonts?.ready)await document.fonts.ready;
+  if(!jsPDF||typeof window.html2canvas!=="function"){
+   const canvas=drawTableReportCanvas({shopName:shop.shopName,title,headers,rows,summaryLines:[`${t("dueTotalOutstanding")}: ${formatPdfMoney(acc?acc.balance:sum.totalOutstanding)}`,`${t("dueTotalCredit")}: ${formatPdfMoney(acc?acc.totalDue:sum.totalDue)} · ${t("dueTotalCollected")}: ${formatPdfMoney(acc?acc.totalPaid:sum.totalPaid)}`]});
+   const safeName2=acc?acc.name.replace(/[^\w\u0980-\u09FF-]+/g,"_"):"All";
+   downloadBlobFile(canvasPagesToPdfBlob([canvas]),"application/pdf",`Due_Ledger_${safeName2}_${new Date().toISOString().slice(0,10)}.pdf`);
+   showToast(language==="en"?"PDF report downloaded":"PDF রিপোর্ট ডাউনলোড হয়েছে","success");
+   return;
+  }
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   if(typeof window.html2canvas==="function"){
    const canvas=await window.html2canvas(sandbox,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
@@ -6691,6 +6751,7 @@ async function exportDuePdf(singleAccKey=""){
 }
 async function downloadDueReceiptPdf(){
  const paper=$("due-receipt-paper");
+ await ensurePdfLibs();
  const {jsPDF}=window.jspdf||{};
  if(!paper||!jsPDF){window.print();return}
  try{
@@ -7600,8 +7661,8 @@ function renderReportPageCanvasFallback({title,businessName,userLabel,dateLabel,
 
 downloadPdfBtn.addEventListener("click",async()=>{
  if(!requireLogin())return;
+ await ensurePdfLibs();
  const {jsPDF}=window.jspdf||{};
- if(!jsPDF){alert(t("pdfError")+"jsPDF unavailable");return}
  downloadPdfBtn.disabled=true;
  const sandbox=document.createElement("div");
  sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;";
@@ -7620,7 +7681,8 @@ downloadPdfBtn.addEventListener("click",async()=>{
    chunks.push(rows.slice(0,firstPageSize));
    for(let idx=firstPageSize;idx<rows.length;idx+=otherPageSize)chunks.push(rows.slice(idx,idx+otherPageSize));
   }
-  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const pdf=jsPDF?new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}):null;
+  const fallbackCanvases=[];
   const title=t("pdfTitle");
   const businessName=$("business-name")?.value.trim()||"";
   const userLabel=currentUser.displayName||currentUser.email||"";
@@ -7635,6 +7697,7 @@ downloadPdfBtn.addEventListener("click",async()=>{
    }else{
     canvas=renderReportPageCanvasFallback(options);
    }
+   if(!pdf){fallbackCanvases.push(canvas);continue}
    if(i>0)pdf.addPage();
    const pageWidth=210,pageHeight=297;
    const imgHeight=Math.min(pageHeight,(canvas.height*pageWidth)/canvas.width);
@@ -7644,7 +7707,8 @@ downloadPdfBtn.addEventListener("click",async()=>{
   const filename=language==="bn"
    ?`মাসিক_রিপোর্ট_${formatPdfNumber(month)}_${formatPdfNumber(year)}.pdf`
    :`Monthly_Report_${month}_${year}.pdf`;
-  pdf.save(filename);
+  if(pdf)pdf.save(filename);
+  else downloadBlobFile(canvasPagesToPdfBlob(fallbackCanvases),"application/pdf",filename);
  }catch(err){
   alert(t("pdfError")+(err?.message||err));
  }finally{
