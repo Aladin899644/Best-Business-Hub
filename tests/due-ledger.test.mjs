@@ -156,3 +156,19 @@ test("firebase-blueprint.json and firestore.rules stay synced for dueLedger", ()
   assert.match(rules, /existing\(\)\.uid == request\.auth\.uid/);
   assert.match(rules, /incoming\(\)\.createdAt == existing\(\)\.createdAt/);
 });
+
+test("Every due/sales entry date is clear and Due Ledger has All + per-customer PDF", () => {
+  const script = fs.readFileSync("script.js", "utf8");
+  const index = fs.readFileSync("index.html", "utf8");
+  const style = fs.readFileSync("style.css", "utf8");
+  assert.match(index, /id="due-export-pdf"[^>]*>.*সব কাস্টমার PDF/s);
+  assert.match(script, /dueCustomerPdf:"কাস্টমার PDF"/);
+  assert.match(script, /class="small-btn due-customer-pdf-btn" data-key=/);
+  assert.match(script, /due-customer-pdf-btn[\s\S]*exportDuePdf\(dueCustomerPdf\.dataset\.key\)/);
+  assert.match(script, /dueEntryDates:"প্রতিটি এন্ট্রির তারিখ"/);
+  assert.match(script, /acc\.chronologicalEntries\|\|\[\]\)\.map\(e=>`<span class="entry-date"/);
+  assert.match(script, /class="entry-date"><i class="fa-regular fa-calendar-days"><\/i> \$\{escapeHtml\(formatDate\(s\.date/);
+  assert.match(script, /t\("dueEntryDates"\),t\("status"\)/);
+  assert.match(script, /formatPdfDate\(e\.paidAt\|\|e\.createdAt/);
+  assert.match(style, /\.entry-date\{[^}]*font-weight:800/);
+});

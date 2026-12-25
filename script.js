@@ -873,7 +873,10 @@ Object.assign(translations.bn,{
  dueFilterUnpaid:"বাকি আছে",
  dueFilterPaid:"পরিশোধিত",
  duePeriod30d:"গত ৩০ দিন",
- dueExportPdf:"PDF রিপোর্ট",
+ dueExportPdf:"সব কাস্টমার PDF",
+ dueExportAllPdf:"সব কাস্টমার PDF",
+ dueCustomerPdf:"কাস্টমার PDF",
+ dueEntryDates:"প্রতিটি এন্ট্রির তারিখ",
  dueExportExcel:"Excel",
  dueCurrentBalance:"বর্তমান বাকি",
  dueFillFull:"পুরো টাকা বসান",
@@ -938,7 +941,10 @@ Object.assign(translations.en,{
  dueFilterUnpaid:"Has Due",
  dueFilterPaid:"Settled",
  duePeriod30d:"Last 30 days",
- dueExportPdf:"PDF Report",
+ dueExportPdf:"All Customers PDF",
+ dueExportAllPdf:"All Customers PDF",
+ dueCustomerPdf:"Customer PDF",
+ dueEntryDates:"Every Entry Date",
  dueExportExcel:"Excel",
  dueCurrentBalance:"Current Due",
  dueFillFull:"Fill Full",
@@ -2524,7 +2530,7 @@ function applyLanguage(){
  if(deleteAllStatusKey&&$("delete-all-data-status"))$("delete-all-data-status").textContent=t(deleteAllStatusKey);
  if(tableBody){
   if(currentUser)renderDashboardTable(productsData);
-  else tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("loginToView")}</td></tr>`;
+  else tableBody.innerHTML=`<tr><td colspan="${headers.length}" class="center">${t("loginToView")}</td></tr>`;
  }
  renderSalesSummary(salesData);updateSellModalWalletInfo();renderWalletVerificationState();
  renderProductPages();renderSalesHistory(salesData);renderCachedModules();updateComputerPrice();
@@ -5094,7 +5100,7 @@ function renderSalesHistory(list=salesData,searchQuery=activeGlobalSearchQuery){
    :`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("name")}</th><th>${t("quantity")}</th><th>${t("paymentMethod")}</th><th>${t("sellPrice")}</th><th>${t("action")}</th></tr></thead><tbody><tr><td colspan="6" class="center">${escapeHtml(t("noSalesYet"))}</td></tr></tbody></table>`;
   return;
  }
- box.innerHTML=`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("name")}</th><th>${t("quantity")}</th><th>${t("paymentMethod")}</th><th>${t("sellPrice")}</th><th>${language==="en"?"Profit":"লাভ"}</th><th>${t("action")}</th></tr></thead><tbody>${filtered.slice(0,100).map(s=>`<tr><td><span class="due-cust-sub">${escapeHtml(formatDate(s.date||s.createdAt||""))}</span></td><td><strong>${escapeHtml(s.productName||"")}</strong>${s.customerPhone?`<span class="due-cust-sub">${escapeHtml(s.customerPhone)}</span>`:""}</td><td>${escapeHtml(s.quantity||1)}</td><td>${renderPaymentBadgeHtml(s.paymentMethod||"cash")}</td><td>৳${escapeHtml(s.sellPrice||0)}</td><td>৳${escapeHtml(s.profit||0)}</td><td><button type="button" class="small-btn danger sales-reverse-btn" data-sale-id="${escapeHtml(s.id)}"><i class="fa-solid fa-rotate-left"></i> ${escapeHtml(t("reverseSaleBtn"))}</button></td></tr>`).join("")}</tbody></table>`;
+ box.innerHTML=`<table class="data-table"><thead><tr><th>${t("date")}</th><th>${t("name")}</th><th>${t("quantity")}</th><th>${t("paymentMethod")}</th><th>${t("sellPrice")}</th><th>${language==="en"?"Profit":"লাভ"}</th><th>${t("action")}</th></tr></thead><tbody>${filtered.slice(0,100).map(s=>`<tr><td><span class="entry-date"><i class="fa-regular fa-calendar-days"></i> ${escapeHtml(formatDate(s.date||s.createdAt||""))}</span></td><td><strong>${escapeHtml(s.productName||"")}</strong>${s.customerPhone?`<span class="due-cust-sub">${escapeHtml(s.customerPhone)}</span>`:""}</td><td>${escapeHtml(s.quantity||1)}</td><td>${renderPaymentBadgeHtml(s.paymentMethod||"cash")}</td><td>৳${escapeHtml(s.sellPrice||0)}</td><td>৳${escapeHtml(s.profit||0)}</td><td><button type="button" class="small-btn danger sales-reverse-btn" data-sale-id="${escapeHtml(s.id)}"><i class="fa-solid fa-rotate-left"></i> ${escapeHtml(t("reverseSaleBtn"))}</button></td></tr>`).join("")}</tbody></table>`;
 }
 async function reverseProductSale(saleId){
  if(!requireLogin()||!saleId)return;
@@ -6425,7 +6431,7 @@ function renderDue(a){
  const shopMeta=getDueShopMeta();
  if(dueActiveTab==="accounts"){
   if(!filteredAccounts.length){box.innerHTML=`<p class="center">${escapeHtml(t("dueNoMatch"))}</p>`;return}
-  box.innerHTML=`<table class="data-table"><thead><tr><th>${escapeHtml(t("customerName"))}</th><th>${escapeHtml(t("dueTotalCredit"))}</th><th>${escapeHtml(t("dueTotalCollected"))}</th><th>${escapeHtml(t("dueCurrentBalance"))}</th><th>${escapeHtml(t("status"))}</th><th>${escapeHtml(t("dueLastActivity"))}</th><th>${escapeHtml(t("action"))}</th></tr></thead><tbody>${filteredAccounts.map(acc=>{
+  box.innerHTML=`<table class="data-table"><thead><tr><th>${escapeHtml(t("customerName"))}</th><th>${escapeHtml(t("dueTotalCredit"))}</th><th>${escapeHtml(t("dueTotalCollected"))}</th><th>${escapeHtml(t("dueCurrentBalance"))}</th><th>${escapeHtml(t("status"))}</th><th>${escapeHtml(t("dueEntryDates"))}</th><th>${escapeHtml(t("action"))}</th></tr></thead><tbody>${filteredAccounts.map(acc=>{
    const isSettled=acc.balance<=0;
    const msg=eng?.buildReminderMessage?eng.buildReminderMessage({customerName:acc.name,balance:acc.balance,totalDue:acc.totalDue,totalPaid:acc.totalPaid,shopName:shopMeta.shopName,shopPhone:shopMeta.shopPhone,lang:language}):"";
    const waHref=acc.phone&&eng?.buildWhatsAppHref?eng.buildWhatsAppHref(acc.phone,msg):"";
@@ -6439,10 +6445,11 @@ function renderDue(a){
     <td class="due-amt-paid">৳${acc.totalPaid}</td>
     <td class="${isSettled?"due-bal-zero":"due-amt-due"}">৳${acc.balance}</td>
     <td><span class="due-status-pill ${isSettled?"is-paid":"is-due"}">${escapeHtml(isSettled?t("dueZeroSettled"):t("dueStatus"))}</span></td>
-    <td><span class="due-cust-sub">${escapeHtml(acc.lastIso?formatDate(acc.lastIso):"—")}</span></td>
+    <td><div class="due-entry-dates">${(acc.chronologicalEntries||[]).map(e=>`<span class="entry-date"><i class="fa-regular fa-calendar-days"></i> ${escapeHtml(formatDate(e.paidAt||e.createdAt||""))} · ${escapeHtml(e._kind==="payment"||e._kind==="legacy_paid"?(language==="en"?"Paid":"জমা"):(language==="en"?"Due":"বাকি"))} ৳${escapeHtml(e.amount||0)}</span>`).join("")||"—"}</div></td>
     <td><div class="due-row-actions">
      ${isSettled?"":`<button type="button" class="small-btn success due-receive-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-hand-holding-dollar"></i> ${escapeHtml(language==="en"?"Pay":"জমা")}</button>`}
      <button type="button" class="small-btn primary-soft due-stmt-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-book-open"></i> ${escapeHtml(t("dueStatementBtn"))}</button>
+     <button type="button" class="small-btn due-customer-pdf-btn" data-key="${escapeHtml(acc.key)}" title="${escapeHtml(t("dueCustomerPdf"))}"><i class="fa-solid fa-file-pdf"></i> PDF</button>
      <button type="button" class="small-btn due-receipt-btn" data-key="${escapeHtml(acc.key)}" title="${escapeHtml(t("dueReceiptBtn"))}"><i class="fa-solid fa-receipt"></i></button>
      ${remindBtns}
     </div></td>
@@ -6459,7 +6466,7 @@ function renderDue(a){
    const payCell=renderPaymentBadgeHtml(isPay?(x.paymentMethod||"cash"):"due");
    const tsLabel=formatDate(x.paidAt||x.createdAt||"");
    return`<tr>
-    <td><span class="due-cust-sub">${escapeHtml(tsLabel)}</span></td>
+    <td><span class="entry-date"><i class="fa-regular fa-calendar-days"></i> ${escapeHtml(tsLabel)}</span></td>
     <td><code>${escapeHtml(x.receiptNo||"—")}</code></td>
     <td><button type="button" class="due-cust-link" data-key="${escapeHtml(x._customerKey||"")}">${escapeHtml(x.name||"")}</button><span class="due-cust-sub">${escapeHtml(x.phone||"")}</span></td>
     <td><span class="due-status-pill ${isPay?"is-paid":"is-due"}">${escapeHtml(typeLabel)}</span></td>
@@ -6525,7 +6532,7 @@ function renderDueStatementModalContent(accKey){
  $("due-statement-actions").innerHTML=`
   ${isZero?"":`<button type="button" class="small-btn success due-receive-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-hand-holding-dollar"></i> ${escapeHtml(t("dueReceivePayment"))}</button>`}
   <button type="button" class="small-btn primary-soft due-receipt-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-receipt"></i> ${escapeHtml(t("dueReceiptBtn"))}</button>
-  <button type="button" class="small-btn primary-soft" id="due-stmt-pdf-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-file-pdf"></i> ${escapeHtml(t("dueDownloadPdf"))}</button>
+  <button type="button" class="small-btn primary-soft" id="due-stmt-pdf-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-solid fa-file-pdf"></i> ${escapeHtml(t("dueCustomerPdf"))}</button>
   ${waHref?`<a class="small-btn wa-soft" href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>`:""}
   ${smsHref?`<a class="small-btn sms-soft" href="${escapeHtml(smsHref)}"><i class="fa-solid fa-comment-sms"></i> SMS</a>`:""}
   <button type="button" class="small-btn due-copy-remind-btn" data-key="${escapeHtml(acc.key)}"><i class="fa-regular fa-copy"></i> ${escapeHtml(t("dueCopyReminder"))}</button>`;
@@ -6533,7 +6540,7 @@ function renderDueStatementModalContent(accKey){
   const isPay=e._kind==="payment"||e._kind==="legacy_paid";
   const lbl=e._kind==="payment"?t("dueEntryTypePayment"):e._kind==="legacy_paid"?t("paid"):t("dueEntryTypeDue");
   return`<tr>
-   <td><span class="due-cust-sub">${escapeHtml(formatDate(e.paidAt||e.createdAt||""))}</span></td>
+   <td><span class="entry-date"><i class="fa-regular fa-calendar-days"></i> ${escapeHtml(formatDate(e.paidAt||e.createdAt||""))}</span></td>
    <td><span class="due-status-pill ${isPay?"is-paid":"is-due"}">${escapeHtml(lbl)}</span></td>
    <td class="due-amt-due">${e._creditAmount>0?"৳"+e._creditAmount:"—"}</td>
    <td class="due-amt-paid">${e._paidAmount>0?"৳"+e._paidAmount:"—"}</td>
@@ -6697,7 +6704,7 @@ function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
  ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
  headers.forEach((h,i)=>ctx.fillText(String(h),50+i*colW,y+25,colW-12));y+=38;
  ctx.font="700 14px"+font;
- rows.slice(0,26).forEach((row,r)=>{ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,34);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);ctx.fillStyle="#000";row.forEach((c,i)=>ctx.fillText(String(c),50+i*colW,y+23,colW-12));y+=34});
+ rows.slice(0,26).forEach((row,r)=>{const lines=row.map(c=>String(c).split("\n"));const rowH=Math.max(34,Math.max(...lines.map(x=>x.length))*22+12);ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,rowH);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,rowH);ctx.fillStyle="#000";lines.forEach((cell,i)=>cell.forEach((line,li)=>ctx.fillText(line,50+i*colW,y+23+li*22,colW-12)));y+=rowH});
  if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
  return canvas;
 }
@@ -6710,14 +6717,14 @@ async function exportDuePdf(singleAccKey=""){
  const title=acc?`${t("due")} — ${acc.name}`:(language==="en"?"Due Ledger Report":"বাকি খাতা রিপোর্ট");
  const rows=acc
   ?acc.chronologicalEntries.map((e,i)=>[formatPdfNumber(i+1),e.receiptNo||"—",formatPdfDate(e.paidAt||e.createdAt||""),e._kind==="payment"?t("dueEntryTypePayment"):t("dueEntryTypeDue"),formatPdfMoney(e._creditAmount||0),formatPdfMoney(e._paidAmount||0),formatPdfMoney(e._runningBalance||0)])
-  :sum.accounts.map((a,i)=>[formatPdfNumber(i+1),a.name,a.phone||"—",a.balance>0?t("dueStatus"):t("paid"),formatPdfMoney(a.totalDue),formatPdfMoney(a.totalPaid),formatPdfMoney(a.balance)]);
+  :sum.accounts.map((a,i)=>[formatPdfNumber(i+1),a.name,a.phone||"—",(a.chronologicalEntries||[]).map(e=>`${formatPdfDate(e.paidAt||e.createdAt||"")} · ${e._kind==="payment"||e._kind==="legacy_paid"?(language==="en"?"Paid":"জমা"):(language==="en"?"Due":"বাকি")} ${formatPdfMoney(e.amount||0)}`).join("\n")||"—",a.balance>0?t("dueStatus"):t("paid"),formatPdfMoney(a.totalDue),formatPdfMoney(a.totalPaid),formatPdfMoney(a.balance)]);
  const headers=acc
   ?["#",t("dueReceiptNo"),t("date"),t("type"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueRunningBal")]
-  :["#",t("customerName"),t("mobile"),t("status"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueCurrentBalance")];
+  :["#",t("customerName"),t("mobile"),t("dueEntryDates"),t("status"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueCurrentBalance")];
  const sandbox=document.createElement("div");
  sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:794px;padding:34px;box-sizing:border-box;font-family:'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;color:#000;font-weight:700;";
- const colWidths=[5,20,16,9,17,17,16];
- const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 6px;font-size:14px;line-height:1.45;font-weight:700;color:#000;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
+ const colWidths=acc?[5,18,16,14,16,16,15]:[4,15,13,20,8,14,13,13];
+ const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 6px;font-size:14px;line-height:1.45;font-weight:700;color:#000;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(c).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("");
  sandbox.innerHTML=`
   <div style="border-bottom:3px solid #1d4ed8;padding-bottom:10px;margin-bottom:14px;">
    <h2 style="margin:0;color:#000;font-size:26px;font-weight:800;">${escapeHtml(shop.shopName)}</h2>
@@ -6868,6 +6875,8 @@ window.addEventListener("click",e=>{
 document.addEventListener("click",async e=>{
  const dueCustBtn=e.target.closest(".due-cust-link, .due-stmt-btn");
  if(dueCustBtn&&dueCustBtn.dataset.key){openDueStatementModal(dueCustBtn.dataset.key);return}
+ const dueCustomerPdf=e.target.closest(".due-customer-pdf-btn");
+ if(dueCustomerPdf&&dueCustomerPdf.dataset.key){exportDuePdf(dueCustomerPdf.dataset.key);return}
  const dueRecPay=e.target.closest(".due-receive-btn");
  if(dueRecPay&&dueRecPay.dataset.key){openDuePayModal(dueRecPay.dataset.key);return}
  const dueEditBtn=e.target.closest(".due-edit-btn");
@@ -7032,7 +7041,7 @@ function updateComputerPrice(){
 }
 function cleanPhone(v){return v.replace(/[^\d+]/g,"")}
 function normalizeBarcode(v){const bn="০১২৩৪৫৬৭৮৯";return String(v??"").replace(/[০-৯]/g,d=>String(bn.indexOf(d))).replace(/[\s-]/g,"").toUpperCase()}
-function formatDate(v){try{return new Date(v).toLocaleString(language==="en"?"en-US":"bn-BD")}catch{return v||""}}
+function formatDate(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString(language==="en"?"en-US":"bn-BD",{day:"2-digit",month:"2-digit",year:"numeric",hour:"numeric",minute:"2-digit"})}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
 function sanitizeImageUrl(raw){
  const s=String(raw||"").trim();

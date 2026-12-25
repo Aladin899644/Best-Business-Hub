@@ -7338,6 +7338,10 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .help-t
 .due-cust-link{background:none;border:0;padding:0;margin:0;color:var(--ink);font-weight:800;font-size:14px;cursor:pointer;text-align:left}
 .due-cust-link:hover{color:#2563eb;text-decoration:underline}
 .due-cust-sub{display:block;font-size:11.5px;color:#64748b;margin-top:2px}
+.entry-date{display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1.45;font-weight:800;color:#111827;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:4px 7px;white-space:normal}
+.due-entry-dates{display:flex;flex-direction:column;gap:5px;min-width:190px}
+.small-btn.due-customer-pdf-btn{background:#dc2626;color:#fff;border:1px solid #b91c1c;font-weight:800}
+body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .entry-date{background:#451a03;color:#fde68a;border-color:#d97706}
 .due-modal-content{max-width:480px}
 .due-modal-wide{max-width:860px;width:96%}
 .due-modal-balance{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(225,29,72,.08);border:1px solid rgba(225,29,72,.2);margin-bottom:14px}
