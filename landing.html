@@ -84,10 +84,14 @@ nav a:hover,nav a.on{color:var(--em);background:rgba(0,208,132,.10)}
 .sec-title:before,.sec-title:after{content:"";height:1px;flex:1;max-width:300px;background:linear-gradient(90deg,transparent,var(--em))}
 .sec-title:after{background:linear-gradient(90deg,var(--em),transparent)}
 .svc{display:grid;grid-template-columns:repeat(6,1fr);gap:15px}
-.scard{background:linear-gradient(165deg,#0b223c,#07182b);border:1px solid var(--line);border-radius:var(--rad);padding:26px 16px;text-align:center;text-decoration:none;transition:.28s}
-.scard:hover{transform:translateY(-6px);border-color:rgba(0,208,132,.65);box-shadow:0 18px 36px rgba(0,0,0,.42)}
-.scard .ico{font-size:37px;line-height:1;margin-bottom:13px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
-.scard h3{color:#fff;margin:0 0 5px;font-size:19px}.scard p{margin:0;color:var(--mut);font-size:14.5px}
+.scard{position:relative;display:flex;min-height:218px;flex-direction:column;align-items:center;overflow:hidden;background:linear-gradient(165deg,rgba(0,208,132,.13),#0b223c 38%,#061627);border:1px solid rgba(0,208,132,.28);border-radius:20px;padding:26px 16px 20px;text-align:center;text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 30px rgba(0,0,0,.28);transition:transform .28s,border-color .28s,box-shadow .28s}
+.scard:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,var(--em),transparent);opacity:.85}
+.scard:after{content:"";position:absolute;width:120px;height:120px;right:-58px;top:-58px;border-radius:50%;background:rgba(0,208,132,.13);filter:blur(4px);pointer-events:none}
+.scard:hover,.scard:focus-visible{transform:translateY(-6px);border-color:rgba(0,208,132,.78);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 20px 40px rgba(0,0,0,.45),0 0 0 1px rgba(0,208,132,.12),0 12px 34px rgba(0,208,132,.14)}
+.scard:active{transform:translateY(-2px) scale(.99)}
+.scard .ico{position:relative;z-index:1;width:64px;height:64px;margin-bottom:14px;display:grid;place-items:center;border:1px solid rgba(0,208,132,.42);border-radius:18px;background:linear-gradient(145deg,rgba(0,208,132,.22),rgba(7,26,46,.92));box-shadow:0 12px 24px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.12);font-size:34px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.scard h3{position:relative;z-index:1;color:#fff;margin:0 0 5px;font-size:19px}.scard p{position:relative;z-index:1;margin:0;color:#b9cbdc;font-size:14.5px}
+.scard .open{position:relative;z-index:1;margin-top:auto;padding-top:16px;color:#7dffc9;font-size:14px;font-weight:800}.scard .open:after{content:" →";transition:.25s}.scard:hover .open:after,.scard:focus-visible .open:after{margin-left:4px}
 .trust{display:flex;justify-content:center;gap:14px 34px;flex-wrap:wrap;padding:30px 0 6px;color:#d7e6f2;font-weight:700}
 .trust span:before{content:"✓";color:#03251a;background:var(--em);border-radius:50%;width:21px;height:21px;display:inline-grid;place-items:center;margin-right:9px;font-size:13px;vertical-align:-4px}
 section{padding:52px 0}h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:0 0 12px}.sub{color:var(--mut);max-width:780px;margin:0 0 28px;font-size:17px}
@@ -103,7 +107,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mut);margin-t
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 :focus-visible{outline:3px solid var(--em);outline-offset:2px}
 @media(max-width:1020px){.svc{grid-template-columns:repeat(3,1fr)}.hero-grid{grid-template-columns:1fr}.preview{max-width:640px;margin:auto;width:100%}}
-@media(max-width:760px){.search{display:none}.top{gap:8px}.topact{gap:7px}.iconbtn{width:38px;height:38px}.wallet i{display:none}.wallet{padding:7px 11px}.topact .iconbtn:first-of-type{display:none}.laptop{transform:none}.preview{padding-bottom:20px}.stat{padding:10px 8px}.stat small{font-size:12px}.brand{font-size:19px}.brand img{width:36px;height:36px}.wallet{padding-left:12px;font-size:14px}nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:10px}nav a{white-space:nowrap;font-size:15px}.hero{padding:38px 0 18px}.hero p{font-size:17px}.svc{grid-template-columns:repeat(2,1fr)}.phone{width:104px;right:6px;transform:none}.scr-grid{grid-template-columns:1fr}.side{display:none}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:15px}section{padding:40px 0}}
+@media(max-width:760px){.search{display:none}.top{gap:8px}.topact{gap:7px}.iconbtn{width:38px;height:38px}.wallet i{display:none}.wallet{padding:7px 11px}.topact .iconbtn:first-of-type{display:none}.laptop{transform:none}.preview{padding-bottom:20px}.stat{padding:10px 8px}.stat small{font-size:12px}.brand{font-size:19px}.brand img{width:36px;height:36px}.wallet{padding-left:12px;font-size:14px}nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:10px}nav a{white-space:nowrap;font-size:15px}.hero{padding:38px 0 18px}.hero p{font-size:17px}.svc{grid-template-columns:repeat(2,1fr);gap:12px}.scard{min-height:202px;padding:22px 12px 17px}.scard .ico{width:58px;height:58px;font-size:31px}.scard h3{font-size:18px}.phone{width:104px;right:6px;transform:none}.scr-grid{grid-template-columns:1fr}.side{display:none}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:15px}section{padding:40px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -147,12 +151,12 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <div class="services"><div class="wrap">
 <h2 class="sec-title">আমাদের প্রধান সেবা সমূহ</h2>
 <div class="svc">
-<a class="scard" href="#features"><span class="ico" aria-hidden="true">🧮</span><h3>বাকি খাতা</h3><p>লেনদেনের হিসাব রাখুন</p></a>
-<a class="scard" href="#tools"><span class="ico" aria-hidden="true">📷</span><h3>স্টুডিও</h3><p>পাসপোর্ট ও স্ট্যাম্প ছবি</p></a>
-<a class="scard" href="#features"><span class="ico" aria-hidden="true">🛒</span><h3>গোডাউন</h3><p>পণ্য ম্যানেজ করুন</p></a>
-<a class="scard" href="#features"><span class="ico" aria-hidden="true">📈</span><h3>ব্যবসায়িক রিপোর্ট</h3><p>আয়-ব্যয়ের বিশ্লেষণ</p></a>
-<a class="scard" href="#price"><span class="ico" aria-hidden="true">👥</span><h3>মেম্বার ও প্রো</h3><p>আপনার ব্যবসা বাড়ান</p></a>
-<a class="scard" href="#tools"><span class="ico" aria-hidden="true">🛠️</span><h3>অনলাইন টুলস</h3><p>৩৬টি দরকারি টুলস</p></a>
+<a class="scard" href="/studio/due" aria-label="বাকি খাতা খুলুন"><span class="ico" aria-hidden="true">🧮</span><h3>বাকি খাতা</h3><p>লেনদেনের হিসাব রাখুন</p><span class="open">খুলুন</span></a>
+<a class="scard" href="/photo-studio" aria-label="স্টুডিও খুলুন"><span class="ico" aria-hidden="true">📷</span><h3>স্টুডিও</h3><p>পাসপোর্ট ও স্ট্যাম্প ছবি</p><span class="open">খুলুন</span></a>
+<a class="scard" href="/studio/products" aria-label="গোডাউন খুলুন"><span class="ico" aria-hidden="true">🛒</span><h3>গোডাউন</h3><p>পণ্য ম্যানেজ করুন</p><span class="open">খুলুন</span></a>
+<a class="scard" href="/studio/dashboard" aria-label="ব্যবসায়িক রিপোর্ট খুলুন"><span class="ico" aria-hidden="true">📈</span><h3>ব্যবসায়িক রিপোর্ট</h3><p>আয়-ব্যয়ের বিশ্লেষণ</p><span class="open">খুলুন</span></a>
+<a class="scard" href="/login" aria-label="মেম্বার ও প্রো শুরু করুন"><span class="ico" aria-hidden="true">👥</span><h3>মেম্বার ও প্রো</h3><p>আপনার ব্যবসা বাড়ান</p><span class="open">শুরু করুন</span></a>
+<a class="scard" href="/tools" aria-label="অনলাইন টুলস খুলুন"><span class="ico" aria-hidden="true">🛠️</span><h3>অনলাইন টুলস</h3><p>৩৬টি দরকারি টুলস</p><span class="open">খুলুন</span></a>
 </div>
 <div class="trust"><span>Google নিরাপদ লগইন</span><span>bKash পেমেন্ট</span><span>সকল ডিভাইসে ব্যবহারযোগ্য</span><span>বাংলা ভাষায় সম্পূর্ণ সাপোর্ট</span></div>
 </div></div>

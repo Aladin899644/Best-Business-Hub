@@ -49,6 +49,19 @@ ok(JSON.stringify(cardHrefs) === JSON.stringify(["/photo-studio","/photo-studio"
 ok(!toolsSection.includes("<article"), "no unlinked tool card articles");
 ok(!/href="#"/.test(landing), "no placeholder href=# links");
 for (const route of ["/photo-studio","/ocr","/ai-studio","/tools","/studio-hub"]) ok(server.includes(`"${route}"`), `server serves ${route}`);
+// Upper service cards: premium whole-card links to real existing app routes
+const servicesSection = landing.slice(landing.indexOf('<div class="services">'), landing.indexOf('<section id="about">'));
+const serviceHrefs = [...servicesSection.matchAll(/<a class="scard" href="([^"]+)"/g)].map(m => m[1]);
+ok(serviceHrefs.length === 6, "all 6 upper service cards are clickable links");
+ok(JSON.stringify(serviceHrefs) === JSON.stringify(["/studio/due","/photo-studio","/studio/products","/studio/dashboard","/login","/tools"]), "service cards use real existing routes, no in-page scroll links");
+ok(!/href="#(?:features|tools|price)"/.test(servicesSection), "service cards do not scroll to landing sections");
+ok((servicesSection.match(/class="open"/g) || []).length === 6, "every service card shows an open action");
+ok(landing.includes(".scard:hover,.scard:focus-visible") && landing.includes("rgba(0,208,132,.78)"), "service cards premium navy/emerald hover + focus");
+const appScript = read("script.js");
+for (const page of ["due","products","dashboard"]) ok(appScript.includes(`"${page}"`) && index.includes(`id="page-${page}"`), `existing app page ${page} backs /studio/${page}`);
+ok(server.includes('"/photo-studio"') && server.includes('"/tools"'), "server serves studio + tools service routes");
+ok(server.includes("/(?:login|shop-select|customer|studio"), "server serves login + studio app routes");
+
 // Cache: HTML revalidates, versioned assets immutable, SW network-first
 ok(server.includes('app.get("/", (_req, res) => {') && server.includes('"no-cache, must-revalidate"'), "landing HTML no-cache revalidate");
 ok(!server.includes("max-age=300, stale-while-revalidate=3600"), "no stale landing cache header");
