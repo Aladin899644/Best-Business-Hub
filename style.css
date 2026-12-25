@@ -7351,13 +7351,13 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .help-t
 .due-stmt-kpi.is-bal strong{color:#e11d48}
 .due-stmt-kpi.is-bal.is-zero strong{color:#059669}
 .due-stmt-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
-.due-receipt-paper{background:#fff;color:#0f172a;border:1px dashed #cbd5e1;border-radius:14px;padding:18px;font-size:13px;line-height:1.55}
-.due-receipt-paper h4{margin:0 0 2px;font-size:18px;color:#0f172a;text-align:center}
-.due-receipt-head-meta{text-align:center;color:#475569;font-size:12px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #cbd5e1}
-.due-receipt-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #f1f5f9}
-.due-receipt-row strong{color:#0f172a}
-.due-receipt-total{margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:15px;font-weight:800}
-.due-receipt-foot{text-align:center;font-size:11.5px;color:#64748b;margin-top:12px}
+.due-receipt-paper{background:#fff;color:#000;border:1.5px dashed #64748b;border-radius:14px;padding:20px;font-size:16px;font-weight:700;line-height:1.6}
+.due-receipt-paper h4{margin:0 0 4px;font-size:24px;font-weight:800;color:#000;text-align:center}
+.due-receipt-head-meta{text-align:center;color:#111;font-size:15px;font-weight:700;margin-bottom:12px;padding-bottom:10px;border-bottom:1.5px dashed #64748b}
+.due-receipt-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1.5px solid #94a3b8;color:#000}
+.due-receipt-row strong{color:#000;font-weight:800}
+.due-receipt-total{margin-top:12px;padding:12px;border-radius:10px;background:#e8eef7;border:1.5px solid #64748b;display:flex;justify-content:space-between;font-size:19px;font-weight:800;color:#000}
+.due-receipt-foot{text-align:center;font-size:15px;font-weight:700;color:#111;margin-top:12px}
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-kpi-copy span,
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-kpi-copy small,
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-cust-sub{color:#94a3b8}
@@ -7368,7 +7368,7 @@ body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .small-bt
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-status-pill.is-due{background:rgba(244,63,94,.18);color:#fda4af}
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-status-pill.is-paid{background:rgba(16,185,129,.18);color:#6ee7b7}
 body:is([data-theme="dark"],[data-theme="night"],[data-theme="glass"]) .due-after-preview{background:rgba(59,130,246,.18);color:#93c5fd}
-@media print{body.printing-due-receipt *{visibility:hidden}body.printing-due-receipt #due-receipt-paper,body.printing-due-receipt #due-receipt-paper *{visibility:visible}body.printing-due-receipt #due-receipt-paper{position:fixed;left:0;top:0;width:100%;border:0;box-shadow:none;background:#fff;color:#0f172a}body.printing-due-receipt .no-print{display:none!important}}
+@media print{body.printing-due-receipt *{visibility:hidden}body.printing-due-receipt #due-receipt-paper,body.printing-due-receipt #due-receipt-paper *{visibility:visible}body.printing-due-receipt #due-receipt-paper{position:fixed;left:0;top:0;width:100%;border:0;box-shadow:none;background:#fff;color:#000;font-size:16px;font-weight:700}body.printing-due-receipt .no-print{display:none!important}}
 @media (max-width:1024px){.due-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.due-entry-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.due-kpi-strip,.due-entry-form,.due-stmt-kpis{grid-template-columns:1fr}.due-filter-group .agent-search-input{max-width:none;width:100%}}
 

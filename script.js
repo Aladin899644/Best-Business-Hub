@@ -6663,7 +6663,7 @@ function canvasPagesToPdfBlob(canvases,pageWmm=210,pageHmm=297){
  obj(3,"<< /Producer (Sera Business Hub) >>");
  canvases.forEach((canvas,i)=>{
   const pageId=pageIds[i],imgId=pageId+1,contentId=pageId+2;
-  const dataUrl=canvas.toDataURL("image/jpeg",0.92);
+  const dataUrl=canvas.toDataURL("image/jpeg",0.98);
   const bin=atob(dataUrl.split(",")[1]);const img=new Uint8Array(bin.length);
   for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);
   const wPt=(pageWmm*72/25.4).toFixed(2),hPt=(pageHmm*72/25.4).toFixed(2);
@@ -6680,19 +6680,19 @@ function canvasPagesToPdfBlob(canvases,pageWmm=210,pageHmm=297){
  return new Blob(chunks,{type:"application/pdf"});
 }
 function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[]}){
- const canvas=document.createElement("canvas");canvas.width=794;canvas.height=1123;const ctx=canvas.getContext("2d");
- ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali',Arial,sans-serif";
- ctx.fillStyle="#1e3a8a";ctx.font="bold 22px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
- ctx.fillStyle="#475569";ctx.font="13px"+font;ctx.fillText(title,44,78);
+ const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;const ctx=canvas.getContext("2d");ctx.scale(2,2);
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif";
+ ctx.fillStyle="#000";ctx.font="800 26px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
+ ctx.fillStyle="#111";ctx.font="700 16px"+font;ctx.fillText(title,44,80);
  ctx.fillStyle="#1d4ed8";ctx.fillRect(44,92,706,3);
- let y=118;ctx.font="13px"+font;ctx.fillStyle="#0f172a";
- summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=22});
+ let y=120;ctx.font="800 16px"+font;ctx.fillStyle="#000";
+ summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=26});
  y+=8;const colW=706/headers.length;
- ctx.fillStyle="#1d4ed8";ctx.fillRect(44,y,706,32);ctx.fillStyle="#fff";ctx.font="bold 11px"+font;
- headers.forEach((h,i)=>ctx.fillText(String(h).slice(0,18),50+i*colW,y+21));y+=32;
- ctx.font="11px"+font;
- rows.slice(0,34).forEach((row,r)=>{ctx.fillStyle=r%2?"#f8fafc":"#fff";ctx.fillRect(44,y,706,28);ctx.strokeStyle="#cbd5e1";ctx.strokeRect(44,y,706,28);ctx.fillStyle="#111a2e";row.forEach((c,i)=>ctx.fillText(String(c).slice(0,20),50+i*colW,y+19));y+=28});
- if(!rows.length){ctx.fillStyle="#64748b";ctx.fillText(t("noDues"),50,y+20)}
+ ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
+ headers.forEach((h,i)=>ctx.fillText(String(h).slice(0,16),50+i*colW,y+25));y+=38;
+ ctx.font="700 14px"+font;
+ rows.slice(0,26).forEach((row,r)=>{ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,34);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);ctx.fillStyle="#000";row.forEach((c,i)=>ctx.fillText(String(c).slice(0,18),50+i*colW,y+23));y+=34});
+ if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
  return canvas;
 }
 async function exportDuePdf(singleAccKey=""){
@@ -6709,21 +6709,21 @@ async function exportDuePdf(singleAccKey=""){
   ?["#",t("dueReceiptNo"),t("date"),t("type"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueRunningBal")]
   :["#",t("customerName"),t("mobile"),t("status"),t("dueTotalCredit"),t("dueTotalCollected"),t("dueCurrentBalance")];
  const sandbox=document.createElement("div");
- sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:794px;padding:34px;font-family:'Noto Sans Bengali',Arial,sans-serif;color:#0f172a;";
- const tableRows=rows.map(r=>`<tr>${r.map(c=>`<td style="border:1px solid #cbd5e1;padding:6px 8px;font-size:11px;">${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
+ sandbox.style.cssText="position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;background:#fff;width:794px;padding:34px;box-sizing:border-box;font-family:'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;color:#000;font-weight:700;";
+ const tableRows=rows.map((r,ri)=>`<tr style="background:${ri%2?"#e8eef7":"#ffffff"}">${r.map(c=>`<td style="border:1.5px solid #64748b;padding:9px 8px;font-size:14.5px;line-height:1.45;font-weight:700;color:#000;">${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
  sandbox.innerHTML=`
   <div style="border-bottom:3px solid #1d4ed8;padding-bottom:10px;margin-bottom:14px;">
-   <h2 style="margin:0;color:#1e3a8a;font-size:20px;">${escapeHtml(shop.shopName)}</h2>
-   <div style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(title)} · ${escapeHtml(formatPdfDate(new Date()))}</div>
+   <h2 style="margin:0;color:#000;font-size:26px;font-weight:800;">${escapeHtml(shop.shopName)}</h2>
+   <div style="font-size:16px;color:#111;font-weight:700;margin-top:4px;">${escapeHtml(title)} · ${escapeHtml(formatPdfDate(new Date()))}</div>
   </div>
-  <div style="display:flex;gap:14px;margin-bottom:14px;font-size:12px;">
-   <div style="flex:1;padding:8px 12px;background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;">${escapeHtml(t("dueTotalOutstanding"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.balance:sum.totalOutstanding))}</strong></div>
-   <div style="flex:1;padding:8px 12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;">${escapeHtml(t("dueTotalCredit"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalDue:sum.totalDue))}</strong></div>
-   <div style="flex:1;padding:8px 12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;">${escapeHtml(t("dueTotalCollected"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalPaid:sum.totalPaid))}</strong></div>
+  <div style="display:flex;gap:12px;margin-bottom:14px;font-size:14.5px;font-weight:800;color:#000;">
+   <div style="flex:1;padding:10px 12px;background:#fff1f2;border:1.5px solid #9f1239;border-radius:8px;">${escapeHtml(t("dueTotalOutstanding"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.balance:sum.totalOutstanding))}</strong></div>
+   <div style="flex:1;padding:10px 12px;background:#fff7ed;border:1.5px solid #9a3412;border-radius:8px;">${escapeHtml(t("dueTotalCredit"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalDue:sum.totalDue))}</strong></div>
+   <div style="flex:1;padding:10px 12px;background:#ecfdf5;border:1.5px solid #065f46;border-radius:8px;">${escapeHtml(t("dueTotalCollected"))}: <strong>${escapeHtml(formatPdfMoney(acc?acc.totalPaid:sum.totalPaid))}</strong></div>
   </div>
   <table style="width:100%;border-collapse:collapse;">
-   <thead><tr>${headers.map(h=>`<th style="border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;padding:7px 8px;font-size:11px;text-align:left;">${escapeHtml(h)}</th>`).join("")}</tr></thead>
-   <tbody>${tableRows||`<tr><td colspan="7" style="text-align:center;padding:14px;border:1px solid #cbd5e1;">${escapeHtml(t("noDues"))}</td></tr>`}</tbody>
+   <thead><tr>${headers.map(h=>`<th style="border:1.5px solid #0b3d91;background:#0b3d91;color:#fff;padding:10px 8px;font-size:14.5px;font-weight:800;line-height:1.4;text-align:left;">${escapeHtml(h)}</th>`).join("")}</tr></thead>
+   <tbody>${tableRows||`<tr><td colspan="7" style="text-align:center;padding:16px;border:1.5px solid #64748b;font-size:16px;font-weight:800;color:#000;">${escapeHtml(t("noDues"))}</td></tr>`}</tbody>
   </table>`;
  document.body.appendChild(sandbox);
  try{
@@ -6737,7 +6737,7 @@ async function exportDuePdf(singleAccKey=""){
   }
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   if(typeof window.html2canvas==="function"){
-   const canvas=await window.html2canvas(sandbox,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+   const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
    const imgW=210,imgH=Math.min(297,(canvas.height*imgW)/canvas.width);
    pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,imgW,imgH,undefined,"FAST");
   }else if(typeof pdf.autoTable==="function"){
@@ -6757,7 +6757,7 @@ async function downloadDueReceiptPdf(){
  try{
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a5"});
   if(typeof window.html2canvas==="function"){
-   const canvas=await window.html2canvas(paper,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+   const canvas=await window.html2canvas(paper,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
    const imgW=148,imgH=Math.min(210,(canvas.height*imgW)/canvas.width);
    pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,imgW,imgH,undefined,"FAST");
   }
@@ -6938,7 +6938,7 @@ function buildServiceReceiptHtml(coll,id){
  const shopPhone=($("business-phone")?.value||"").trim();
  const shopAddr=($("business-address")?.value||"").trim();
  const metaLine=[shopPhone?`মোবাইল: ${shopPhone}`:"",shopAddr].filter(Boolean).join(" · ");
- return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>${escapeHtml(t("printReceipt"))} - ${escapeHtml(item.name||"Receipt")}</title><style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;padding:24px;color:#0f172a;max-width:600px;margin:0 auto;}h2{margin:0 0 4px;color:#1d4ed8;font-size:20px;}p{margin:4px 0;font-size:13px;color:#475569;}table{width:100%;border-collapse:collapse;margin:16px 0;}th,td{padding:9px 12px;border:1px solid #cbd5e1;text-align:left;font-size:13px;}th{background:#f1f5f9;color:#334155;width:36%;}.badge{padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;display:inline-block;background:#e2e8f0;color:#1e293b;}</style></head><body>
+ return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>${escapeHtml(t("printReceipt"))} - ${escapeHtml(item.name||"Receipt")}</title><style>body{font-family:'Noto Sans Bengali','Hind Siliguri',system-ui,sans-serif;padding:24px;color:#000;font-weight:700;max-width:640px;margin:0 auto;}h2{margin:0 0 6px;color:#000;font-size:26px;font-weight:800;}p{margin:6px 0;font-size:16px;color:#111;font-weight:700;}table{width:100%;border-collapse:collapse;margin:18px 0;}th,td{padding:12px;border:1.5px solid #64748b;text-align:left;font-size:16px;line-height:1.5;color:#000;font-weight:700;}th{background:#e8eef7;color:#000;width:36%;font-weight:800;}.badge{padding:4px 10px;border-radius:6px;font-size:15px;font-weight:800;display:inline-block;background:#e2e8f0;color:#000;}</style></head><body>
  <h2>${escapeHtml(shopName)}</h2>
  ${metaLine?`<p>${escapeHtml(metaLine)}</p>`:""}
  <p><b>${escapeHtml(title)}</b> · ডিজিটাল রসিদ / চালান</p>
@@ -6955,7 +6955,7 @@ function buildServiceReceiptHtml(coll,id){
  <tr><th>${escapeHtml(t("orderStatus"))}</th><td><span class="badge">${escapeHtml(stat)}</span></td></tr>
  <tr><th>${escapeHtml(t("paymentMethod"))}</th><td>${escapeHtml(item.paymentMethod||"cash")}</td></tr>
  </table>
- <p style="margin-top:28px;text-align:center;font-size:12px;color:#64748b;">ধন্যবাদ! পুনরায় আসার আমন্ত্রণ।</p>
+ <p style="margin-top:28px;text-align:center;font-size:15px;color:#111;font-weight:700;">ধন্যবাদ! পুনরায় আসার আমন্ত্রণ।</p>
  </body></html>`;
 }
 function printServiceReceipt(coll,id){
@@ -7522,17 +7522,17 @@ function formatPdfDate(value){
 }
 function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,totalSales,totalProfit,showSummary,pageNum,totalPages}){
  const page=document.createElement("div");
- page.style.cssText='width:794px;min-height:1123px;padding:42px 44px;background:#ffffff;color:#111a2e;font-family:"Noto Sans Bengali","Hind Siliguri","Nirmala UI",system-ui,sans-serif;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;';
+ page.style.cssText='width:794px;min-height:1123px;padding:42px 44px;background:#ffffff;color:#000;font-weight:700;font-family:"Noto Sans Bengali","Hind Siliguri","Nirmala UI",system-ui,sans-serif;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;';
  const top=document.createElement("div");
  const header=document.createElement("div");
  header.style.cssText="border-bottom:2px solid #111a2e;padding-bottom:14px;margin-bottom:18px;";
  const h1=document.createElement("h1");
  h1.textContent=title;
- h1.style.cssText="margin:0 0 8px 0;font-size:22px;font-weight:700;color:#111a2e;line-height:1.35;";
+ h1.style.cssText="margin:0 0 8px 0;font-size:26px;font-weight:800;color:#000;line-height:1.35;";
  header.appendChild(h1);
  if(pageNum===1){
   const meta=document.createElement("div");
-  meta.style.cssText="font-size:13px;color:#334155;line-height:1.65;";
+  meta.style.cssText="font-size:16px;color:#111;font-weight:700;line-height:1.7;";
   if(businessName){
    const bLine=document.createElement("div");
    bLine.textContent=`${t("pdfBusiness")}: ${businessName}`;
@@ -7548,14 +7548,14 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
  top.appendChild(header);
 
  const table=document.createElement("table");
- table.style.cssText="width:100%;border-collapse:collapse;font-size:13px;";
+ table.style.cssText="width:100%;border-collapse:collapse;font-size:15px;font-weight:700;color:#000;";
  const thead=document.createElement("thead");
  const headRow=document.createElement("tr");
- headRow.style.cssText="background:#111a2e;color:#ffffff;";
+ headRow.style.cssText="background:#0b3d91;color:#ffffff;font-size:15px;";
  ["#",t("productName"),t("date"),t("pdfPaymentMethod"),t("buyPrice"),t("sellPrice"),t("monthlyProfit")==="মাসিক মোট লাভ"?"লাভ":"Profit"].forEach((label,idx)=>{
   const th=document.createElement("th");
   th.textContent=label;
-  th.style.cssText=`padding:9px 10px;border:1px solid #cbd5e1;font-weight:700;text-align:${idx>=4?"right":idx===0?"center":"left"};`;
+  th.style.cssText=`padding:11px 10px;border:1.5px solid #0b3d91;font-weight:800;line-height:1.4;text-align:${idx>=4?"right":idx===0?"center":"left"};`;
   headRow.appendChild(th);
  });
  thead.appendChild(headRow);
@@ -7567,17 +7567,17 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
   const td=document.createElement("td");
   td.colSpan=7;
   td.textContent=t("pdfNoSales");
-  td.style.cssText="padding:18px;text-align:center;border:1px solid #cbd5e1;color:#64748b;";
+  td.style.cssText="padding:20px;text-align:center;border:1.5px solid #64748b;color:#000;font-size:16px;font-weight:800;";
   tr.appendChild(td);
   tbody.appendChild(tr);
  }else{
   rows.forEach((row,idx)=>{
    const tr=document.createElement("tr");
-   tr.style.background=idx%2===0?"#ffffff":"#f8fafc";
+   tr.style.background=idx%2===0?"#ffffff":"#e8eef7";
    row.forEach((cell,cIdx)=>{
     const td=document.createElement("td");
     td.textContent=cell;
-    td.style.cssText=`padding:8px 10px;border:1px solid #cbd5e1;word-break:break-word;text-align:${cIdx>=4?"right":cIdx===0?"center":"left"};`;
+    td.style.cssText=`padding:10px;border:1.5px solid #64748b;color:#000;font-weight:700;line-height:1.45;word-break:break-word;text-align:${cIdx>=4?"right":cIdx===0?"center":"left"};`;
     tr.appendChild(td);
    });
    tbody.appendChild(tr);
@@ -7588,7 +7588,7 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
 
  if(showSummary){
   const summary=document.createElement("div");
-  summary.style.cssText="margin-top:20px;padding:14px 16px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;font-weight:700;line-height:1.8;color:#0f172a;";
+  summary.style.cssText="margin-top:20px;padding:16px;background:#e8eef7;border:1.5px solid #64748b;border-radius:8px;font-size:17px;font-weight:800;line-height:1.8;color:#000;";
   const s1=document.createElement("div");
   s1.textContent=`${t("pdfTotalSales")}: ${formatPdfMoney(totalSales)}`;
   const s2=document.createElement("div");
@@ -7598,7 +7598,7 @@ function buildReportPageElement({title,businessName,userLabel,dateLabel,rows,tot
  }
 
  const footer=document.createElement("div");
- footer.style.cssText="margin-top:20px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:right;";
+ footer.style.cssText="margin-top:20px;padding-top:10px;border-top:1.5px solid #64748b;font-size:14px;font-weight:800;color:#111;text-align:right;";
  footer.textContent=`${t("pdfPage")} ${formatPdfNumber(pageNum)} / ${formatPdfNumber(totalPages)}`;
  page.append(top,footer);
  return page;
@@ -7611,13 +7611,13 @@ function renderReportPageCanvasFallback({title,businessName,userLabel,dateLabel,
  ctx.fillStyle="#ffffff";
  ctx.fillRect(0,0,794,1123);
  const font=' "Noto Sans Bengali","Nirmala UI",system-ui,sans-serif';
- ctx.fillStyle="#111a2e";
- ctx.font="bold 22px"+font;
+ ctx.fillStyle="#000";
+ ctx.font="800 26px"+font;
  ctx.fillText(title,44,68);
  let y=96;
  if(pageNum===1){
-  ctx.font="13px"+font;
-  ctx.fillStyle="#334155";
+  ctx.font="700 16px"+font;
+  ctx.fillStyle="#111";
   if(businessName){ctx.fillText(`${t("pdfBusiness")}: ${businessName}`,44,y);y+=20;}
   ctx.fillText(`${t("pdfUser")}: ${userLabel}`,44,y);y+=20;
   ctx.fillText(`${t("pdfDate")}: ${dateLabel}`,44,y);y+=18;
@@ -7627,34 +7627,34 @@ function renderReportPageCanvasFallback({title,businessName,userLabel,dateLabel,
  y+=18;
  const colX=[44,82,256,356,456,554,652,750];
  const headers=["#",t("productName"),t("date"),t("pdfPaymentMethod"),t("buyPrice"),t("sellPrice"),language==="en"?"Profit":"লাভ"];
- ctx.fillStyle="#111a2e";ctx.fillRect(44,y,706,32);
- ctx.fillStyle="#ffffff";ctx.font="bold 12px"+font;
- headers.forEach((h,i)=>ctx.fillText(h,colX[i]+6,y+21));
- y+=32;
- ctx.font="12px"+font;
+ ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);
+ ctx.fillStyle="#ffffff";ctx.font="800 15px"+font;
+ headers.forEach((h,i)=>ctx.fillText(h,colX[i]+6,y+25));
+ y+=38;
+ ctx.font="700 15px"+font;
  if(!rows.length){
   ctx.strokeStyle="#cbd5e1";ctx.lineWidth=1;ctx.strokeRect(44,y,706,40);
-  ctx.fillStyle="#64748b";ctx.fillText(t("pdfNoSales"),300,y+25);
+  ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("pdfNoSales"),300,y+25);
   y+=40;
  }else{
   rows.forEach((row,rIdx)=>{
-   ctx.fillStyle=rIdx%2===0?"#ffffff":"#f8fafc";
-   ctx.fillRect(44,y,706,30);
-   ctx.strokeStyle="#cbd5e1";ctx.lineWidth=1;ctx.strokeRect(44,y,706,30);
-   ctx.fillStyle="#111a2e";
-   row.forEach((cell,cIdx)=>ctx.fillText(String(cell).slice(0,22),colX[cIdx]+6,y+20));
-   y+=30;
+   ctx.fillStyle=rIdx%2===0?"#ffffff":"#e8eef7";
+   ctx.fillRect(44,y,706,34);
+   ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,34);
+   ctx.fillStyle="#000";
+   row.forEach((cell,cIdx)=>ctx.fillText(String(cell).slice(0,20),colX[cIdx]+6,y+23));
+   y+=34;
   });
  }
  if(showSummary){
   y+=20;
-  ctx.fillStyle="#f1f5f9";ctx.fillRect(44,y,706,64);
-  ctx.strokeStyle="#cbd5e1";ctx.strokeRect(44,y,706,64);
-  ctx.fillStyle="#0f172a";ctx.font="bold 14px"+font;
+  ctx.fillStyle="#e8eef7";ctx.fillRect(44,y,706,70);
+  ctx.strokeStyle="#64748b";ctx.lineWidth=1.5;ctx.strokeRect(44,y,706,70);
+  ctx.fillStyle="#000";ctx.font="800 17px"+font;
   ctx.fillText(`${t("pdfTotalSales")}: ${formatPdfMoney(totalSales)}`,60,y+26);
   ctx.fillText(`${t("pdfTotalProfit")}: ${formatPdfMoney(totalProfit)}`,60,y+48);
  }
- ctx.fillStyle="#64748b";ctx.font="11px"+font;
+ ctx.fillStyle="#111";ctx.font="800 14px"+font;
  ctx.fillText(`${t("pdfPage")} ${formatPdfNumber(pageNum)} / ${formatPdfNumber(totalPages)}`,670,1085);
  return canvas;
 }
@@ -7693,7 +7693,7 @@ downloadPdfBtn.addEventListener("click",async()=>{
    if(typeof window.html2canvas==="function"){
     const pageEl=buildReportPageElement(options);
     sandbox.replaceChildren(pageEl);
-    canvas=await window.html2canvas(pageEl,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+    canvas=await window.html2canvas(pageEl,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false});
    }else{
     canvas=renderReportPageCanvasFallback(options);
    }
