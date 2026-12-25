@@ -1069,7 +1069,7 @@ Object.assign(translations.bn,{
  useEmailPasswordBtn:"ইমেইল ও পাসওয়ার্ড ব্যবহার করুন",
  authErrProviderDisabled:"Firebase Console → Authentication → Sign-in method থেকে Google Provider চালু (Enable) করুন।",
  authErrNetwork:"ইন্টারনেট সংযোগ বা ব্রাউজার কুকি ব্লকার পরীক্ষা করে আবার চেষ্টা করুন।",
- authErrNoKey:"Firebase কনফিগার করা নেই (সার্ভারে FIREBASE_API_KEY যোগ করুন)।",
+ authErrNoKey:"Google লগইন প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার Google বাটনে চাপ দিন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
  adminSignInGoogle:"অ্যাডমিন Gmail দিয়ে লগইন করুন",
  adminSwitchGoogle:"অন্য Gmail দিয়ে লগইন করুন",
  adminNeedGmailHint:"দ্রুত খুলতে আগে অ্যাডমিন Gmail দিয়ে লগইন করুন:",
@@ -1188,7 +1188,7 @@ Object.assign(translations.en,{
  useEmailPasswordBtn:"Use Email & Password",
  authErrProviderDisabled:"Enable the Google sign-in provider in Firebase Console → Authentication → Sign-in method.",
  authErrNetwork:"Check your internet connection or third-party cookie/adblock settings and try again.",
- authErrNoKey:"Firebase is not configured (set FIREBASE_API_KEY on the server).",
+ authErrNoKey:"Google sign-in could not be prepared. Check your internet connection and tap the Google button again, or sign in with Email & Password.",
  adminSignInGoogle:"Sign in with Admin Gmail",
  adminSwitchGoogle:"Switch to Admin Gmail",
  adminNeedGmailHint:"Sign in with your Admin Gmail to unlock quickly:",
@@ -2548,7 +2548,7 @@ function applyLanguage(){
  if(deleteAllStatusKey&&$("delete-all-data-status"))$("delete-all-data-status").textContent=t(deleteAllStatusKey);
  if(tableBody){
   if(currentUser)renderDashboardTable(productsData);
-  else tableBody.innerHTML=`<tr><td colspan="${headers.length}" class="center">${t("loginToView")}</td></tr>`;
+  else tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("loginToView")}</td></tr>`;
  }
  renderSalesSummary(salesData);updateSellModalWalletInfo();renderWalletVerificationState();
  renderProductPages();renderSalesHistory(salesData);renderCachedModules();updateComputerPrice();
@@ -2878,7 +2878,7 @@ const productCategoryInput=$("p-category");
 const languageSelect=$("language-select");
 let presetProductCategory="",editingProductId="",editingKeepImg="",editingClearImg=false;
 applyTheme();
-applyLanguage();
+try{applyLanguage()}catch(err){console.warn("applyLanguage deferred:",err?.message||err)}
 languageSelect?.addEventListener("change",()=>{language=languageSelect.value==="en"?"en":"bn";localStorage.setItem("sera-language",language);applyLanguage()});
 $("online-publish-enabled")?.addEventListener("change",e=>{const sel=$("online-publish-district");if(sel){sel.disabled=!e.target.checked;sel.value="all";}});
 $("online-district-filter")?.addEventListener("change",()=>loadOnlineProducts($("online-district-filter")?.value||"all"));
@@ -2899,7 +2899,7 @@ $("print-add-btn")?.addEventListener("click",()=>{
 });
 
 const DEFAULT_AVATAR_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#4f64e8"/><circle cx="32" cy="24" r="11" fill="#fff"/><path d="M14 54c3-11 12-16 18-16s15 5 18 16" fill="#fff"/></svg>');
-let toastTimer=null,authLoginBusy=false,lastAuthError=null;
+let toastTimer=null,authLoginBusy=false,authLoginBusySince=0,lastAuthError=null;
 function showToast(msg,tone="info",ms=4200){
  const el=$("app-toast");
  if(!el||!msg)return;
@@ -2976,6 +2976,7 @@ function setGoogleErrorBanner(msg){
   if(!el)return;
   el.hidden=!msg;
   el.textContent=msg||"";
+  if(msg)el.scrollIntoView?.({block:"nearest",behavior:"smooth"});
  });
 }
 function setInlineAuthError(msg,showHelpBtn=true){
@@ -3202,43 +3203,73 @@ function withAuthTimeout(promise,ms){
   new Promise((_,reject)=>setTimeout(()=>reject({code:"auth/popup-timeout",message:"Google sign-in popup timed out"}),ms))
  ]);
 }
+async function startGoogleRedirectFallback(reasonMsg){
+ const recent=(()=>{try{return Date.now()-Number(sessionStorage.getItem("sera-google-redir-at")||0)<90000}catch{return false}})();
+ if(recent||window.self!==window.top||!auth||!provider||!signInWithRedirect)return false;
+ const msg=reasonMsg||(language==="en"?"Popup did not open. Continuing with redirect sign-in...":"পপআপ খোলেনি। এখন রিডাইরেক্ট লগইনে যাচ্ছি, একটু অপেক্ষা করুন...");
+ setInlineAuthError(msg,false);
+ showToast(msg,"info",4000);
+ try{sessionStorage.setItem("sera-google-redir-at",String(Date.now()))}catch{}
+ await signInWithRedirect(auth,provider);
+ return true;
+}
 async function triggerGoogleLogin(useRedirect=false){
- if(authLoginBusy)return;
- authLoginBusy=true;
+ if(authLoginBusy){
+  const msg=language==="en"?"Google sign-in is already in progress. Please wait a few seconds.":"Google লগইনের আগের চেষ্টা চলছে। কয়েক সেকেন্ড অপেক্ষা করুন, পপআপ এলে সেখানে অ্যাকাউন্ট বেছে নিন।";
+  setInlineAuthError(msg,false);
+  showToast(msg,"info",3500);
+  return;
+ }
+ authLoginBusy=true;authLoginBusySince=Date.now();
  setGoogleLoginLoading(true);
  setInlineAuthError("",false);
  showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
+ let redirecting=false;
  try{
-  await withAuthTimeout(ensureFirebaseAuthReady(),20000).catch(() => false);
+  const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
+  // Popup must start inside the click gesture: if auth is ready, call
+  // signInWithPopup synchronously, before any await, or browsers block it silently.
+  if(!useRedirect&&!isStandalonePwa&&auth&&provider&&signInWithPopup){
+   await withAuthTimeout(signInWithPopup(auth,provider),30000);
+   closeAuthHelpModal();
+   return;
+  }
+  if(!auth||!provider||!signInWithPopup){
+   const prepMsg=language==="en"?"Preparing Google sign-in, please wait...":"Google লগইন প্রস্তুত হচ্ছে, একটু অপেক্ষা করুন...";
+   setInlineAuthError(prepMsg,false);
+   await withAuthTimeout(ensureFirebaseAuthReady(),12000).catch(() => false);
+  }
   if(!auth||!provider){
    const err={code:"auth/no-config",message:t("authErrNoKey")};
    setInlineAuthError(t("authErrNoKey"),true);
+   showToast(t("authErrNoKey"),"warning",5000);
    openAuthHelpModal(err);
    return;
   }
-  const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
   if(useRedirect){
-   try{sessionStorage.setItem("sera-google-redir-at",String(Date.now()))}catch{}
-   await signInWithRedirect(auth,provider);
-   return;
+   redirecting=await startGoogleRedirectFallback(language==="en"?"Continuing with redirect sign-in...":"রিডাইরেক্ট লগইনে যাচ্ছি, একটু অপেক্ষা করুন...");
+   if(redirecting)return;
+   throw {code:"auth/operation-not-supported-in-this-environment",message:"Redirect sign-in unavailable here"};
   }
   if(isStandalonePwa){
+   setInlineAuthError(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...",false);
    const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
-   if(gisOk)return;
+   if(gisOk){setInlineAuthError("",false);return;}
   }
   await withAuthTimeout(signInWithPopup(auth,provider),30000);
   closeAuthHelpModal();
  }catch(e){
   const popupBlocked=e?.code==="auth/popup-blocked"||e?.code==="auth/operation-not-supported-in-this-environment"||e?.code==="auth/popup-timeout";
   const popupClosed=e?.code==="auth/popup-closed-by-user"||e?.code==="auth/cancelled-popup-request";
-  const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
-  if((popupBlocked||popupClosed)&&!isStandalonePwa&&e?.code!=="auth/popup-timeout"){
-   const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
-   if(gisOk)return;
+  if(popupBlocked){
+   try{
+    redirecting=await startGoogleRedirectFallback();
+    if(redirecting)return;
+   }catch(redirectErr){e=redirectErr;}
   }
   const info=describeAuthError(e);
   setInlineAuthError(info.summary,true);
-  showToast(info.summary,"warning",5000);
+  showToast(info.summary,"warning",6000);
   if(popupBlocked||popupClosed){
    await renderGisFallbackButtons(true).catch(()=>{});
   }
@@ -3246,8 +3277,8 @@ async function triggerGoogleLogin(useRedirect=false){
    openAuthHelpModal(e);
   }
  }finally{
-  authLoginBusy=false;
-  setGoogleLoginLoading(false);
+  authLoginBusy=false;authLoginBusySince=0;
+  if(!redirecting)setGoogleLoginLoading(false);
  }
 }
 function openAuthModal(tab="login"){
@@ -3679,6 +3710,7 @@ $("ws-register-form")?.addEventListener("submit",e=>{
  performPasswordAuth({mode:"register",name:$("ws-reg-name")?.value||"",identifier:$("ws-reg-id")?.value||"",password:$("ws-reg-pass")?.value||"",submitBtn:$("ws-reg-submit"),formEl:e.target,uiPrefix:"ws"});
 });
 $("entry-google-login-btn")?.addEventListener("click",()=>triggerGoogleLogin(false));
+["entry-google-login-btn","modal-google-login-btn","admin-google-signin-btn"].forEach(id=>{const b=$(id);["pointerdown","focus","mouseover"].forEach(ev=>b?.addEventListener(ev,()=>{ensureFirebaseAuthReady().catch(()=>false)},{passive:true}));});
 $("entry-auth-tab-login")?.addEventListener("click",()=>setEntryAuthTab("login"));
 $("entry-auth-tab-register")?.addEventListener("click",()=>setEntryAuthTab("register"));
 $("entry-auth-help-btn")?.addEventListener("click",()=>{if(lastAuthError)openAuthHelpModal(lastAuthError)});

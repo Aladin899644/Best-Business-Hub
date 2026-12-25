@@ -16,7 +16,7 @@ ok(!pwa.includes("location.reload"),"SW update must never reload page (double lo
 ok(script.includes("lastAuthKey")&&script.includes("restoreWorkspacePromise"),"auth/restore deduped");
 ok(script.includes("initialDataReady"),"initial data tracked");
 ok(!script.includes("testConnection();"),"no quota test-connection read");
-ok(sw.includes("sera-business-hub-v125")&&index.includes("script.js?v=121")&&sw.includes("script.js?v=121"),"cache/version bump so fix loads");
+ok(sw.includes("sera-business-hub-v126")&&index.includes("script.js?v=122")&&sw.includes("script.js?v=122"),"cache/version bump so fix loads");
 ok(script.includes("handleDataSubscriptionError")&&script.includes("fetchMirrorDocs")&&script.includes("scheduleDataRetry"),"quota/subscription error fallback + retry, no persistent zero");
 ok(script.includes('noteInitialSnapshot("products")')&&script.includes('noteInitialSnapshot("sales")'),"initial data waits products and sales separately");
 ok(script.includes("dataLoadRetry")&&script.includes("beginDataLoad"),"logged-in dashboard shows loading/retry, not please-login");
@@ -33,3 +33,12 @@ ok(script.includes('res.status===401&&mode==="login"'),"email login falls back t
 ok(server.includes('attrs.push("SameSite=Lax")')&&!server.includes('"Partitioned"'),"session cookie Lax+Secure persists top-level");
 ok(script.includes("Passkey লগইন বাতিল"),"passkey cancel/no-passkey Bengali error, not silent");
 console.log(`login-regression: 6 checks passed`);
+
+// Google popup silent-failure regression (2026-12-25)
+ok(script.includes("signInWithPopup(auth,provider),30000")&&script.indexOf("if(!useRedirect&&!isStandalonePwa&&auth&&provider&&signInWithPopup)")<script.indexOf("await withAuthTimeout(ensureFirebaseAuthReady(),12000)"),"popup fires inside click gesture before auth-ready await");
+ok(script.includes("startGoogleRedirectFallback")&&script.includes("পপআপ খোলেনি। এখন রিডাইরেক্ট লগইনে যাচ্ছি"),"popup blocked/timeout auto redirect fallback with Bengali message");
+ok(script.includes("Google লগইনের আগের চেষ্টা চলছে"),"second click while busy shows Bengali status, not silent");
+ok(script.includes("Google লগইন প্রস্তুত হচ্ছে"),"auth not ready shows visible Bengali preparing status");
+ok(script.includes("pointerdown")&&script.includes("ensureFirebaseAuthReady().catch"),"google button prewarms auth on pointerdown/focus");
+console.log(`google-popup-regression: 5 checks passed`);
+ok(!script.includes('colspan="${headers.length}"'),"applyLanguage no undefined headers crash killing google handler");
