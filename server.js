@@ -1629,11 +1629,11 @@ function buildWorkspaceCookie(name, value, maxAgeSeconds, cookiePath, https) {
     `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
     "HttpOnly"
   ];
-  if (https) {
-    attrs.push("Secure", "SameSite=None", "Partitioned");
-  } else {
-    attrs.push("SameSite=Lax");
-  }
+  // Top-level app (Render): SameSite=Lax + Secure persists reliably in
+  // Chrome/Safari/Firefox. SameSite=None;Partitioned (CHIPS) is dropped
+  // or partitioned away by some browsers, silently losing the session.
+  attrs.push("SameSite=Lax");
+  if (https) attrs.push("Secure");
   return attrs.join("; ");
 }
 

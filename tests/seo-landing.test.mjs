@@ -39,7 +39,7 @@ ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(sw.includes('"./landing.html"') && sw.includes("sera-business-hub-v124"), "sw landing + version bump");
+ok(sw.includes('"./landing.html"') && sw.includes("sera-business-hub-v125"), "sw landing + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));

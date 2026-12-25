@@ -51,9 +51,14 @@ async function testConnection() {
 }
 
 let resolveFirebaseInit = null;
-const firebaseInitPromise = new Promise(resolve => { resolveFirebaseInit = resolve; });
+let firebaseInitPromise = new Promise(resolve => { resolveFirebaseInit = resolve; });
+let firebaseInitInFlight = null;
 
 async function initFirebaseSdk() {
+  if (auth) return true;
+  if (firebaseInitInFlight) return firebaseInitInFlight;
+  firebaseInitPromise = new Promise(resolve => { resolveFirebaseInit = resolve; });
+  firebaseInitInFlight = (async () => {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
@@ -62,7 +67,7 @@ async function initFirebaseSdk() {
       .catch(() => ({}))
       .finally(() => clearTimeout(timer));
 
-    const sdkTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase SDK load timeout")), 5000));
+    const sdkTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase SDK load timeout")), 12000));
     const sdkPromise = Promise.race([
       Promise.all([
         import(`${FIREBASE_SDK_BASE}/firebase-app.js`),
@@ -118,7 +123,10 @@ async function initFirebaseSdk() {
       storage = stMod.getStorage(app);
       provider = new authMod.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
-      authMod.setPersistence(auth, authMod.browserLocalPersistence).catch(() => {});
+      await Promise.race([
+        authMod.setPersistence(auth, authMod.browserLocalPersistence),
+        new Promise(resolve => setTimeout(resolve, 2500))
+      ]).catch(() => {});
 
       if (firebaseConfig.oAuthClientId) {
         ensureGisInitialized().catch(() => {});
@@ -162,7 +170,17 @@ async function initFirebaseSdk() {
   } finally {
     if (!auth) authInitialSettled = true;
     resolveFirebaseInit?.();
+    firebaseInitInFlight = null;
   }
+  return Boolean(auth);
+  })();
+  return firebaseInitInFlight;
+}
+async function ensureFirebaseAuthReady() {
+  if (auth) return true;
+  await initFirebaseSdk().catch(() => false);
+  if (!auth) await initFirebaseSdk().catch(() => false);
+  return Boolean(auth);
 }
 const WS_TOKEN_STORAGE_KEY="sera-ws-session-token";
 try{
@@ -3191,7 +3209,7 @@ async function triggerGoogleLogin(useRedirect=false){
  setInlineAuthError("",false);
  showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
  try{
-  await withAuthTimeout(Promise.resolve(firebaseInitPromise),15000);
+  await withAuthTimeout(ensureFirebaseAuthReady(),20000).catch(() => false);
   if(!auth||!provider){
    const err={code:"auth/no-config",message:t("authErrNoKey")};
    setInlineAuthError(t("authErrNoKey"),true);
@@ -3343,6 +3361,7 @@ async function staticFallbackAuth({mode,name,identifier,password}){
  if(mode==="register"&&!canonical)throw new Error(t("authValidEmailRequired"));
  if(!id||id.length<3)throw new Error(t("authValidEmailRequired"));
  if(!password||password.length<6)throw new Error("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+ if(rawId.includes("@"))await ensureFirebaseAuthReady().catch(()=>false);
  if(auth&&rawId.includes("@")&&fbCreateUserWithEmailAndPassword&&fbSignInWithEmailAndPassword){
   try{
    if(mode==="register"){
@@ -3444,7 +3463,10 @@ async function signInWithPasskey(uiPrefix="entry"){
   handleAuthState(workspaceUser);
   showToast(t("authPasskeySuccess"),"success",2800);
  }catch(err){
-  if(err?.name==="NotAllowedError")return;
+  if(err?.name==="NotAllowedError"){
+   setWsAuthError(language==="en"?"Passkey sign-in was cancelled or no passkey is registered on this device. Sign in with Google or Email & Password, then add a passkey from Settings.":"Passkey লগইন বাতিল হয়েছে অথবা এই ডিভাইসে Passkey নিবন্ধিত নেই। Google অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে Settings থেকে Passkey যোগ করুন।");
+   return;
+  }
   setWsAuthError(err?.message||"Passkey sign-in failed");
  }
 }
@@ -3496,6 +3518,13 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
    handleAuthState(workspaceUser);
    showToast(t("authWorkspaceWelcome"),"success",2600);
    return;
+  }
+  if(res&&res.status===401&&mode==="login"&&normalizeEmailAliasClient(cleanId)){
+   const fbRes=await staticFallbackAuth({mode,name,identifier:cleanId,password}).catch(()=>null);
+   if(fbRes&&fbRes.firebaseDirect){
+    authInitialSettled=true;formEl?.reset();closeAuthModal();
+    showToast(t("authWorkspaceWelcome"),"success",2600);return;
+   }
   }
   if(res&&![404,405,501].includes(res.status)){
    if(res.status===409&&data?.alreadyExists&&$(uiPrefix+"-login-id")){
@@ -4180,9 +4209,12 @@ restoreWorkspaceSession().then(restored=>{
  });
 });
 setTimeout(()=>{
- if(!authInitialSettled&&!currentUser){
-  authInitialSettled=true;
-  handleAuthState(null);
+ if(!authInitialSettled&&!currentUser&&!auth){
+  // Firebase may still be restoring a persisted session; only settle as
+  // logged-out once init has finished without auth (handled above).
+  firebaseInitPromise.then(()=>{
+   if(!auth&&!currentUser){authInitialSettled=true;handleAuthState(null);}
+  });
  }
 },4000);
 

@@ -16,7 +16,7 @@ ok(!pwa.includes("location.reload"),"SW update must never reload page (double lo
 ok(script.includes("lastAuthKey")&&script.includes("restoreWorkspacePromise"),"auth/restore deduped");
 ok(script.includes("initialDataReady"),"initial data tracked");
 ok(!script.includes("testConnection();"),"no quota test-connection read");
-ok(sw.includes("sera-business-hub-v124")&&index.includes("script.js?v=120")&&sw.includes("script.js?v=120"),"cache/version bump so fix loads");
+ok(sw.includes("sera-business-hub-v125")&&index.includes("script.js?v=121")&&sw.includes("script.js?v=121"),"cache/version bump so fix loads");
 ok(script.includes("handleDataSubscriptionError")&&script.includes("fetchMirrorDocs")&&script.includes("scheduleDataRetry"),"quota/subscription error fallback + retry, no persistent zero");
 ok(script.includes('noteInitialSnapshot("products")')&&script.includes('noteInitialSnapshot("sales")'),"initial data waits products and sales separately");
 ok(script.includes("dataLoadRetry")&&script.includes("beginDataLoad"),"logged-in dashboard shows loading/retry, not please-login");
@@ -24,3 +24,12 @@ ok(script.includes("if(unsubscribeComputer)unsubscribeComputer()"),"module liste
 ok(script.includes("setTimeout(()=>dismissBootLoader(),4000)"),"hard splash watchdog");
 ok(boot.includes("sera-auth-hint"),"boot fallback uses auth hint");
 console.log(`boot-loading: ${n} checks passed`);
+// Login regression (2026-12-25): slow Firebase SDK must not kill login.
+const server=read("server.js");
+ok(script.includes("ensureFirebaseAuthReady")&&script.includes("firebaseInitInFlight"),"firebase init retryable, login not dead after SDK timeout");
+ok(script.includes("12000"),"firebase SDK timeout raised for slow networks");
+ok(script.includes("browserLocalPersistence"),"session persistence local");
+ok(script.includes('res.status===401&&mode==="login"'),"email login falls back to durable Firebase auth");
+ok(server.includes('attrs.push("SameSite=Lax")')&&!server.includes('"Partitioned"'),"session cookie Lax+Secure persists top-level");
+ok(script.includes("Passkey লগইন বাতিল"),"passkey cancel/no-passkey Bengali error, not silent");
+console.log(`login-regression: 6 checks passed`);
