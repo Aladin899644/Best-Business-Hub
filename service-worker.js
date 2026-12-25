@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v123";
+const CACHE_NAME = "sera-business-hub-v124";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -6,7 +6,7 @@ const APP_SHELL = [
   "./index.html",
   "./landing.html",
   "./boot-init.js",
-  "./boot-loader.js?v=2",
+  "./boot-loader.js?v=3",
   "./style.css?v=110",
   "./vendor/fontawesome/css/all.min.css?v=640",
   "./vendor/fontawesome/webfonts/fa-solid-900.woff2",
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "./vendor/fontawesome/webfonts/fa-brands-400.woff2",
   "./vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
   "./due-ledger-engine.js?v=108",
-  "./script.js?v=119",
+  "./script.js?v=120",
   "./payment-gateway-ui.js?v=108",
   "./jarvis-assistant.js?v=108",
   "./mark58-face.json",
@@ -86,8 +86,8 @@ async function staleWhileRevalidate(cacheName, request, fallbackRequest = null) 
 async function networkFirst(event, request, fallbackUrl = null) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const preload = event.preloadResponse ? await event.preloadResponse : null;
-    const resp = preload || await fetch(request, { cache: "no-cache" });
+    const preload = event.preloadResponse ? await Promise.race([event.preloadResponse,new Promise(r=>setTimeout(()=>r(null),4000))]) : null;
+    const resp = preload || await Promise.race([fetch(request, { cache: "no-cache" }),new Promise((_,rej)=>setTimeout(()=>rej(new Error("nav timeout")),4000))]);
     if (resp && resp.ok) {
       cache.put(request, resp.clone()).catch(() => {});
       return resp;

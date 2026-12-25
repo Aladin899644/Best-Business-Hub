@@ -56,13 +56,13 @@ const firebaseInitPromise = new Promise(resolve => { resolveFirebaseInit = resol
 async function initFirebaseSdk() {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 1500);
     const configPromise = fetch("/api/firebase-config", { signal: controller.signal })
       .then(r => (r.ok ? r.json() : {}))
       .catch(() => ({}))
       .finally(() => clearTimeout(timer));
 
-    const sdkTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase SDK load timeout")), 8500));
+    const sdkTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase SDK load timeout")), 5000));
     const sdkPromise = Promise.race([
       Promise.all([
         import(`${FIREBASE_SDK_BASE}/firebase-app.js`),
@@ -3973,12 +3973,13 @@ function scheduleMirrorFirestoreSnapshotToWorkspace(){
  },1600);
 }
 async function resolveAuthenticatedEntry(user,seq){
- await raceTimeout(googleAliasSyncReady,4000);
- if(seq!==entryResolveSeq||currentUser!==user)return;
  const parsedLoc=parseBranchAndPageFromLocation();
  let chosen=getSavedShopType(user.uid);
+ // Parallel, capped waits: sequential alias+settings+data waits could
+ // exceed the splash watchdog and leave a hidden booting screen.
+ await raceTimeout(Promise.allSettled([googleAliasSyncReady,onlineSettingsReady,initialDataReady]),3000);
+ if(seq!==entryResolveSeq||currentUser!==user)return;
  if(!chosen){
-  await raceTimeout(onlineSettingsReady,5000);
   if(seq!==entryResolveSeq||currentUser!==user)return;
   if(dbShopTypeLoaded==="studio"||dbShopTypeLoaded==="grocery"){
    chosen=dbShopTypeLoaded;
@@ -3994,11 +3995,10 @@ async function resolveAuthenticatedEntry(user,seq){
   }).catch(()=>{});
  }
  if(parsedLoc.page==="admin"){
-  await raceTimeout(adminAccessReady,4000);
+  await raceTimeout(adminAccessReady,2500);
  }
  if(seq!==entryResolveSeq||currentUser!==user)return;
  if(chosen==="studio"||chosen==="grocery"){
-  await raceTimeout(initialDataReady,2500);
   if(seq!==entryResolveSeq||currentUser!==user)return;
   applyShopModeUi(chosen);
   setEntryStage("app");
@@ -4023,6 +4023,7 @@ const handleAuthState=user=>{
   adminOverviewCache=null;
   googleAliasSyncReady=Promise.resolve();
   document.body.classList.toggle("is-authed",Boolean(user));
+  try{localStorage.setItem("sera-auth-hint",user?"1":"0");}catch{}
   if(isCustomerMode()){
    authInitialSettled=true;
    authMode=user?(user.workspaceAuth?"workspace":"firebase"):"none";
@@ -4105,7 +4106,7 @@ const handleAuthState=user=>{
 };
 async function restoreWorkspaceSessionOnce(){
  try{
-  const res=await fetchWithTimeout("/api/auth/me",{headers:workspaceHeaders(),credentials:"same-origin",cache:"no-store"},6000);
+  const res=await fetchWithTimeout("/api/auth/me",{headers:workspaceHeaders(),credentials:"same-origin",cache:"no-store"},3000);
   const ct=res.headers.get("content-type")||"";
   const data=res.ok&&ct.includes("application/json")?await res.json().catch(()=>null):null;
   if(data&&data.authenticated&&data.user){
@@ -4183,7 +4184,7 @@ setTimeout(()=>{
   authInitialSettled=true;
   handleAuthState(null);
  }
-},6000);
+},4000);
 
 function requireLogin(){
  if(!currentUser){
@@ -7357,6 +7358,10 @@ function renderSkeletonCards(container,count=4,withMedia=false){
 }
 function dismissBootLoader(){
  const loader=$("app-boot-loader");
+ if(document.body.dataset.entryStage==="booting"&&!isCustomerMode()){
+  let shop="";try{shop=localStorage.getItem("sera-shop-type-last")||"";}catch{}
+  setEntryStage(currentUser&&(shop==="studio"||shop==="grocery")?"app":"login");
+ }
  if(!loader||loader.classList.contains("is-done"))return;
  const currentPageEl=activePageId?$("page-"+activePageId):null;
  const allowMotion=!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -7492,7 +7497,7 @@ if(isCustomerMode()){
 }
 setTimeout(()=>{if(!authInitialSettled)return;dismissBootLoader();},350);
 // Hard watchdog: splash must never stick on reload (slow auth/cache).
-setTimeout(()=>dismissBootLoader(),9000);
+setTimeout(()=>dismissBootLoader(),4000);
 
 function applyGlobalSearch(rawQuery){
  activeGlobalSearchQuery=String(rawQuery||"").trim();
