@@ -1,12 +1,11 @@
-const CACHE_NAME = "sera-business-hub-v126";
+const CACHE_NAME = "sera-business-hub-v130";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./landing.html",
   "./boot-init.js",
-  "./boot-loader.js?v=3",
+  "./boot-loader.js?v=4",
   "./style.css?v=110",
   "./vendor/fontawesome/css/all.min.css?v=640",
   "./vendor/fontawesome/webfonts/fa-solid-900.woff2",
@@ -14,8 +13,9 @@ const APP_SHELL = [
   "./vendor/fontawesome/webfonts/fa-brands-400.woff2",
   "./vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
   "./due-ledger-engine.js?v=108",
-  "./script.js?v=122",
-  "./payment-gateway-ui.js?v=108",
+  "./customer-helpers.js?v=1",
+  "./script.js?v=125",
+  "./payment-gateway-ui.js?v=109",
   "./jarvis-assistant.js?v=108",
   "./mark58-face.json",
   "./pwa.js?v=111",
@@ -88,8 +88,10 @@ async function networkFirst(event, request, fallbackUrl = null) {
   try {
     const preload = event.preloadResponse ? await Promise.race([event.preloadResponse,new Promise(r=>setTimeout(()=>r(null),4000))]) : null;
     const resp = preload || await Promise.race([fetch(request, { cache: "no-cache" }),new Promise((_,rej)=>setTimeout(()=>rej(new Error("nav timeout")),4000))]);
-    if (resp && resp.ok) {
-      cache.put(request, resp.clone()).catch(() => {});
+    if (resp && (resp.ok || (resp.status >= 300 && resp.status < 400))) {
+      // Auth redirects (e.g. /tools -> /login?next=/tools) must reach
+      // the browser; falling back to cached index would bypass login.
+      if (resp.ok) cache.put(request, resp.clone()).catch(() => {});
       return resp;
     }
     throw new Error("Network response not ok");
@@ -120,9 +122,9 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|studio|grocery)(\/|$)/i.test(url.pathname);
+  const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|customer|tools|studio-hub|photo-studio|joint-photo|ai-studio|nid-scanner|ocr|gamma|datawrapper|cleanup|google-fonts|class-central|a4-print-copy|links|community|account|admin|doc-generator|studio|grocery)(\/|$)/i.test(url.pathname);
   if (request.mode === "navigate" && url.pathname === "/") {
-    event.respondWith(networkFirst(event, request, "./landing.html"));
+    event.respondWith(networkFirst(event, request, "./"));
     return;
   }
   if (isSpaRoute) {
@@ -146,7 +148,7 @@ self.addEventListener("fetch", event => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const targetUrl = "./?jarvis=1#ai-agent";
+  const targetUrl = "./studio/ai-agent";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
       for (const client of clientList) {

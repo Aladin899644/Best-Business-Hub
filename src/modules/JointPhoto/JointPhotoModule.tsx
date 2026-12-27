@@ -32,6 +32,7 @@ export default function JointPhotoModule() {
   });
   const [bgBusySlot, setBgBusySlot] = useState<"person1" | "person2" | null>(null);
   const [bgStatus, setBgStatus] = useState("");
+  const bgGenRef = useRef<{ person1: number; person2: number }>({ person1: 0, person2: 0 });
 
   // Warm up the AI segmenter as soon as the tool opens so the first
   // background-removal click is near-instant.
@@ -69,6 +70,7 @@ export default function JointPhotoModule() {
     if (!file) return;
     try {
       const url = await readFileAsDataUrl(file);
+      bgGenRef.current[slot] += 1;
       setOriginals((o) => ({ ...o, [slot]: null }));
       updatePerson(slot, { dataUrl: url, imageId: `${slot}_${Date.now()}` });
       pushToast("success", `${slot === "person1" ? "১ম" : "২য়"} ছবি যুক্ত হয়েছে।`);
@@ -83,12 +85,14 @@ export default function JointPhotoModule() {
       pushToast("warning", "প্রথমে এই ব্যক্তির ছবি আপলোড করুন।");
       return;
     }
+    const gen = ++bgGenRef.current[slot];
     setBgBusySlot(slot);
     try {
       const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
       const cutout = await removeBackgroundFreeAI(originals[slot] || current, {
         onProgress: (label) => setBgStatus(label),
         onRefined: (refined) => {
+          if (bgGenRef.current[slot] !== gen) return;
           updatePerson(slot, { dataUrl: refined });
           pushToast("success", "উন্নত AI দিয়ে ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
         }
@@ -104,6 +108,7 @@ export default function JointPhotoModule() {
   };
 
   const handleRestoreOriginal = (slot: "person1" | "person2") => {
+    bgGenRef.current[slot] += 1;
     const original = originals[slot];
     if (!original) return;
     updatePerson(slot, { dataUrl: original });

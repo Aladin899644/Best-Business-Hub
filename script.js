@@ -349,6 +349,31 @@ async function addDoc(target,data){
  await notifyWsCollection(coll);
  return{id:out.id,ref:{__wsRef:true,coll,id:out.id}};
 }
+async function setDoc(docRef,data,options){
+ if(!isWorkspaceMode()&&!docRef?.__wsRef){
+  try{return await fbSetDoc(docRef,data,options)}
+  catch(err){handleFirestoreError(err,OperationType.UPDATE,docRef?.path||"firestore");throw err}
+ }
+ if(staticHostMode){
+  const dbObj=staticReadDb();
+  if(!Array.isArray(dbObj[docRef.coll]))dbObj[docRef.coll]=[];
+  const idx=dbObj[docRef.coll].findIndex(d=>d.id===docRef.id);
+  const item=options?.merge&&idx>=0?{...dbObj[docRef.coll][idx],...data,id:docRef.id}:{...data,id:docRef.id};
+  if(idx>=0)dbObj[docRef.coll][idx]=item;else dbObj[docRef.coll].unshift(item);
+  staticWriteDb(dbObj);
+  await notifyWsCollection(docRef.coll);
+  return{ok:true};
+ }
+ // Workspace POST upserts by id for the owner (server rejects ids owned by others)
+ const res=await wsAuthorizedFetch(`/api/workspace/docs/${encodeURIComponent(docRef.coll)}`,{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,id:docRef.id})
+ });
+ const out=await res.json().catch(()=>({}));
+ if(res.status===402&&out.subscriptionRequired&&out.subscription){applySubscriptionState(out.subscription,true)}
+ if(!res.ok)throw new Error(out.error||"Save failed");
+ await notifyWsCollection(docRef.coll);
+ return out;
+}
 async function updateDoc(docRef,data){
  if(!isWorkspaceMode()&&!docRef?.__wsRef){
   try{return await fbUpdateDoc(docRef,data)}
@@ -3190,7 +3215,7 @@ function setGoogleLoginLoading(on){
    if(span)span.textContent=language==="en"?"Signing in with Google...":"গুগল লগইন হচ্ছে...";
   }else{
    if(icon&&btn.dataset.prevIcon){icon.className=btn.dataset.prevIcon;delete btn.dataset.prevIcon;}
-   if(span&&!currentUser&&btn.dataset.prevLabel){
+   if(span&&btn.dataset.prevLabel){
     span.textContent=btn.dataset.prevLabel;
     delete btn.dataset.prevLabel;
    }
@@ -3494,6 +3519,10 @@ async function signInWithPasskey(uiPrefix="entry"){
   handleAuthState(workspaceUser);
   showToast(t("authPasskeySuccess"),"success",2800);
  }catch(err){
+  if(err?.name==="SecurityError"||/invalid domain|not a registrable|rpId/i.test(String(err?.message||""))){
+   setWsAuthError(language==="en"?"Passkey does not work on this address. Open the official website (sera-business-hub.onrender.com) and try again, or sign in with Google / Email & Password.":"এই ঠিকানায় Passkey কাজ করবে না। অফিসিয়াল ওয়েবসাইট (sera-business-hub.onrender.com) খুলে আবার চেষ্টা করুন, অথবা Google / ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।");
+   return;
+  }
   if(err?.name==="NotAllowedError"){
    setWsAuthError(language==="en"?"Passkey sign-in was cancelled or no passkey is registered on this device. Sign in with Google or Email & Password, then add a passkey from Settings.":"Passkey লগইন বাতিল হয়েছে অথবা এই ডিভাইসে Passkey নিবন্ধিত নেই। Google অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে Settings থেকে Passkey যোগ করুন।");
    return;
@@ -3736,6 +3765,7 @@ $("entry-login-theme-btn")?.addEventListener("click",()=>{
  });
 });
 $("entry-shop-logout-btn")?.addEventListener("click",()=>logoutBtn?.click());
+window.__seraAppReady=true;document.getElementById("boot-loading-note")?.remove();
 $("auth-help-close-btn")?.addEventListener("click",closeAuthHelpModal);
 $("auth-help-modal")?.addEventListener("click",e=>{if(e.target===$("auth-help-modal"))closeAuthHelpModal()});
 $("auth-retry-popup-btn")?.addEventListener("click",()=>{closeAuthHelpModal();triggerGoogleLogin(false)});
@@ -3759,6 +3789,7 @@ $("auth-copy-domain-btn")?.addEventListener("click",async()=>{
  }
 });
 logoutBtn.addEventListener("click",async()=>{
+ clearReturnRoute();
  const outHeaders=workspaceHeaders();
  setWorkspaceSessionToken("");
  workspaceUser=null;
@@ -3783,6 +3814,49 @@ function parseBranchAndPageFromLocation(){
  const hashPage=String(location.hash||"").replace(/^#/,"").toLowerCase();
  return{branch:"",page:hashPage};
 }
+// Deep-link/reload return route: a signed-in reload of /studio/due must
+// not bounce login -> dashboard. Capture the protected route before any
+// auth-restore watchdog can rewrite the URL to /login, carry it through
+// the login screen as ?next= (and sessionStorage for Google redirect),
+// then land back on that page once auth settles signed-in.
+let pendingReturnRoute="";
+const HUB_RETURN_ROUTES=new Set(["studio-hub","tools","ai-studio","photo-studio","joint-photo","nid-scanner","a4-print-copy","ocr","gamma","datawrapper","cleanup","google-fonts","class-central","links","community","account","admin","doc-generator"]);
+function validReturnRoute(route){
+ const raw=String(route||"");
+ const m=raw.match(/^\/(studio|grocery)\/([a-z0-9-]+)\/?([?#].*)?$/i);
+ if(m)return "/"+m[1].toLowerCase()+"/"+m[2].toLowerCase()+(m[3]||"");
+ const h=raw.match(/^\/([a-z0-9-]+)\/?([?#].*)?$/i);
+ if(h&&HUB_RETURN_ROUTES.has(h[1].toLowerCase()))return "/"+h[1].toLowerCase()+(h[2]||"");
+ return"";
+}
+function hubReturnRoute(){
+ const ret=getReturnRoute();
+ const m=ret.match(/^\/([a-z0-9-]+)/i);
+ return m&&HUB_RETURN_ROUTES.has(m[1].toLowerCase())?ret:"";
+}
+function captureReturnRoute(){
+ try{
+  const fromPath=validReturnRoute((location.pathname||"")+(location.search||"")+(location.hash||""));
+  const fromNext=validReturnRoute(new URLSearchParams(location.search||"").get("next")||"");
+  const fromStore=validReturnRoute(sessionStorage.getItem("sera-return-route")||"");
+  pendingReturnRoute=fromPath||fromNext||fromStore||"";
+  if(pendingReturnRoute)sessionStorage.setItem("sera-return-route",pendingReturnRoute);
+ }catch{}
+ return pendingReturnRoute;
+}
+function getReturnRoute(){
+ if(!pendingReturnRoute)captureReturnRoute();
+ return pendingReturnRoute;
+}
+function clearReturnRoute(){
+ pendingReturnRoute="";
+ try{sessionStorage.removeItem("sera-return-route")}catch{}
+}
+function parseReturnRoute(){
+ const m=getReturnRoute().match(/^\/(studio|grocery)\/([a-z0-9-]+)/i);
+ return m?{branch:m[1].toLowerCase(),page:m[2].toLowerCase()}:{branch:"",page:""};
+}
+captureReturnRoute();
 function getSavedShopType(uid){
  try{
   const perUser=uid?localStorage.getItem("sera-shop-type:"+uid):"";
@@ -3803,15 +3877,27 @@ function syncEntryUrl(stage,page="dashboard"){
   const search=location.search||"";
   if(/[?&](code|state|oobCode|apiKey)=/i.test(search)||location.pathname.startsWith("/__/auth/"))return;
   let nextPath="/login";
+  let nextSearch=search;
   if(stage==="customer")nextPath="/customer";
   else if(stage==="shop-select")nextPath="/shop-select";
   else if(stage==="app"){
    const branch=currentShopType==="grocery"?"grocery":"studio";
    const target=page||activePageId||"dashboard";
    nextPath=`/${branch}/${target}`;
+   // Landing in the app consumes the return route; drop ?next=.
+   const params=new URLSearchParams(search);
+   if(params.has("next")){params.delete("next");const qs=params.toString();nextSearch=qs?"?"+qs:"";}
+  }else if(stage==="login"||stage==="shop-select"){
+   // Preserve the protected deep link through the login screen instead
+   // of silently dropping it (auth may still be restoring).
+   const ret=getReturnRoute();
+   if(ret){
+    const params=new URLSearchParams(search);
+    if(params.get("next")!==ret){params.set("next",ret);nextSearch="?"+params.toString();}
+   }
   }
-  if(location.pathname!==nextPath){
-   history.replaceState(null,"",nextPath+search);
+  if(location.pathname!==nextPath||location.search!==nextSearch){
+   history.replaceState(null,"",nextPath+nextSearch+(stage==="app"?"":(location.hash||"")));
   }
  }catch{}
 }
@@ -3870,8 +3956,12 @@ async function selectAndApplyShopType(type,{navigateDashboard=false,persist=true
   }
   applyShopModeUi(lockedType);
   if(currentUser){
+   const hubRet=hubReturnRoute();
+   if(hubRet){clearReturnRoute();location.replace(hubRet);return;}
    setEntryStage("app");
-   if(!activePageId||!isPageAllowedInShop(activePageId,lockedType))showPage("dashboard");
+   const retPage=parseReturnRoute().page;
+   if(retPage&&$("page-"+retPage)&&isPageAllowedInShop(retPage,lockedType)){clearReturnRoute();showPage(retPage);}
+   else if(!activePageId||!isPageAllowedInShop(activePageId,lockedType))showPage("dashboard");
   }
   return;
  }
@@ -3882,8 +3972,12 @@ async function selectAndApplyShopType(type,{navigateDashboard=false,persist=true
   saveBusinessSettings({shopType:requestedType}).catch(()=>{});
  }
  if(currentUser){
+  const hubRet=hubReturnRoute();
+  if(hubRet){clearReturnRoute();location.replace(hubRet);return;}
   setEntryStage("app");
-  if(navigateDashboard||!activePageId||!isPageAllowedInShop(activePageId,requestedType)){
+  const retPage=parseReturnRoute().page;
+  if(retPage&&$("page-"+retPage)&&isPageAllowedInShop(retPage,requestedType)){clearReturnRoute();showPage(retPage);}
+  else if(navigateDashboard||!activePageId||!isPageAllowedInShop(activePageId,requestedType)){
    showPage("dashboard");
   }
  }
@@ -4034,7 +4128,8 @@ function scheduleMirrorFirestoreSnapshotToWorkspace(){
  },1600);
 }
 async function resolveAuthenticatedEntry(user,seq){
- const parsedLoc=parseBranchAndPageFromLocation();
+ const returnLoc=parseReturnRoute();
+ const parsedLoc=returnLoc.page?returnLoc:parseBranchAndPageFromLocation();
  let chosen=getSavedShopType(user.uid);
  // Parallel, capped waits: sequential alias+settings+data waits could
  // exceed the splash watchdog and leave a hidden booting screen.
@@ -4061,10 +4156,15 @@ async function resolveAuthenticatedEntry(user,seq){
  if(seq!==entryResolveSeq||currentUser!==user)return;
  if(chosen==="studio"||chosen==="grocery"){
   if(seq!==entryResolveSeq||currentUser!==user)return;
+  const hubRet=hubReturnRoute();
+  if(hubRet){clearReturnRoute();location.replace(hubRet);return;}
   applyShopModeUi(chosen);
   setEntryStage("app");
   const startPage=parsedLoc.page&&$("page-"+parsedLoc.page)&&isPageAllowedInShop(parsedLoc.page,chosen)?parsedLoc.page:"dashboard";
+  const retHash=(getReturnRoute().match(/#.*$/)||[""])[0];
+  clearReturnRoute();
   showPage(startPage);
+  if(retHash&&startPage===parsedLoc.page){try{history.replaceState(null,"",location.pathname+location.search+retHash);}catch{}}
   dismissBootLoader();
   return;
  }
@@ -6757,22 +6857,54 @@ function addCanvasFitToPage(pdf,canvas,pageWmm,pageHmm){
  if(imgH>pageHmm){imgH=pageHmm;imgW=(canvas.width*imgH)/canvas.height}
  pdf.addImage(canvas.toDataURL("image/png"),"PNG",(pageWmm-imgW)/2,0,imgW,imgH,undefined,"FAST");
 }
-function drawTableReportCanvas({shopName,title,headers,rows,summaryLines=[],colWidths=null}){
- const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;const ctx=canvas.getContext("2d");ctx.scale(2,2);
- ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);const font=" 'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif";
- ctx.fillStyle="#000";ctx.font="800 26px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
- ctx.fillStyle="#111";ctx.font="700 16px"+font;ctx.fillText(title,44,80);
- ctx.fillStyle="#1d4ed8";ctx.fillRect(44,92,706,3);
- let y=120;ctx.font="800 16px"+font;ctx.fillStyle="#000";
- summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=26});
- y+=8;const widths=colWidths&&colWidths.length===headers.length?colWidths.map(w=>706*w/100):headers.map(()=>706/headers.length);const colX=widths.map((w,i)=>44+widths.slice(0,i).reduce((a,b)=>a+b,0));
- ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
- headers.forEach((h,i)=>ctx.fillText(String(h),colX[i]+6,y+25,widths[i]-12));y+=38;
- ctx.font="700 14px"+font;
- rows.slice(0,26).forEach((row,r)=>{const lines=row.map(c=>String(c).split("\n"));const rowH=Math.max(34,Math.max(...lines.map(x=>x.length))*22+12);ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,rowH);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,rowH);ctx.fillStyle="#000";lines.forEach((cell,i)=>cell.forEach((line,li)=>ctx.fillText(line,colX[i]+6,y+23+li*22,widths[i]-12)));y+=rowH});
- if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
- return canvas;
+function addCanvasPaged(pdf,canvas,pageWmm,pageHmm){
+ // Slice a tall report canvas into full-width pages at readable size
+ // instead of shrinking the whole table onto one page.
+ const pageAspect=pageHmm/pageWmm;
+ const sliceH=Math.max(1,Math.floor(canvas.width*pageAspect));
+ let y=0,first=true;
+ while(y<canvas.height){
+  const h=Math.min(sliceH,canvas.height-y);
+  const page=document.createElement("canvas");page.width=canvas.width;page.height=h;
+  const pctx=page.getContext("2d");pctx.fillStyle="#fff";pctx.fillRect(0,0,page.width,page.height);
+  pctx.drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+  if(!first)pdf.addPage();
+  const imgH=pageHmm*(h/sliceH);
+  pdf.addImage(page.toDataURL("image/png"),"PNG",0,0,pageWmm,imgH,undefined,"FAST");
+  first=false;y+=h;
+ }
 }
+function drawTableReportCanvases({shopName,title,headers,rows,summaryLines=[],colWidths=null}){
+ const font=" 'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif";
+ const widths=colWidths&&colWidths.length===headers.length?colWidths.map(w=>706*w/100):headers.map(()=>706/headers.length);
+ const colX=widths.map((w,i)=>44+widths.slice(0,i).reduce((a,b)=>a+b,0));
+ const rowHeight=row=>Math.max(34,Math.max(...row.map(c=>String(c).split("\n").length))*22+12);
+ // Paginate: never silently drop rows beyond the first page.
+ const pages=[];let current=[],used=0;
+ const firstCap=1123-240,otherCap=1123-190;
+ rows.forEach(row=>{
+  const h=rowHeight(row),cap=pages.length===0&&current.length===0?firstCap:(pages.length===0?firstCap:otherCap);
+  if(current.length&&used+h>cap){pages.push(current);current=[];used=0}
+  current.push(row);used+=h;
+ });
+ pages.push(current);
+ return pages.map((pageRows,pi)=>{
+  const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;const ctx=canvas.getContext("2d");ctx.scale(2,2);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,794,1123);
+  ctx.fillStyle="#000";ctx.font="800 26px"+font;ctx.fillText(shopName||"সেরা বিজনেস হাব",44,54);
+  ctx.fillStyle="#111";ctx.font="700 16px"+font;ctx.fillText(title+(pages.length>1?` (${pi+1}/${pages.length})`:""),44,80);
+  ctx.fillStyle="#1d4ed8";ctx.fillRect(44,92,706,3);
+  let y=120;ctx.font="800 16px"+font;ctx.fillStyle="#000";
+  if(pi===0){summaryLines.forEach(line=>{ctx.fillText(line,44,y);y+=26});y+=8}
+  ctx.fillStyle="#0b3d91";ctx.fillRect(44,y,706,38);ctx.fillStyle="#fff";ctx.font="800 14px"+font;
+  headers.forEach((h,i)=>ctx.fillText(String(h),colX[i]+6,y+25,widths[i]-12));y+=38;
+  ctx.font="700 14px"+font;
+  pageRows.forEach((row,r)=>{const lines=row.map(c=>String(c).split("\n"));const rowH=rowHeight(row);ctx.fillStyle=r%2?"#e8eef7":"#fff";ctx.fillRect(44,y,706,rowH);ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;ctx.strokeRect(44,y,706,rowH);ctx.fillStyle="#000";lines.forEach((cell,i)=>cell.forEach((line,li)=>ctx.fillText(line,colX[i]+6,y+23+li*22,widths[i]-12)));y+=rowH});
+  if(!rows.length){ctx.fillStyle="#000";ctx.font="800 16px"+font;ctx.fillText(t("noDues"),50,y+24)}
+  return canvas;
+ });
+}
+function drawTableReportCanvas(opts){return drawTableReportCanvases(opts)[0]}
 async function exportDuePdf(singleAccKey=""){
  await ensurePdfLibs();
  const {jsPDF}=window.jspdf||{};
@@ -6808,16 +6940,16 @@ async function exportDuePdf(singleAccKey=""){
  try{
   if(document.fonts?.ready)await document.fonts.ready;
   if(!jsPDF||typeof window.html2canvas!=="function"){
-   const canvas=drawTableReportCanvas({shopName:shop.shopName,title,headers,rows,summaryLines:[`${t("dueTotalOutstanding")}: ${formatPdfMoney(acc?acc.balance:sum.totalOutstanding)}`,`${t("dueTotalCredit")}: ${formatPdfMoney(acc?acc.totalDue:sum.totalDue)} · ${t("dueTotalCollected")}: ${formatPdfMoney(acc?acc.totalPaid:sum.totalPaid)}`],colWidths});
+   const canvases=drawTableReportCanvases({shopName:shop.shopName,title,headers,rows,summaryLines:[`${t("dueTotalOutstanding")}: ${formatPdfMoney(acc?acc.balance:sum.totalOutstanding)}`,`${t("dueTotalCredit")}: ${formatPdfMoney(acc?acc.totalDue:sum.totalDue)} · ${t("dueTotalCollected")}: ${formatPdfMoney(acc?acc.totalPaid:sum.totalPaid)}`],colWidths});
    const safeName2=acc?acc.name.replace(/[^\w\u0980-\u09FF-]+/g,"_"):"All";
-   downloadBlobFile(canvasPagesToPdfBlob([canvas]),"application/pdf",`Due_Ledger_${safeName2}_${new Date().toISOString().slice(0,10)}.pdf`);
+   downloadBlobFile(canvasPagesToPdfBlob(canvases),"application/pdf",`Due_Ledger_${safeName2}_${new Date().toISOString().slice(0,10)}.pdf`);
    showToast(language==="en"?"PDF report downloaded":"PDF রিপোর্ট ডাউনলোড হয়েছে","success");
    return;
   }
   const pdf=new jsPDF({orientation:acc?"portrait":"landscape",unit:"mm",format:"a4"});
   if(typeof window.html2canvas==="function"){
    const pw=acc?794:1123;const canvas=await window.html2canvas(sandbox,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,width:pw,windowWidth:pw});
-   addCanvasFitToPage(pdf,canvas,acc?210:297,acc?297:210);
+   addCanvasPaged(pdf,canvas,acc?210:297,acc?297:210);
   }else if(typeof pdf.autoTable==="function"){
    pdf.text(title,14,16);
    pdf.autoTable({head:[headers],body:rows,startY:22});
@@ -6833,6 +6965,11 @@ async function downloadDueReceiptPdf(){
  const {jsPDF}=window.jspdf||{};
  if(!paper||!jsPDF){window.print();return}
  try{
+  if(typeof window.html2canvas!=="function"){
+   // Never save a blank PDF: fall back to print dialog with a clear note.
+   showToast(language==="en"?"PDF library could not load — opening print instead.":"PDF লাইব্রেরি লোড হয়নি — প্রিন্ট খুলছে, সেখান থেকে PDF সেভ করুন।","warning",4500);
+   window.print();return;
+  }
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a5"});
   if(typeof window.html2canvas==="function"){
    const canvas=await window.html2canvas(paper,{scale:3,backgroundColor:"#ffffff",useCORS:true,logging:false,onclone:doc=>{const el=doc.getElementById("due-receipt-paper");if(el){el.style.width="559px";el.style.maxWidth="559px";el.style.boxSizing="border-box";el.style.overflowWrap="anywhere"}}});
@@ -7422,6 +7559,16 @@ function renderSkeletonCards(container,count=4,withMedia=false){
 }
 function dismissBootLoader(){
  const loader=$("app-boot-loader");
+ if(document.body.dataset.entryStage==="booting"&&!currentUser&&!isCustomerMode()&&getReturnRoute()&&(!authInitialSettled||restoreWorkspacePromise)){
+  let hint="";try{hint=localStorage.getItem("sera-auth-hint")||"";}catch{}
+  if(hint==="1"&&!window.__seraDeepLinkWaited){
+   // Signed-in deep link: give auth restore more time instead of
+   // bouncing through the login screen; ?next= still preserves route.
+   window.__seraDeepLinkWaited=true;
+   setTimeout(()=>dismissBootLoader(),4000);
+   return;
+  }
+ }
  if(document.body.dataset.entryStage==="booting"&&!isCustomerMode()){
   let shop="";try{shop=localStorage.getItem("sera-shop-type-last")||"";}catch{}
   setEntryStage(currentUser&&(shop==="studio"||shop==="grocery")?"app":"login");
@@ -11203,7 +11350,9 @@ $("sec-passkey-add-btn")?.addEventListener("click",async e=>{
   showToast(t("secPasskeyAdded"),"success",2600);
   loadAccountSecurity();
  }catch(err){
-  if(err?.name!=="NotAllowedError"&&statusEl)statusEl.textContent=err.message;
+  if(statusEl)statusEl.textContent=(err?.name==="SecurityError"||/invalid domain|registrable|rpId/i.test(String(err?.message||"")))
+   ?(language==="en"?"Passkey does not work on this address. Use the official website (sera-business-hub.onrender.com).":"এই ঠিকানায় Passkey যোগ করা যাবে না। অফিসিয়াল ওয়েবসাইট (sera-business-hub.onrender.com) থেকে চেষ্টা করুন।")
+   :(err?.name==="NotAllowedError"?(language==="en"?"Passkey setup was cancelled.":"Passkey যোগ করা বাতিল হয়েছে।"):err.message);
  }finally{
   btn.disabled=false;
  }
@@ -11872,7 +12021,8 @@ function renderSubscriptionUi(){
 }
 
 function selectSubMethod(method){
- selectedSubMethod="bkash";
+ const isProductCheckout=$("sub-pay-modal")?.dataset?.checkoutType==="product";
+ selectedSubMethod=isProductCheckout&&method==="nagad"?"nagad":"bkash";
  $("sub-method-bkash")?.classList.toggle("active",selectedSubMethod==="bkash");
  $("sub-method-nagad")?.classList.toggle("active",selectedSubMethod==="nagad");
  renderSubReceiverBox();
@@ -11965,6 +12115,7 @@ $("sub-status-pill")?.addEventListener("click",()=>openSubPayModal(false));
 $("sub-modal-close")?.addEventListener("click",closeSubPayModal);
 $("sub-pay-modal")?.addEventListener("click",e=>{if(e.target===$("sub-pay-modal")&&!subscriptionState.locked)closeSubPayModal()});
 $("sub-method-bkash")?.addEventListener("click",()=>selectSubMethod("bkash"));
+$("sub-method-nagad")?.addEventListener("click",()=>selectSubMethod("nagad"));
 $("sub-copy-receiver-btn")?.addEventListener("click",async e=>{
  const num=e.currentTarget?.dataset?.copyNumber;
  if(!num)return;
@@ -11987,6 +12138,10 @@ $("sub-open-admin-btn")?.addEventListener("click",()=>{
 });
 $("sub-pay-form")?.addEventListener("submit",async e=>{
  e.preventDefault();
+ if($("sub-pay-modal")?.dataset?.checkoutType==="product"){
+  showToast(language==="en"?"Manual TrxID is only for subscription. Use official gateway checkout for product orders.":"ম্যানুয়াল TrxID শুধু সাবস্ক্রিপশনের জন্য। পণ্যের অর্ডারে অফিসিয়াল গেটওয়ে চেকআউট ব্যবহার করুন।","warning",4500);
+  return;
+ }
  const errEl=$("sub-pay-error");
  if(errEl){errEl.hidden=true;errEl.textContent=""}
  if(!currentUser){

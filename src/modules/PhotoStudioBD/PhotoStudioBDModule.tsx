@@ -185,6 +185,9 @@ export default function PhotoStudioBDModule() {
   const brushCanvasRef = useRef<HTMLCanvasElement>(null);
   const brushPaintingRef = useRef(false);
   const brushLastRef = useRef<{ x: number; y: number } | null>(null);
+  // Generation guard: a late AI refinement for an old photo must never
+  // overwrite a newer upload or a manual brush edit.
+  const bgGenRef = useRef(0);
   // Premium server AI background removal (Gemini, 2 AI Coin): the
   // model re-renders the scene, so arm/torso pockets and ragged
   // sleeve edges come out clean where the free browser cutout cannot.
@@ -352,6 +355,7 @@ export default function PhotoStudioBDModule() {
   // AI cutout/backup belong to one specific photo; clear them whenever the
   // source photo changes so "restore original" can never load the wrong photo.
   const clearAiState = useCallback(() => {
+    bgGenRef.current += 1;
     setOriginalBackupUrl(null);
     setAiCutoutPngUrl(null);
     setBrushOn(false);
@@ -412,6 +416,7 @@ export default function PhotoStudioBDModule() {
       pushToast("warning", "প্রথমে একটি ছবি আপলোড করুন।");
       return;
     }
+    const gen = ++bgGenRef.current;
     setAiBgBusy(true);
     setAiBgError("");
     setAiBgStatus("ব্যাকগ্রাউন্ড রিমুভ হচ্ছে...");
@@ -425,6 +430,7 @@ export default function PhotoStudioBDModule() {
         featherPx,
         onProgress: (label) => setAiBgStatus(label),
         onRefined: (refinedPng) => {
+          if (bgGenRef.current !== gen) return;
           setAiCutoutPngUrl(refinedPng);
           setPhotoSource(refinedPng, sourceName || "cutout.png");
           setAiBgStatus("ব্যাকগ্রাউন্ড আরও পরিষ্কার করা হয়েছে!");
@@ -515,11 +521,13 @@ export default function PhotoStudioBDModule() {
       try {
         setPremiumStatus("প্রিমিয়াম AI সার্ভার সাড়া দেয়নি। ফ্রি উন্নত AI দিয়ে ব্যাকগ্রাউন্ড রিমুভ করা হচ্ছে...");
         const { removeBackgroundFreeAI } = await import("@/services/bgRemovalService");
+        const gen = ++bgGenRef.current;
         const cutoutPng = await removeBackgroundFreeAI(targetInput, {
           edgeSoftness: aiEdgeSoftness,
         featherPx,
           onProgress: (label) => setPremiumStatus(label),
           onRefined: (refinedPng) => {
+            if (bgGenRef.current !== gen) return;
             setAiCutoutPngUrl(refinedPng);
             setPhotoSource(refinedPng, sourceName || "cutout.png");
           }
@@ -610,6 +618,7 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleBrushUp = () => {
+    bgGenRef.current += 1;
     if (!brushPaintingRef.current) return;
     brushPaintingRef.current = false;
     brushLastRef.current = null;
@@ -621,6 +630,7 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleBrushUndo = () => {
+    bgGenRef.current += 1;
     const prev = brushUndo[brushUndo.length - 1];
     if (!prev || !aiCutoutPngUrl) return;
     setBrushUndo((stack) => stack.slice(0, -1));
@@ -631,6 +641,7 @@ export default function PhotoStudioBDModule() {
     setPhotoSource(prev, sourceName || "cutout.png");
   };
   const handleBrushRedo = () => {
+    bgGenRef.current += 1;
     const next = brushRedo[brushRedo.length - 1];
     if (!next || !aiCutoutPngUrl) return;
     setBrushRedo((stack) => stack.slice(0, -1));
@@ -658,6 +669,7 @@ export default function PhotoStudioBDModule() {
   };
 
   const handleRestoreOriginal = () => {
+    bgGenRef.current += 1;
     if (!originalBackupUrl) return;
     setPhotoSource(originalBackupUrl, sourceName);
     setAiCutoutPngUrl(null);

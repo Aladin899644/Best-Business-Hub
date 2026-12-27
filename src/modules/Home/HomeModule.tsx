@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   ChevronDown,
@@ -162,13 +162,62 @@ export default function HomeModule() {
     [pushToast]
   );
 
-  // Load saved auto-discovered portals & trigger silent refresh if older than 6 hours
-  useEffect(() => {
-    if (window.location.hash === "#application-portals") {
-      const t = setTimeout(() => document.getElementById("application-portals")?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
-      return () => clearTimeout(t);
-    }
+  // Deep link /studio-hub#application-portals: the section only exists
+  // after this lazy module renders, so the browser's native anchor jump
+  // has already missed it and the page lands at the top. Scroll as soon
+  // as the section is in the DOM (layout effect, instant — a smooth
+  // scroll from the top takes ~1s and any route/layout change in that
+  // window cancels it), then re-check through late layout shifts
+  // (fonts, portal fetch, preview images). Also handle the hash
+  // changing while Home is already mounted (back/forward, same-page
+  // link), where a mount-only effect would never run again. Any real
+  // user scroll input cancels the retries so we never fight the user.
+  useLayoutEffect(() => {
+    let cancelled = false;
+    let timers: number[] = [];
+    const clearTimers = () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers = [];
+    };
+    const scrollToPortals = () => {
+      if (cancelled || window.location.hash !== "#application-portals") return;
+      const el = document.getElementById("application-portals");
+      if (!el) return;
+      // scroll-mt-24 on the section leaves a 96px top offset.
+      if (Math.abs(el.getBoundingClientRect().top - 96) > 8) {
+        el.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    };
+    const schedule = () => {
+      if (window.location.hash !== "#application-portals") return;
+      cancelled = false;
+      clearTimers();
+      window.requestAnimationFrame(scrollToPortals);
+      timers = [50, 150, 350, 800, 1500].map((ms) =>
+        window.setTimeout(scrollToPortals, ms)
+      );
+    };
+    const cancel = () => {
+      cancelled = true;
+      clearTimers();
+    };
+    schedule();
+    window.addEventListener("hashchange", schedule);
+    window.addEventListener("wheel", cancel, { passive: true });
+    window.addEventListener("touchmove", cancel, { passive: true });
+    window.addEventListener("keydown", cancel);
+    window.addEventListener("pointerdown", cancel);
+    return () => {
+      clearTimers();
+      window.removeEventListener("hashchange", schedule);
+      window.removeEventListener("wheel", cancel);
+      window.removeEventListener("touchmove", cancel);
+      window.removeEventListener("keydown", cancel);
+      window.removeEventListener("pointerdown", cancel);
+    };
   }, []);
+
+  // Load saved auto-discovered portals & trigger silent refresh if older than 6 hours
 
   useEffect(() => {
     let active = true;

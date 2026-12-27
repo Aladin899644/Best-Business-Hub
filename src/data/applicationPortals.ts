@@ -351,7 +351,7 @@ export const INITIAL_APPLICATION_PORTALS: ApplicationPortalItem[] = [
     "শিক্ষা বোর্ড ফলাফল পোর্টাল",
     "Ministry of Education",
     "শিক্ষা",
-    "http://www.educationboardresults.gov.bd/",
+    "https://www.educationboardresults.gov.bd/",
     "SSC, HSC, দাখিল, আলিম ও কারিগরি পরীক্ষার অফিশিয়াল ফলাফল দেখার সরকারি ওয়েবসাইট।",
     ["পরীক্ষার নাম ও সাল", "বোর্ড, রোল ও রেজিস্ট্রেশন নম্বর"]
   ),

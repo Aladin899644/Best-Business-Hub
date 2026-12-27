@@ -1419,7 +1419,7 @@ function isAdmin(user) {
   return Boolean(
     user &&
       user.verified &&
-      user.emailVerified !== false &&
+      (user.emailVerified === true || user.workspaceAuth === true) &&
       user.email &&
       adminEmail &&
       user.email === adminEmail
@@ -1645,7 +1645,7 @@ function setWorkspaceAuthCookies(req, res, accessToken, refreshToken, refreshExp
     buildWorkspaceCookie("sera_ws_session", accessToken, accessMaxAge, "/", https)
   ];
   if (refreshToken) {
-    cookies.push(buildWorkspaceCookie("sera_ws_refresh", refreshToken, refreshMaxAge, "/api/auth", https));
+    cookies.push(buildWorkspaceCookie("sera_ws_refresh", refreshToken, refreshMaxAge, "/", https));
   }
   res.setHeader("Set-Cookie", cookies);
 }
@@ -1654,6 +1654,7 @@ function clearWorkspaceSessionCookie(req, res) {
   const https = isHttpsRequest(req);
   res.setHeader("Set-Cookie", [
     buildWorkspaceCookie("sera_ws_session", "", 0, "/", https),
+    buildWorkspaceCookie("sera_ws_refresh", "", 0, "/", https),
     buildWorkspaceCookie("sera_ws_refresh", "", 0, "/api/auth", https)
   ]);
 }
@@ -1768,7 +1769,8 @@ async function userFromRequest(req) {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ idToken: bearer })
+          body: JSON.stringify({ idToken: bearer }),
+          signal: AbortSignal.timeout(5000)
         }
       );
       if (response.ok) {
@@ -1778,7 +1780,7 @@ async function userFromRequest(req) {
           return {
             uid: user.localId,
             email: String(user.email || "").toLowerCase(),
-            emailVerified: user.emailVerified !== false,
+            emailVerified: user.emailVerified === true,
             name: user.displayName || "",
             verified: true,
             workspaceAuth: false
@@ -4657,8 +4659,11 @@ app.post("/api/auth/login/mfa", express.json({ limit: "16kb" }), (req, res) => {
 
 app.post("/api/auth/sync-google", express.json({ limit: "16kb" }), async (req, res) => {
   const fbUser = await userFromRequest(req);
-  if (!fbUser || !fbUser.verified || !fbUser.uid) {
+  if (!fbUser || !fbUser.verified || !fbUser.uid || fbUser.workspaceAuth) {
     return res.status(401).json({ error: "Verified Google / Firebase sign-in required." });
+  }
+  if (fbUser.emailVerified !== true) {
+    return res.status(403).json({ error: "ইমেইল যাচাই করা হয়নি। Google অ্যাকাউন্টের ইমেইল verify করে আবার লগইন করুন।" });
   }
   const canonicalEmail = normalizeEmailAlias(fbUser.email);
   if (!canonicalEmail) {
@@ -4678,7 +4683,7 @@ app.post("/api/auth/sync-google", express.json({ limit: "16kb" }), async (req, r
       workspaceUserId: "",
       firebaseUid: fbUser.uid,
       providers: ["google"],
-      emailVerified: fbUser.emailVerified !== false,
+      emailVerified: true,
       mfaEnabled: false,
       mfaSecret: "",
       shopType: getLockedShopTypeForUid(fbUser.uid),
@@ -4698,7 +4703,7 @@ app.post("/api/auth/sync-google", express.json({ limit: "16kb" }), async (req, r
     alias.firebaseUid = fbUser.uid;
     alias.primaryUserId = fbUser.uid;
     alias.displayEmail = fbUser.email || alias.displayEmail;
-    alias.emailVerified = fbUser.emailVerified !== false;
+    alias.emailVerified = true;
     if (!alias.providers.includes("google")) alias.providers.push("google");
 
     for (const sourceUid of new Set([prevPrimary, prevWsUid].filter((x) => x && x !== fbUser.uid))) {
@@ -4718,6 +4723,15 @@ app.post("/api/auth/sync-google", express.json({ limit: "16kb" }), async (req, r
     linkedShopType = getLockedShopTypeForUid(fbUser.uid) || alias.shopType || "";
   }
 
+  // Verified Google sign-in also establishes the HttpOnly workspace
+  // session cookie, so protected Online Tools routes can be guarded
+  // server-side (Firebase auth alone is invisible to Express).
+  issueWorkspaceSession(req, res, {
+    id: alias.workspaceUserId || fbUser.uid,
+    identifier: fbUser.email,
+    email: fbUser.email,
+    name: fbUser.name || fbUser.email
+  }, alias, "google");
   res.json({
     ok: true,
     alias: {
@@ -5561,12 +5575,21 @@ app.post("/api/subscription/pay", express.json({ limit: "16kb" }), async (req, r
     amount: v.amount, months: v.months, status: "pending",
     paidUntil: 0, createdAt: now, updatedAt: now, reviewedAt: 0
   };
-  const docId = crypto.createHash("sha256").update("bkash:" + v.trxId).digest("hex");
+  let docId = crypto.createHash("sha256").update("bkash:" + v.trxId).digest("hex");
   const token = bearerToken(req);
   let stored = null;
   if (token && !user.workspaceAuth) {
     try {
       await getSubscriptionForRequest(req, user, false); // ensure trial account doc exists
+      const mine = await subFirestore().queryByUid("subscriptionPayments", user.uid, token).catch(() => []);
+      const sameTrx = mine.filter((x) => x.trxId === v.trxId);
+      if (sameTrx.some((x) => x.status !== "rejected")) {
+        return res.status(409).json({ error: "এই Transaction ID আগেই জমা দেওয়া হয়েছে।" });
+      }
+      if (sameTrx.length) {
+        // Rejected before: new attempt doc so resubmission is possible.
+        docId = crypto.createHash("sha256").update(`bkash:${v.trxId}:${user.uid}:${sameTrx.length}`).digest("hex");
+      }
       stored = await subFirestore().createDoc("subscriptionPayments", docId, payment, token);
     } catch (err) {
       if (err.status === 409) return res.status(409).json({ error: "এই Transaction ID আগেই জমা দেওয়া হয়েছে।" });
@@ -5692,9 +5715,14 @@ function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null, pr
   // then the webhook URL's provider hint / receiving SIM; "TrxID"/"TxnId"
   // spelling alone must not reroute a Nagad SMS to bKash (or vice versa).
   const hint = providerHint === "nagad" || providerHint === "bkash" ? providerHint : "";
-  const senderBrand = /16167|nagad|নগদ/i.test(senderLower) ? "nagad" : /16247|bkash|বিকাশ/i.test(senderLower) ? "bkash" : "";
-  const textNagad = /\bnagad\b|নগদ|16167/i.test(txt);
-  const textBkash = /\bbkash\b|বিকাশ|16247/i.test(txt);
+  // Anchor short-codes: a customer phone containing 16167/16247 must
+  // never reroute the SMS. Strip phone numbers before brand scan.
+  const senderDigits = senderLower.replace(/\D/g, "");
+  const senderBrand = senderDigits === "16167" || /\bnagad\b|নগদ/i.test(senderLower) ? "nagad"
+    : senderDigits === "16247" || /\bbkash\b|বিকাশ/i.test(senderLower) ? "bkash" : "";
+  const txtNoPhones = txt.replace(/(?:\+?88[-\s]?)?01[3-9](?:[-\s]?\d){8}/g, " ");
+  const textNagad = /\bnagad\b|নগদ|(?<!\d)16167(?!\d)/i.test(txtNoPhones);
+  const textBkash = /\bbkash\b|বিকাশ|(?<!\d)16247(?!\d)/i.test(txtNoPhones);
   const recvProvider =
     recvNorm && link?.nagadNumber === recvNorm && link?.bkashNumber !== recvNorm
       ? "nagad"
@@ -5702,9 +5730,11 @@ function parseMfsSmsServer(rawSms, { sender = "", receiver = "", link = null, pr
         ? "bkash"
         : "";
   let provider = "";
-  if (senderBrand) provider = senderBrand;
-  else if (textNagad && !textBkash) provider = "nagad";
+  // Explicit brand in the message itself wins (mixed batches forwarded
+  // under one sender must still route each item correctly).
+  if (textNagad && !textBkash) provider = "nagad";
   else if (textBkash && !textNagad) provider = "bkash";
+  else if (senderBrand) provider = senderBrand;
   else if (hint) provider = hint;
   else if (recvProvider) provider = recvProvider;
   else if (/txn\s*id/i.test(txt)) provider = "nagad";
@@ -5780,7 +5810,7 @@ function parseMfsSmsBatchServer(rawText, opts = {}) {
   for (const blk of blocks) {
     const parsed = parseMfsSmsServer(blk, opts);
     if (!parsed) continue;
-    if (parsed.rejectedMismatch) return [parsed];
+    if (parsed.rejectedMismatch) { items.skippedMismatch = (items.skippedMismatch || 0) + 1; continue; }
     const sig = parsed.trxId ? `${parsed.provider}:${parsed.trxId}` : `${parsed.provider}:${parsed.type}:${parsed.amount}:${parsed.phone}:${blk.slice(0, 24)}`;
     if (seen.has(sig)) continue;
     seen.add(sig);
@@ -5823,11 +5853,11 @@ app.post("/api/wallet/agent-link", express.json({ limit: "16kb" }), async (req, 
   if (provider === "bkash") {
     if (b.number && !number) return res.status(400).json({ error: "Invalid bKash mobile number." });
     link.bkashNumber = number;
-    link.bkashVerified = Boolean(b.verified);
+    link.bkashVerified = false; // client cannot self-assert verification
   } else if (provider === "nagad") {
     if (b.number && !number) return res.status(400).json({ error: "Invalid Nagad mobile number." });
     link.nagadNumber = number;
-    link.nagadVerified = Boolean(b.verified);
+    link.nagadVerified = false; // client cannot self-assert verification
   }
   if (b.rotateToken) {
     link.webhookToken = crypto.randomBytes(24).toString("hex");
@@ -5870,16 +5900,15 @@ app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urle
   }
   const providerHint = String(q.provider || b.provider || "").trim().toLowerCase();
   const parsedItems = parseMfsSmsBatchServer(rawSms, { sender, receiver, link, providerHint });
-  if (!parsedItems.length) {
+  if (!parsedItems.length && !parsedItems.skippedMismatch) {
     return res.status(422).json({ ok: false, error: "Could not recognize a bKash/Nagad transaction in SMS." });
   }
-  if (parsedItems[0].rejectedMismatch) {
-    const mismatch = parsedItems[0];
+  if (!parsedItems.length && parsedItems.skippedMismatch) {
     return res.status(200).json({
       ok: true,
       queued: 0,
-      skipped: 1,
-      reason: `SIM/receiver number (${mismatch.got}) does not match linked ${mismatch.provider} number (${mismatch.expected}).`
+      skipped: parsedItems.skippedMismatch,
+      reason: "SIM/receiver number does not match the linked agent number."
     });
   }
   const seenList = Array.isArray(walletSyncStore.seenTrx[link.uid]) ? walletSyncStore.seenTrx[link.uid] : [];
@@ -5908,11 +5937,20 @@ app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urle
     queuedItems.push(record);
     if (trxKey) seenList.push(trxKey);
   }
-  if (walletSyncStore.pending.length > 1000) {
-    walletSyncStore.pending = walletSyncStore.pending.slice(-1000);
+  // Expire stale pending items (30 days) and cap per user so one
+  // account cannot evict another account's queued SMS.
+  const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  walletSyncStore.pending = walletSyncStore.pending.filter((item) => {
+    const t = Date.parse(item.createdAt || "");
+    return !Number.isFinite(t) || t >= cutoff;
+  });
+  const mine = walletSyncStore.pending.filter((item) => item.uid === link.uid);
+  if (mine.length > 200) {
+    const drop = new Set(mine.slice(0, mine.length - 200).map((i) => i.id));
+    walletSyncStore.pending = walletSyncStore.pending.filter((item) => !drop.has(item.id));
   }
   if (queuedItems.length) {
-    walletSyncStore.seenTrx[link.uid] = seenList.slice(-500);
+    walletSyncStore.seenTrx[link.uid] = seenList.slice(-2000);
     saveWalletSyncStore();
   }
   res.status(queuedItems.length ? 201 : 200).json({
@@ -6069,7 +6107,11 @@ app.post("/api/workspace/docs/:coll", express.json({ limit: "4mb" }), async (req
   if (!body.createdAt) body.createdAt = new Date().toISOString();
   const record = { id, ...body };
   const list = workspaceDb[coll] || (workspaceDb[coll] = []);
-  const idx = list.findIndex((d) => d.id === id && ownsWorkspaceDoc(coll, d, user.uid));
+  const existingIdx = list.findIndex((d) => d.id === id);
+  if (existingIdx >= 0 && !ownsWorkspaceDoc(coll, list[existingIdx], user.uid)) {
+    return res.status(409).json({ error: "এই আইডির রেকর্ড অন্য অ্যাকাউন্টে আছে। নতুন আইডি দিয়ে আবার চেষ্টা করুন।" });
+  }
+  const idx = existingIdx;
   if (coll === "businessSettings") {
     const existingSettings = list.find((d) => ownsWorkspaceDoc("businessSettings", d, user.uid));
     if (existingSettings && (existingSettings.shopType === "studio" || existingSettings.shopType === "grocery")) {
@@ -6677,17 +6719,25 @@ app.post("/api/admin/subscription/review", requireAdminMiddleware, express.json(
   if (!acct) acct = { uid: payment.uid, email: payment.email || "", name: payment.name || "", trialStartedAt: now, trialEndsAt: now, paidUntil: 0, lastPaymentAt: 0, createdAt: now, updatedAt: now };
   let nextPayment, nextAcct = acct;
   if (action === "approve") {
-    const out = subCore.approvePayment(acct, payment, plan, now);
-    nextAcct = out.account; nextPayment = out.payment;
+    if (acct.lastApprovedPaymentId === paymentId) {
+      nextAcct = acct;
+      nextPayment = { ...payment, status: "approved", paidUntil: Number(acct.paidUntil) || 0, reviewedAt: now, updatedAt: now };
+    } else {
+      const out = subCore.approvePayment(acct, payment, plan, now);
+      nextAcct = { ...out.account, lastApprovedPaymentId: paymentId }; nextPayment = out.payment;
+    }
   } else {
     nextPayment = { ...payment, status: "rejected", reviewedAt: now, updatedAt: now };
   }
   if (remote && adminToken) {
     const fsx = subFirestore();
-    await fsx.patchDoc("subscriptionPayments", paymentId, { status: nextPayment.status, amount: Number(nextPayment.amount) || 0, months: Number(nextPayment.months) || 1, paidUntil: Number(nextPayment.paidUntil) || 0, reviewedAt: now, updatedAt: now }, adminToken);
-    if (action === "approve") {
-      await fsx.patchDoc("subscriptionAccounts", payment.uid, { uid: payment.uid, email: String(nextAcct.email || ""), name: String(nextAcct.name || ""), trialStartedAt: Number(nextAcct.trialStartedAt) || now, trialEndsAt: Number(nextAcct.trialEndsAt) || now, paidUntil: Number(nextAcct.paidUntil) || 0, lastPaymentAt: now, createdAt: Number(nextAcct.createdAt) || now, updatedAt: now }, adminToken);
+    // Account first, payment second: if the second write fails the
+    // payment stays pending and retry is safe because the account
+    // records lastApprovedPaymentId (no double extension).
+    if (action === "approve" && acct.lastApprovedPaymentId !== paymentId) {
+      await fsx.patchDoc("subscriptionAccounts", payment.uid, { uid: payment.uid, email: String(nextAcct.email || ""), name: String(nextAcct.name || ""), trialStartedAt: Number(nextAcct.trialStartedAt) || now, trialEndsAt: Number(nextAcct.trialEndsAt) || now, paidUntil: Number(nextAcct.paidUntil) || 0, lastPaymentAt: now, lastApprovedPaymentId: paymentId, createdAt: Number(nextAcct.createdAt) || now, updatedAt: now }, adminToken);
     }
+    await fsx.patchDoc("subscriptionPayments", paymentId, { status: nextPayment.status, amount: Number(nextPayment.amount) || 0, months: Number(nextPayment.months) || 1, paidUntil: Number(nextPayment.paidUntil) || 0, reviewedAt: now, updatedAt: now }, adminToken);
   }
   const localIdx = subscriptionStore.payments.findIndex((p) => p.id === paymentId);
   if (localIdx >= 0) subscriptionStore.payments[localIdx] = { ...subscriptionStore.payments[localIdx], ...nextPayment, id: paymentId };
@@ -6701,18 +6751,36 @@ app.post("/api/admin/subscription/review", requireAdminMiddleware, express.json(
   res.json({ ok: true, payment: { ...nextPayment, id: paymentId }, account: nextAcct });
 });
 
-app.post("/api/admin/subscription/revoke", requireAdminMiddleware, express.json({ limit: "16kb" }), (req, res) => {
+app.post("/api/admin/subscription/revoke", requireAdminMiddleware, express.json({ limit: "16kb" }), async (req, res) => {
   const paymentId = String(req.body?.paymentId || "").trim();
-  const payment = subscriptionStore.payments.find((p) => p.id === paymentId);
-  if (!payment) return res.status(404).json({ error: "Payment record not found." });
-  payment.status = "revoked";
-  const acct = subscriptionStore.accounts[payment.uid];
-  if (acct) {
-    const deductMs = (Number(payment.months ?? payment.weeks) || 1) * 30 * DAY_MS;
-    acct.paidUntil = Math.max(0, (Number(acct.paidUntil) || 0) - deductMs);
-    if (acct.paidUntil <= Date.now()) acct.paidUntil = 0;
-    acct.updatedAt = Date.now();
+  let payment = subscriptionStore.payments.find((p) => p.id === paymentId) || null;
+  const adminToken = bearerToken(req);
+  let remoteAcct = null;
+  if (adminToken) {
+    try {
+      const remotePayment = await subFirestore().getDoc("subscriptionPayments", paymentId, adminToken);
+      if (remotePayment) {
+        payment = { ...remotePayment, id: paymentId };
+        remoteAcct = await subFirestore().getDoc("subscriptionAccounts", payment.uid, adminToken);
+      }
+    } catch (err) { console.warn("subscription revoke firestore read failed:", err.message); }
   }
+  if (!payment) return res.status(404).json({ error: "Payment record not found." });
+  if (payment.status !== "approved") return res.status(409).json({ error: "শুধু অনুমোদিত পেমেন্ট বাতিল করা যাবে।" });
+  const deductMs = (Number(payment.months ?? payment.weeks) || 1) * 30 * DAY_MS;
+  const basePaidUntil = Number(remoteAcct?.paidUntil ?? subscriptionStore.accounts[payment.uid]?.paidUntil) || 0;
+  let nextPaidUntil = Math.max(0, basePaidUntil - deductMs);
+  if (nextPaidUntil <= Date.now()) nextPaidUntil = 0;
+  if (adminToken && remoteAcct) {
+    await subFirestore().patchDoc("subscriptionAccounts", payment.uid, { paidUntil: nextPaidUntil, updatedAt: Date.now() }, adminToken);
+    await subFirestore().patchDoc("subscriptionPayments", paymentId, { status: "revoked", updatedAt: Date.now() }, adminToken);
+  }
+  const localPayment = subscriptionStore.payments.find((x) => x.id === paymentId);
+  if (localPayment) localPayment.status = "revoked";
+  else subscriptionStore.payments.unshift({ ...payment, status: "revoked" });
+  const acct = subscriptionStore.accounts[payment.uid] || (subscriptionStore.accounts[payment.uid] = { uid: payment.uid, paidUntil: 0 });
+  acct.paidUntil = nextPaidUntil;
+  acct.updatedAt = Date.now();
   saveSubscriptionStore();
   recordAdminAudit("SUBSCRIPTION_REVOKE", req.adminAuth.actor, `Revoked payment ${payment.trxId} (${payment.uid})`);
   res.json({ ok: true });
@@ -7806,7 +7874,17 @@ ensureHubBuilt().catch(() => {});
 // Public SEO landing page. The app itself lives behind /login and
 // /studio/* (auth + noindex); existing bookmarks to / now land here
 // with clear login/dashboard entry points.
-app.get("/", (_req, res) => {
+function hasValidWorkspacePageSession(req) {
+  const cookies = parseCookies(req);
+  if (resolveWorkspaceSession(cookies.sera_ws_session || "")) return true;
+  const refresh = findSessionByRefreshToken(cookies.sera_ws_refresh || "");
+  return Boolean(refresh && !refresh.reuseDetected);
+}
+app.get("/", (req, res) => {
+  if (hasValidWorkspacePageSession(req)) {
+    res.setHeader("cache-control", "no-store");
+    return res.redirect(302, "/studio/dashboard");
+  }
   // HTML must revalidate on every visit so a new landing deploy is
   // visible immediately; ETag still lets unchanged pages answer 304.
   res.setHeader("cache-control", "no-cache, must-revalidate");
@@ -7819,6 +7897,15 @@ app.get("/manifest.json", (_req, res) => {
   res.sendFile(path.join(__dirname, "manifest.webmanifest"));
 });
 
+const HUB_ROUTE_META = {
+  "/tools": ["অনলাইন টুলস (৩৬টি)", "PDF, ছবি, QR, CV ও ডকুমেন্টের ৩৬টি ফ্রি অনলাইন টুল এক জায়গায়।"],
+  "/ai-studio": ["AI ফটো স্টুডিও", "AI দিয়ে ফটো এডিট, ব্যাকগ্রাউন্ড রিমুভ ও আউটফিট স্টুডিও।"],
+  "/photo-studio": ["ফটো স্টুডিও BD", "পাসপোর্ট ও স্ট্যাম্প সাইজ ফটো তৈরি ও প্রিন্ট শিট।"],
+  "/nid-scanner": ["NID কার্ড স্ক্যানার", "জাতীয় পরিচয়পত্র সোজা করে স্ক্যান ও প্রিন্ট কপি তৈরি।"],
+  "/ocr": ["OCR — ছবি থেকে লেখা", "ছবি বা PDF থেকে বাংলা ও ইংরেজি লেখা বের করুন।"],
+  "/a4-print-copy": ["A4 প্রিন্ট কপি", "ছবি বা ডকুমেন্ট A4 পেজে সাজিয়ে প্রিন্ট করুন।"],
+  "/studio-hub": ["স্টুডিও হাব ও আবেদন পোর্টাল", "সব টুল ও বাংলাদেশের অফিসিয়াল আবেদন পোর্টাল এক জায়গায়।"]
+};
 app.get([
   "/studio-hub",
   "/tools",
@@ -7838,10 +7925,32 @@ app.get([
   "/account",
   "/admin",
   "/doc-generator"
-], async (_req, res) => {
+ ], async (req, res) => {
+  // Online Tools (36) are members-only: logged-out visitors go to
+  // login and return to the exact tool after sign-in. Landing and
+  // /customer stay public for SEO/customers.
+  if (!hasValidWorkspacePageSession(req)) {
+    const next = encodeURIComponent(req.originalUrl || req.path || "/tools");
+    res.setHeader("cache-control", "no-store");
+    res.setHeader("x-robots-tag", "noindex");
+    return res.redirect(302, `/login?next=${next}`);
+  }
   const ok = await ensureHubBuilt();
   if (ok && fs.existsSync(HUB_INDEX_FILE)) {
     res.setHeader("cache-control", "no-cache, must-revalidate");
+    const meta = HUB_ROUTE_META[String(req.path || "").toLowerCase()];
+    if (meta) {
+      try {
+        let html = await fs.promises.readFile(HUB_INDEX_FILE, "utf8");
+        const [title, desc] = meta;
+        const url = `https://sera-business-hub.onrender.com${req.path.toLowerCase()}`;
+        html = html
+          .replace(/<title>[^<]*<\/title>/, `<title>${title} | সেরা বিজনেস হাব</title>`)
+          .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${desc}$2`)
+          .replace("</head>", `<link rel="canonical" href="${url}"><meta property="og:url" content="${url}"></head>`);
+        return res.type("html").send(html);
+      } catch {}
+    }
     return res.sendFile(HUB_INDEX_FILE);
   }
   res.setHeader("cache-control", "no-store");
@@ -7855,6 +7964,32 @@ app.get(/^\/business(?:\/.*)?$/i, (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
+app.get(/^\/customer\/?$/i, async (_req, res) => {
+  res.setHeader("cache-control", "no-cache, must-revalidate");
+  try {
+    let html = await fs.promises.readFile(path.join(__dirname, "index.html"), "utf8");
+    html = html
+      .replace('<meta name="robots" content="noindex, nofollow">', '<meta name="robots" content="index, follow">')
+      .replace('<meta name="googlebot" content="noindex, nofollow">', '<meta name="googlebot" content="index, follow">')
+      .replace('<link rel="canonical" href="https://sera-business-hub.onrender.com/">', '<link rel="canonical" href="https://sera-business-hub.onrender.com/customer">')
+      .replace('<meta property="og:url" content="https://sera-business-hub.onrender.com/">', '<meta property="og:url" content="https://sera-business-hub.onrender.com/customer">');
+    return res.type("html").send(html);
+  } catch {
+    return res.sendFile(path.join(__dirname, "index.html"));
+  }
+});
+
+// Never serve source/config/docs from the static root.
+app.use((req, res, next) => {
+  const pth = String(req.path || "").toLowerCase();
+  if (/^\/(src|lib|tests|functions|cloud|windows-exe|android-apk|sera-business-hub-apk|migrations|\.github)(\/|$)/.test(pth)
+    || /\.(md|ya?ml|toml|lock)$/.test(pth)
+    || /^\/(dockerfile|package\.json|package-lock\.json|tsconfig\.json|vite\.config\..*|eslint\.config\..*|firestore\.rules|firebase\.json|firebase-applet-config\.json|firebase-blueprint\.json|metadata\.json|security_spec\.md|mark58-face\.json|hub\.html)$/.test(pth)) {
+    return res.status(404).type("html").send("Not found");
+  }
+  return next();
+});
+
 app.use(express.static(__dirname, {
   dotfiles: "deny",
   etag: true,
@@ -7862,7 +7997,9 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const versioned = /[?&]v=/.test(String(res.req?.originalUrl || ""));
+    const KNOWN_VERSIONS = { "script.js": "123", "boot-loader.js": "4", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "109", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
+    const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
+    const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
       res.setHeader("cache-control", "public, max-age=31536000, immutable");
     } else if (base === "index.html" || base === "landing.html" || base === "service-worker.js" || /\.(?:js|css|html|json|webmanifest)$/i.test(base)) {
@@ -7876,6 +8013,14 @@ app.use(express.static(__dirname, {
 app.get(/^\/(?:login|shop-select|customer|studio(?:\/.*)?|grocery(?:\/.*)?)\/?$/i, (_req, res) => {
   res.setHeader("cache-control", "no-store");
   res.sendFile(path.join(__dirname, "index.html"));
+});
+
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    return res.status(404).json({ error: "পাওয়া যায়নি।" });
+  }
+  res.setHeader("cache-control", "no-store");
+  return res.status(404).type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>পেজ পাওয়া যায়নি | সেরা বিজনেস হাব</title><style>body{font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:480px;text-align:center}a{display:inline-block;margin:8px;padding:12px 20px;border-radius:12px;background:#059669;color:#fff;text-decoration:none;font-weight:700}a.alt{background:#1e293b}</style></head><body><main><h1>পেজ পাওয়া যায়নি</h1><p>আপনি যে পেজটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।</p><a href="/">হোমে যান</a><a class="alt" href="/login">লগইন করুন</a></main></body></html>`);
 });
 
 app.use((err, req, res, _next) => {

@@ -52,7 +52,7 @@
       "name": "JARVIS AI সহায়ক",
       "short_name": "JARVIS AI",
       "description": "সরাসরি JARVIS ভয়েস ও টেক্সট কমান্ড সেন্টার খুলুন",
-      "url": "/?jarvis=1#ai-agent",
+      "url": "/studio/ai-agent",
       "icons": [
         {
           "src": "/app-icon-192.png",
@@ -65,7 +65,7 @@
       "name": "বাকি খাতা",
       "short_name": "বাকি খাতা",
       "description": "কাস্টমারের বাকি হিসাব দেখুন",
-      "url": "/#due",
+      "url": "/studio/due",
       "icons": [
         {
           "src": "/app-icon-192.png",

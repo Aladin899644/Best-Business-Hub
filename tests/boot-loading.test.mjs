@@ -16,7 +16,7 @@ ok(!pwa.includes("location.reload"),"SW update must never reload page (double lo
 ok(script.includes("lastAuthKey")&&script.includes("restoreWorkspacePromise"),"auth/restore deduped");
 ok(script.includes("initialDataReady"),"initial data tracked");
 ok(!script.includes("testConnection();"),"no quota test-connection read");
-ok(sw.includes("sera-business-hub-v126")&&index.includes("script.js?v=122")&&sw.includes("script.js?v=122"),"cache/version bump so fix loads");
+ok(sw.includes("sera-business-hub-v130")&&index.includes("script.js?v=125")&&sw.includes("script.js?v=125"),"cache/version bump so fix loads");
 ok(script.includes("handleDataSubscriptionError")&&script.includes("fetchMirrorDocs")&&script.includes("scheduleDataRetry"),"quota/subscription error fallback + retry, no persistent zero");
 ok(script.includes('noteInitialSnapshot("products")')&&script.includes('noteInitialSnapshot("sales")'),"initial data waits products and sales separately");
 ok(script.includes("dataLoadRetry")&&script.includes("beginDataLoad"),"logged-in dashboard shows loading/retry, not please-login");
@@ -42,3 +42,32 @@ ok(script.includes("Google লগইন প্রস্তুত হচ্ছে
 ok(script.includes("pointerdown")&&script.includes("ensureFirebaseAuthReady().catch"),"google button prewarms auth on pointerdown/focus");
 console.log(`google-popup-regression: 5 checks passed`);
 ok(!script.includes('colspan="${headers.length}"'),"applyLanguage no undefined headers crash killing google handler");
+
+// Deep-link/reload return-route regression (2026-12-27): signed-in
+// /studio/due reload must not bounce login -> dashboard.
+ok(script.includes("captureReturnRoute();")&&script.indexOf("captureReturnRoute();")<script.indexOf("restoreWorkspaceSession().then"),"return route captured before auth restore can rewrite URL");
+ok(script.includes('params.set("next",ret)'),"login URL preserves protected route as ?next=");
+ok(script.includes("const returnLoc=parseReturnRoute();"),"authenticated entry prefers return route over /login");
+ok(script.includes("__seraDeepLinkWaited"),"watchdog waits for auth restore on hinted signed-in deep link");
+ok(script.includes('sessionStorage.setItem("sera-return-route",pendingReturnRoute)'),"return route survives Google redirect login");
+{
+ const start=script.indexOf("let pendingReturnRoute=");
+ const end=script.indexOf("\ncaptureReturnRoute();",start);
+ const block=script.slice(start,end);
+ const run=(loc,store={})=>{
+  const sessionStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v},removeItem:k=>{delete store[k]}};
+  const fn=new Function("location","sessionStorage",block+";return{captureReturnRoute,getReturnRoute,clearReturnRoute,parseReturnRoute};");
+  return fn(loc,sessionStorage);
+ };
+ let r=run({pathname:"/studio/due",search:"",hash:""});
+ assert.equal(r.captureReturnRoute(),"/studio/due");n++;
+ assert.deepEqual(r.parseReturnRoute(),{branch:"studio",page:"due"});n++;
+ r=run({pathname:"/login",search:"?next="+encodeURIComponent("/grocery/bkash"),hash:""});
+ assert.equal(r.captureReturnRoute(),"/grocery/bkash");n++;
+ r=run({pathname:"/login",search:"?next="+encodeURIComponent("https://evil.example/studio/due"),hash:""});
+ assert.equal(r.captureReturnRoute(),"");n++;
+ r=run({pathname:"/login",search:"",hash:""},{ "sera-return-route":"/studio/products"});
+ assert.equal(r.captureReturnRoute(),"/studio/products");n++;
+ r.clearReturnRoute();assert.equal(r.getReturnRoute(),"");n++;
+}
+console.log(`deep-link-return-route: checks passed`);

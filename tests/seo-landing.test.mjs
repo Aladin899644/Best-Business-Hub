@@ -39,7 +39,7 @@ ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(sw.includes('"./landing.html"') && sw.includes("sera-business-hub-v126"), "sw landing + version bump");
+ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v130"), "sw no duplicate landing precache + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));
@@ -63,7 +63,7 @@ ok(server.includes('"/photo-studio"') && server.includes('"/tools"'), "server se
 ok(server.includes("/(?:login|shop-select|customer|studio"), "server serves login + studio app routes");
 
 // Cache: HTML revalidates, versioned assets immutable, SW network-first
-ok(server.includes('app.get("/", (_req, res) => {') && server.includes('"no-cache, must-revalidate"'), "landing HTML no-cache revalidate");
+ok(server.includes('app.get("/", (req, res) => {') && server.includes('"no-cache, must-revalidate"'), "landing HTML no-cache revalidate");
 ok(!server.includes("max-age=300, stale-while-revalidate=3600"), "no stale landing cache header");
 ok(server.includes("max-age=31536000, immutable"), "versioned assets immutable");
 ok(sw.includes("networkFirst") && !sw.includes("1200"), "SW navigation network-first, no 1.2s stale race");

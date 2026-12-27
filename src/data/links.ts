@@ -86,7 +86,7 @@ export const DIRECTORY_LINKS: DirectoryLink[] = [
     id: "lnk-eduboard",
     title: "শিক্ষা বোর্ড ফলাফল পোর্টাল",
     description: "এসএসসি, এইচএসসি ও সমমান পরীক্ষার অফিশিয়াল ফলাফল।",
-    url: "http://www.educationboardresults.gov.bd/",
+    url: "https://www.educationboardresults.gov.bd/",
     category: "শিক্ষা",
     type: "official",
     domain: "educationboardresults.gov.bd"

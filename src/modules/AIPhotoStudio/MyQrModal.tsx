@@ -239,10 +239,13 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       if (!data.id || !data.uploadPath) throw new Error("সার্ভার থেকে সেশনের তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।");
       return data as SessionView & { uploadPath: string };
     };
+    // Same id across jsonp/get/post retries: server returns the first
+    // session instead of orphaning it when a response times out.
+    const crid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
     const attempt = async (kind: "jsonp" | "get" | "post"): Promise<SessionView & { uploadPath: string }> => {
       if (kind === "jsonp") {
         const data = await jsonpRequest<SessionView & { uploadPath?: string; error?: string; version?: string }>(
-          `/api/hub/myqr/session/new?ttl=${ttlRef.current}`,
+          `/api/hub/myqr/session/new?ttl=${ttlRef.current}&crid=${crid}`,
           5000
         );
         return validateSession(data);
@@ -261,7 +264,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
       try {
         const work = (async () => {
           const res = kind === "get"
-            ? await fetch(`/api/hub/myqr/session/new?ttl=${ttlRef.current}&t=${Date.now()}`, {
+            ? await fetch(`/api/hub/myqr/session/new?ttl=${ttlRef.current}&crid=${crid}&t=${Date.now()}`, {
                 credentials: "same-origin",
                 signal: controller.signal
               })
@@ -269,7 +272,7 @@ export default function MyQrModal({ open, onClose, onTakeToCanvas, pushToast }: 
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "text/plain" },
-                body: JSON.stringify({ ttl: ttlRef.current }),
+                body: JSON.stringify({ ttl: ttlRef.current, crid }),
                 signal: controller.signal
               });
           const data = await res.json().catch(() => ({}));

@@ -96,18 +96,18 @@
       const weeks = Math.max(1, Number(weeksSel?.value) || 1);
       currentCheckoutContext.weeks = weeks;
       currentCheckoutContext.amount = weeklyPrice * weeks;
-      currentCheckoutContext.itemTitle = `Sera Business Hub Pro (${weeks} Week${weeks > 1 ? "s" : ""})`;
+      currentCheckoutContext.itemTitle = `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
       if (weeksSel?.parentElement) weeksSel.parentElement.hidden = false;
       if (weeksSel) {
         const cur = weeksSel.value || "1";
         weeksSel.replaceChildren();
-        [1, 2, 4].forEach((w) => {
+        [1, 2, 3, 6, 12].forEach((w) => {
           const opt = document.createElement("option");
           opt.value = String(w);
           opt.textContent = `${w} মাস (${w * 30} দিন) — ${fmtBdt(w * weeklyPrice)}`;
           weeksSel.appendChild(opt);
         });
-        if (["1", "2", "4"].includes(cur)) weeksSel.value = cur;
+        if (["1", "2", "3", "6", "12"].includes(cur)) weeksSel.value = cur;
       }
     } else if (weeksSel?.parentElement) {
       weeksSel.parentElement.hidden = true;

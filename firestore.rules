@@ -466,7 +466,7 @@ return data.keys().hasOnly(['uid','email','name','method','senderPhone','trxId',
 && data.method == 'bkash'
 && data.senderPhone is string && data.senderPhone.matches('^01[3-9][0-9]{8}$')
 && data.trxId is string && data.trxId.matches('^[A-Z0-9]{6,24}$')
-&& data.amount is number && data.amount >= 200 && data.amount <= 2400
+&& data.amount is number && data.amount >= data.months * 200 && data.amount <= data.months * 5000
 && data.months is number && data.months >= 1 && data.months <= 12
 && data.status == 'pending' && data.paidUntil == 0 && data.reviewedAt == 0
 && data.createdAt is number && data.updatedAt is number;

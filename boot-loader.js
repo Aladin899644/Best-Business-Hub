@@ -21,6 +21,23 @@
     el0.classList.add("is-done");
     setTimeout(function(){ el0.hidden = true; }, 450);
   }, 4000);
+  // If the watchdog revealed login before script.js bound its handlers,
+  // a click must not be silently dead: tell the user it is still loading.
+  document.addEventListener("click", function (e) {
+    if (window.__seraAppReady) return;
+    var btn = e.target && e.target.closest ? e.target.closest("#entry-google-login-btn,#entry-passkey-login-btn,#login-btn,#entry-login-submit-btn,button[type=submit]") : null;
+    if (!btn) return;
+    var note = document.getElementById("boot-loading-note");
+    if (!note) {
+      note = document.createElement("div");
+      note.id = "boot-loading-note";
+      note.setAttribute("role", "status");
+      note.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#0b3d91;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+      document.body.appendChild(note);
+    }
+    note.textContent = "অ্যাপ লোড হচ্ছে, একটু অপেক্ষা করে আবার চাপ দিন…";
+    setTimeout(function () { if (note) note.remove(); }, 4000);
+  }, true);
   setTimeout(function () {
     var el = document.getElementById("app-boot-loader");
     if (!el || el.classList.contains("is-done") || el.hidden) return;
