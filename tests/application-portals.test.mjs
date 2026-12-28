@@ -44,3 +44,69 @@ for (const must of [
 ]) ok(data.includes(must), `portal present ${must}`);
 
 console.log(`application-portals: ${checks} checks passed (${ids.length} portals)`);
+
+// --- Truly automatic, official-source-only discovery (functional) ---
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+const requireCjs = createRequire(import.meta.url);
+const { createApplicationPortalsService, isOfficialHost } = requireCjs("../lib/application-portals-service.js");
+ok(isOfficialHost("newservice.gov.bd") && isOfficialHost("job.teletalk.com.bd"), "official hosts accepted");
+ok(!isOfficialHost("news.google.com") && !isOfficialHost("example.com") && !isOfficialHost("fake-gov.bd.evil.com"), "news/private/lookalike hosts rejected");
+ok(!service.includes("news.google.com/rss"), "Google News is not a discovery source");
+ok(service.includes("daily-on-access") && service.includes("OFFICIAL_SOURCES"), "daily official discovery wired");
+
+const htmlResp = (html, status = 200, headers = {}) => new Response(html, { status, headers: { "content-type": "text/html", ...headers } });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sbh-portals-"));
+fs.writeFileSync(path.join(tmp, "application-portals.json"), JSON.stringify({
+  discovered: [
+    { id: "old-news", title: "Old news", url: "https://news.google.com/rss/articles/x", domain: "news.google.com", isAutoDiscovered: true },
+    { id: "old-good", title: "Existing official service", url: "https://existing.gov.bd/apply", domain: "existing.gov.bd", isAutoDiscovered: true }
+  ],
+  lastSyncedAt: null
+}));
+let clock = Date.parse("2026-12-28T00:00:00Z");
+const pages = new Map([
+  ["https://bangladesh.gov.bd/", `<a href="https://newgrant.gov.bd/apply">নতুন অনুদান আবেদন পোর্টাল</a>
+    <a href="https://news.google.com/rss/articles/y">আবেদন খবর</a>
+    <a href="https://private.example.com/apply">Private apply</a>
+    <a href="http://insecure.gov.bd/apply">Insecure apply</a>
+    <a href="https://existing.gov.bd/apply">Existing apply</a>
+    <a href="https://known.gov.bd/apply">Known apply</a>
+    <a href="https://notice.gov.bd/file.pdf">আবেদন নোটিশ PDF</a>
+    <a href="https://random.gov.bd/about">About office</a>
+    <a href="https://redirect.gov.bd/apply">Redirect apply portal</a>`],
+  ["https://newgrant.gov.bd/apply", `<title>নতুন অনুদান আবেদন</title><meta name="description" content="অনলাইন আবেদন">`],
+  ["https://random.gov.bd/about", `<title>About</title>`]
+]);
+const mockFetch = async (url) => {
+  const u = String(url);
+  if (u === "https://redirect.gov.bd/apply") return new Response("", { status: 302, headers: { location: "https://news.google.com/apply" } });
+  if (pages.has(u)) return htmlResp(pages.get(u));
+  return htmlResp("not found", 404);
+};
+const svc = createApplicationPortalsService(tmp, {
+  fetchImpl: mockFetch, now: () => clock, autoStart: false,
+  sources: [{ name: "বাংলাদেশ জাতীয় তথ্য বাতায়ন", category: "সরকারি সেবা", url: "https://bangladesh.gov.bd/" }],
+  knownUrls: ["https://known.gov.bd/apply"]
+});
+ok(svc.getSnapshot().discovered.length === 1, "old Google News auto entry quarantined, good cache preserved");
+const sync1 = await svc.syncFromLiveFeeds();
+ok(sync1.addedCount === 1, `only verified new official portal added, got ${sync1.addedCount}`);
+const snap = svc.getSnapshot();
+ok(snap.discovered.some((i) => i.url === "https://newgrant.gov.bd/apply" && /অফিসিয়াল/.test(i.description)), "Bengali verified metadata present");
+ok(!snap.discovered.some((i) => /news\.google|private\.example|insecure|known\.gov|redirect\.gov/.test(i.url)), "uncertain/news/private/http/duplicate rejected");
+const sync2 = await svc.syncFromLiveFeeds();
+ok(sync2.throttled === true && sync2.addedCount === 0, "daily throttle prevents repeat discovery");
+clock += 25 * 60 * 60 * 1000;
+const failing = createApplicationPortalsService(tmp, {
+  fetchImpl: async () => { throw new Error("offline"); }, now: () => clock, autoStart: false,
+  sources: [{ name: "Official", category: "সরকারি সেবা", url: "https://bangladesh.gov.bd/" }]
+});
+const beforeCount = failing.getSnapshot().discovered.length;
+const syncFail = await failing.syncFromLiveFeeds();
+ok(syncFail.failed === true && failing.getSnapshot().discovered.length === beforeCount, "source failure preserves cached portals");
+ok(fs.existsSync(path.join(tmp, "application-portals-audit.jsonl")), "audit log written");
+await assert.rejects(() => svc.fetchWebsitePreview("https://private.example.com/"), /preview/, "arbitrary preview fetch rejected");
+await assert.rejects(() => svc.addCustomPortal({ url: "http://example.com" }), /HTTPS/, "custom portal requires HTTPS");
+console.log(`application-portals-auto: ${checks} total checks passed`);

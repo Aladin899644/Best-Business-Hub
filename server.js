@@ -7788,6 +7788,11 @@ app.get("/api/hub/portal-preview", async (req, res) => {
 });
 
 app.post("/api/hub/application-portals/add", async (req, res) => {
+  // Global portal list must not be poisonable by logged-out callers.
+  const portalSessionUser = resolveWorkspaceSession(parseCookies(req).sera_ws_session || "");
+  if (!portalSessionUser) {
+    return res.status(401).json({ error: "নতুন ওয়েবসাইট যুক্ত করতে আগে লগইন করুন।" });
+  }
   const body = req.body && typeof req.body === "object" ? req.body : {};
   try {
     const item = await applicationPortalsService.addCustomPortal({

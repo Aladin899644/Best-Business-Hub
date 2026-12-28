@@ -35,8 +35,8 @@ ok(!script.includes("!currentUser&&btn.dataset.prevLabel"), "Google button label
 ok(server.includes("পেজ পাওয়া যায়নি") && server.includes('req.path.startsWith("/api/")'), "Bengali 404 + API 404");
 
 // Portals: no Google News redirect as official portal, https board results
-ok(portalsSvc.includes('const candidateLink = rawLink && !rawLink.includes("news.google.com") ? rawLink : sourceUrl;'), "portal candidate prefers source");
-ok(portalsSvc.includes("news.google.com\") return [item]") || portalsSvc.includes('item.url.includes("news.google.com")'), "stored news-redirect portals repaired");
+ok(!portalsSvc.includes("news.google.com/rss") && portalsSvc.includes("OFFICIAL_SOURCES"), "portal discovery uses official sources only, never Google News");
+ok(portalsSvc.includes("BLOCKED_HOSTS") && portalsSvc.includes("isOfficialHost"), "stored news/non-official auto portals quarantined");
 ok(!read("src/data/applicationPortals.ts").includes("http://www.educationboardresults"), "education board https");
 ok(!read("src/data/links.ts").includes("http://www.educationboardresults"), "links education board https");
 
@@ -71,7 +71,7 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 // Cache versions bumped together
 const index = read("index.html");
 ok(index.includes("script.js?v=125"), "index script v125");
-ok(sw.includes('sera-business-hub-v130') && sw.includes("script.js?v=125"), "SW v130 + script v125");
+ok(sw.includes('sera-business-hub-v131') && sw.includes("script.js?v=125"), "SW v131 + script v125");
 ok(index.includes("boot-loader.js?v=4") && sw.includes("boot-loader.js?v=4"), "boot-loader v4");
 
 console.log(`audit-fixes: ${n} checks passed`);

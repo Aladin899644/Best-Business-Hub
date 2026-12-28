@@ -217,7 +217,7 @@ export default function HomeModule() {
     };
   }, []);
 
-  // Load saved auto-discovered portals & trigger silent refresh if older than 6 hours
+  // Load saved auto-discovered portals & trigger silent daily refresh if older than 24 hours
 
   useEffect(() => {
     let active = true;
@@ -230,7 +230,7 @@ export default function HomeModule() {
         if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
 
         const lastMs = data.lastSyncedAt ? new Date(data.lastSyncedAt).getTime() : 0;
-        const stale = !lastMs || Date.now() - lastMs > 6 * 60 * 60 * 1000;
+        const stale = !lastMs || Date.now() - lastMs > 24 * 60 * 60 * 1000;
         if (stale) {
           void runLiveSync(true);
         }
@@ -556,7 +556,7 @@ export default function HomeModule() {
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[#94a3b8]">
-              NID, পাসপোর্ট, ভূমি, ব্যাংক-কর, স্বাস্থ্য, চাকরি, ভর্তি, শিক্ষা বোর্ডসহ সব আবেদন ওয়েবসাইট — নতুন পোর্টাল স্বয়ংক্রিয়ভাবে যুক্ত হয়, খুলুন চাপলেই ওয়েবসাইট আসবে।
+              NID, পাসপোর্ট, ভূমি, ব্যাংক-কর, স্বাস্থ্য, চাকরি, ভর্তি, শিক্ষা বোর্ডসহ সব আবেদন ওয়েবসাইট — প্রতিদিন অফিসিয়াল উৎস যাচাই করে নতুন পোর্টাল স্বয়ংক্রিয়ভাবে যুক্ত হয়, খুলুন চাপলেই ওয়েবসাইট আসবে।
               {lastSyncedAt && (
                 <span className="ml-1.5 text-[#64748b]">
                   (শেষ আপডেট: {new Date(lastSyncedAt).toLocaleDateString("bn-BD")})
