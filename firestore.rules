@@ -433,9 +433,9 @@ return data.keys().hasAll(['payload', 'expiresAt'])
 && data.expiresAt <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000;
 }
 match /{hubColl}/{docId} {
-allow get, delete: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId);
+allow get, delete: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hubPortals','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId);
 allow list: if false;
-allow create, update: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId) && isValidHubDoc(incoming());
+allow create, update: if hubColl in ['hubUploads','hubUploadChunks','hubJobs','hubJobChunks','hubOcrJobs','hubCredits','hubIdempotency','hubPortals','hub_uploads','hub_upload_chunks','hub_jobs','hub_job_chunks','hub_ocr_jobs','hub_credits','hub_idempotency'] && isValidHubId(docId) && isValidHubDoc(incoming());
 }
 match /publicShopProfiles/{profileId} {
 allow get: if isValidId(profileId);

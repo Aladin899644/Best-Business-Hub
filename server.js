@@ -7752,10 +7752,16 @@ app.get("/api/hub/bg-model", serveBgModel);
 app.get("/mediapipe/selfie_segmenter.tflite", serveBgModel);
 
 const { createApplicationPortalsService } = require("./lib/application-portals-service");
-const applicationPortalsService = createApplicationPortalsService(STORAGE_DIR);
+const { createSharedStore: createPortalSharedStore } = require("./lib/shared-store");
+const applicationPortalsService = createApplicationPortalsService(STORAGE_DIR, {
+  // Survive Render restarts / instance changes: synced portals are
+  // mirrored to Firestore and merged back before the first snapshot.
+  sharedStore: createPortalSharedStore({ firebaseConfig: getFirebaseConfig() })
+});
 
-app.get("/api/hub/application-portals", (_req, res) => {
+app.get("/api/hub/application-portals", async (_req, res) => {
   res.setHeader("cache-control", "no-cache");
+  await applicationPortalsService.ensureLoaded();
   return res.status(200).json(applicationPortalsService.getSnapshot());
 });
 

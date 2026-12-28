@@ -131,4 +131,40 @@ fs.writeFileSync(path.join(tmp2, "application-portals.json"), JSON.stringify({ d
 const epstSvc = createApplicationPortalsService(tmp2, { fetchImpl: async () => htmlResp(""), autoStart: false, sources: [] });
 const epstItems = epstSvc.getSnapshot().discovered;
 ok(epstItems.length === 1 && epstItems[0].title === "EPST প্রাথমিক শিক্ষক", `cached EPST duplicates collapsed + title cleaned, got ${JSON.stringify(epstItems.map(i=>[i.url,i.title]))}`);
+// Cached scraped headlines/truncated titles clean on load, without sync.
+ok(cleanPortalTitle("#9 GLOBALLY IN TOTAL MOBILE CONNECTIONS $2.1B IT SERVICES MARKET BY", "investbangladesh.gov.bd", "https://investbangladesh.gov.bd/investment-sector/it-it-enabled-services") === "Invest Bangladesh: IT & IT Enabled Services", "cached stat headline becomes portal name");
+ok(cleanPortalTitle("Enhancing Professional Skills of Teachers (EPST) Scheme, SEDP, NAEM এর", "dshe.gov.bd") === "Enhancing Professional Skills of Teachers (EPST) Scheme, SEDP, NAEM", "cached truncated dangling title cleaned");
+ok(cleanPortalTitle("EFT Application/Bill Submit for February", "dshe.gov.bd") === "EFT Application/Bill Submit", "cached month-truncated title cleaned");
+const tmp3 = fs.mkdtempSync(path.join(os.tmpdir(), "sbh-portals-headline-"));
+fs.writeFileSync(path.join(tmp3, "application-portals.json"), JSON.stringify({ discovered: [
+  { id: "h1", title: "#9 GLOBALLY IN TOTAL MOBILE CONNECTIONS $2.1B IT SERVICES MARKET BY", url: "https://investbangladesh.gov.bd/investment-sector/it-it-enabled-services", domain: "investbangladesh.gov.bd", isAutoDiscovered: true }
+], lastSyncedAt: "2026-12-28T14:00:47.317Z" }));
+const headlineSvc = createApplicationPortalsService(tmp3, { fetchImpl: async () => htmlResp(""), autoStart: false, sources: [] });
+ok(headlineSvc.getSnapshot().discovered[0].title === "Invest Bangladesh: IT & IT Enabled Services", "snapshot cleans cached headline title");
+ok(JSON.parse(fs.readFileSync(path.join(tmp3, "application-portals.json"), "utf8")).discovered[0].title === "Invest Bangladesh: IT & IT Enabled Services", "cleaned cached title written back on load");
+
+// Synced portals survive a restart (empty local disk) via shared store.
+const sharedData = new Map();
+const fakeShared = {
+  async get(coll, id) { return sharedData.get(`${coll}/${id}`) || null; },
+  async set(coll, id, obj) { sharedData.set(`${coll}/${id}`, JSON.parse(JSON.stringify(obj))); return true; }
+};
+const tmp4 = fs.mkdtempSync(path.join(os.tmpdir(), "sbh-portals-shared-a-"));
+const sharedSvcA = createApplicationPortalsService(tmp4, {
+  fetchImpl: mockFetch, now: () => clock, autoStart: false, sharedStore: fakeShared,
+  sources: [{ name: "বাংলাদেশ জাতীয় তথ্য বাতায়ন", category: "সরকারি সেবা", url: "https://bangladesh.gov.bd/" }],
+  knownUrls: ["https://known.gov.bd/apply"]
+});
+const sharedSync = await sharedSvcA.syncFromLiveFeeds({ force: true });
+ok(sharedSync.addedCount >= 1 && sharedData.size === 1, "sync persists portals to shared store");
+const tmp5 = fs.mkdtempSync(path.join(os.tmpdir(), "sbh-portals-shared-b-")); // fresh disk = Render restart
+const sharedSvcB = createApplicationPortalsService(tmp5, {
+  fetchImpl: async () => { throw new Error("offline"); }, now: () => clock, autoStart: false, sharedStore: fakeShared, sources: []
+});
+await sharedSvcB.ensureLoaded();
+ok(sharedSvcB.getSnapshot().discovered.length === sharedSvcA.getSnapshot().discovered.length, "synced count restored after restart without manual sync");
+ok(sharedSvcB.getSnapshot().lastSyncedAt === sharedSvcA.getSnapshot().lastSyncedAt, "lastSyncedAt restored after restart");
+ok(home.includes("sera-application-portals-cache-v1") && home.includes("mergePortalSnapshot"), "browser cache prevents reload count drop");
+ok(fs.readFileSync("firestore.rules", "utf8").includes("'hubPortals'"), "Firestore rules allow hubPortals shared cache");
+ok(fs.readFileSync("server.js", "utf8").includes("createPortalSharedStore"), "server wires shared portal persistence");
 console.log(`application-portals-auto: ${checks} total checks passed`);

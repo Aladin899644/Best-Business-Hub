@@ -29,6 +29,56 @@ interface PortalPreviewMap {
   [domain: string]: { imageUrl?: string; logoUrl?: string };
 }
 
+// Browser-side copy of the last synced portal list. Render restarts can
+// briefly serve an empty auto-discovered list; without this the count
+// dropped on reload and only came back after a manual "অটো আপডেট".
+const PORTAL_CACHE_KEY = "sera-application-portals-cache-v1";
+interface PortalCache {
+  discovered: ApplicationPortalItem[];
+  previews: PortalPreviewMap;
+  lastSyncedAt: string | null;
+}
+function readPortalCache(): PortalCache {
+  try {
+    const raw = window.localStorage.getItem(PORTAL_CACHE_KEY);
+    if (!raw) return { discovered: [], previews: {}, lastSyncedAt: null };
+    const parsed = JSON.parse(raw);
+    return {
+      discovered: Array.isArray(parsed.discovered) ? parsed.discovered : [],
+      previews: parsed.previews && typeof parsed.previews === "object" ? parsed.previews : {},
+      lastSyncedAt: typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : null
+    };
+  } catch {
+    return { discovered: [], previews: {}, lastSyncedAt: null };
+  }
+}
+function writePortalCache(cache: PortalCache) {
+  try { window.localStorage.setItem(PORTAL_CACHE_KEY, JSON.stringify(cache)); } catch { /* quota/private mode */ }
+}
+function mergePortalSnapshot(
+  current: PortalCache,
+  incoming: { discovered?: unknown; previews?: unknown; lastSyncedAt?: unknown }
+): PortalCache {
+  const incomingDiscovered = Array.isArray(incoming.discovered) ? incoming.discovered as ApplicationPortalItem[] : null;
+  const incomingSynced = typeof incoming.lastSyncedAt === "string" ? incoming.lastSyncedAt : null;
+  const currentMs = current.lastSyncedAt ? new Date(current.lastSyncedAt).getTime() : 0;
+  const incomingMs = incomingSynced ? new Date(incomingSynced).getTime() : 0;
+  // An empty/shorter list from a just-restarted server must not erase a
+  // newer-or-equal synced list already shown to this browser.
+  const keepCurrent = Boolean(
+    incomingDiscovered && current.discovered.length > incomingDiscovered.length && incomingMs <= currentMs
+  );
+  const next: PortalCache = {
+    discovered: keepCurrent ? current.discovered : (incomingDiscovered ?? current.discovered),
+    previews: incoming.previews && typeof incoming.previews === "object"
+      ? { ...current.previews, ...(incoming.previews as PortalPreviewMap) }
+      : current.previews,
+    lastSyncedAt: incomingMs >= currentMs ? (incomingSynced || current.lastSyncedAt) : current.lastSyncedAt
+  };
+  writePortalCache(next);
+  return next;
+}
+
 function PortalCardVisual({
   item,
   preview
@@ -122,10 +172,19 @@ export default function HomeModule() {
   const [visibleCount, setVisibleCount] = useState(12);
   const [selectedPortal, setSelectedPortal] = useState<ApplicationPortalItem | null>(null);
 
-  const [discoveredPortals, setDiscoveredPortals] = useState<ApplicationPortalItem[]>([]);
-  const [previews, setPreviews] = useState<PortalPreviewMap>({});
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [initialPortalCache] = useState<PortalCache>(() => readPortalCache());
+  const [discoveredPortals, setDiscoveredPortals] = useState<ApplicationPortalItem[]>(initialPortalCache.discovered);
+  const [previews, setPreviews] = useState<PortalPreviewMap>(initialPortalCache.previews);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialPortalCache.lastSyncedAt);
   const [syncing, setSyncing] = useState(false);
+
+  const applyPortalSnapshot = useCallback((data: { discovered?: unknown; previews?: unknown; lastSyncedAt?: unknown }) => {
+    const merged = mergePortalSnapshot(readPortalCache(), data);
+    setDiscoveredPortals(merged.discovered);
+    setPreviews(merged.previews);
+    setLastSyncedAt(merged.lastSyncedAt);
+    return merged;
+  }, []);
 
   // Add new custom website modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -141,9 +200,7 @@ export default function HomeModule() {
         const res = await fetch("/api/hub/application-portals/sync", { method: "POST" });
         if (!res.ok) throw new Error("আপডেট করা যায়নি।");
         const data = await res.json();
-        if (Array.isArray(data.discovered)) setDiscoveredPortals(data.discovered);
-        if (data.previews && typeof data.previews === "object") setPreviews(data.previews);
-        if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
+        applyPortalSnapshot(data);
         if (!silent) {
           if (data.addedCount > 0) {
             pushToast("success", `স্বয়ংক্রিয়ভাবে ${data.addedCount}টি নতুন আবেদন ওয়েবসাইট/বিজ্ঞপ্তি যুক্ত হয়েছে!`);
@@ -159,7 +216,7 @@ export default function HomeModule() {
         setSyncing(false);
       }
     },
-    [pushToast]
+    [applyPortalSnapshot, pushToast]
   );
 
   // Deep link /studio-hub#application-portals: the section only exists
@@ -225,11 +282,8 @@ export default function HomeModule() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!active || !data) return;
-        if (Array.isArray(data.discovered)) setDiscoveredPortals(data.discovered);
-        if (data.previews && typeof data.previews === "object") setPreviews(data.previews);
-        if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
-
-        const lastMs = data.lastSyncedAt ? new Date(data.lastSyncedAt).getTime() : 0;
+        const merged = applyPortalSnapshot(data);
+        const lastMs = merged.lastSyncedAt ? new Date(merged.lastSyncedAt).getTime() : 0;
         const stale = !lastMs || Date.now() - lastMs > 24 * 60 * 60 * 1000;
         if (stale) {
           void runLiveSync(true);
@@ -241,7 +295,7 @@ export default function HomeModule() {
     return () => {
       active = false;
     };
-  }, [runLiveSync]);
+  }, [applyPortalSnapshot, runLiveSync]);
 
   // Gently enrich live og:image photos for visible portals lacking cached preview
   const allPortals = useMemo(() => {
@@ -379,8 +433,7 @@ export default function HomeModule() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "যুক্ত করা যায়নি।");
-      if (Array.isArray(data.discovered)) setDiscoveredPortals(data.discovered);
-      if (data.previews && typeof data.previews === "object") setPreviews(data.previews);
+      applyPortalSnapshot(data);
       setNewUrl("");
       setNewTitle("");
       setShowAddModal(false);
