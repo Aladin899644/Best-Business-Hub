@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v131";
+const CACHE_NAME = "sera-business-hub-v132";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [

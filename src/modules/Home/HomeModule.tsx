@@ -245,12 +245,38 @@ export default function HomeModule() {
 
   // Gently enrich live og:image photos for visible portals lacking cached preview
   const allPortals = useMemo(() => {
-    const seenUrls = new Set<string>();
+    const canonical = (raw: string) => {
+      try {
+        const u = new URL(raw);
+        const path = u.pathname.replace(/\/{2,}/g, "/")
+          .replace(/\/(?:index|default|home)(?:\.(?:php|html?|aspx?|jsp))?\/?$/i, "")
+          .replace(/\/+$/, "") || "/";
+        const params = [...u.searchParams.entries()]
+          .filter(([k]) => !/^(utm_|fbclid|gclid|mc_|phpsessid|sessionid|jsessionid|sid|ref|source)$/i.test(k))
+          .sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv));
+        return `${u.hostname.replace(/^www\./i, "").toLowerCase()}${path.toLowerCase()}${params.length ? `?${new URLSearchParams(params)}` : ""}`;
+      } catch { return raw.replace(/\/+$/, "").toLowerCase(); }
+    };
+    const identities = (item: ApplicationPortalItem) => {
+      const host = item.domain.replace(/^www\./i, "").toLowerCase();
+      const title = item.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const acronym = title.match(/\b[a-z]{3,8}\b/)?.[0];
+      return [`url:${canonical(item.url)}`, `host-title:${host}|${title}`,
+        ...(acronym ? [`host-acronym:${host}|${acronym}`] : [])];
+    };
+    const seen = new Set<string>();
     const merged: ApplicationPortalItem[] = [];
-    for (const item of [...discoveredPortals, ...INITIAL_APPLICATION_PORTALS]) {
-      const key = item.url.replace(/\/+$/, "").toLowerCase();
-      if (seenUrls.has(key)) continue;
-      seenUrls.add(key);
+    // Curated/user entries win over auto-discovered variants (e.g. EPST
+    // www/index/query duplicates) instead of being shadowed by them.
+    const ordered = [
+      ...discoveredPortals.filter((i) => i.isUserAdded),
+      ...INITIAL_APPLICATION_PORTALS,
+      ...discoveredPortals.filter((i) => !i.isUserAdded)
+    ];
+    for (const item of ordered) {
+      const ids = identities(item);
+      if (ids.some((id) => seen.has(id))) continue;
+      ids.forEach((id) => seen.add(id));
       merged.push(item);
     }
     return merged;
