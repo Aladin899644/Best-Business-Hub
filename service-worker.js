@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v137";
+const CACHE_NAME = "sera-business-hub-v138";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -6,8 +6,8 @@ const APP_SHELL = [
   "./index.html",
   "./boot-init.js",
   "./boot-loader.js?v=5",
-  "./design-themes.css?v=3",
-  "./design-themes.js?v=2",
+  "./design-themes.css?v=4",
+  "./design-themes.js?v=3",
   "./style.css?v=111",
   "./vendor/fontawesome/css/all.min.css?v=640",
   "./vendor/fontawesome/webfonts/fa-solid-900.woff2",
@@ -15,8 +15,8 @@ const APP_SHELL = [
   "./vendor/fontawesome/webfonts/fa-brands-400.woff2",
   "./vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
   "./due-ledger-engine.js?v=108",
-  "./customer-helpers.js?v=1",
-  "./script.js?v=128",
+  "./customer-helpers.js?v=2",
+  "./script.js?v=129",
   "./payment-gateway-ui.js?v=110",
   "./jarvis-assistant.js?v=108",
   "./mark58-face.json",

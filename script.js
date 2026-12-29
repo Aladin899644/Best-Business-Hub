@@ -1956,7 +1956,7 @@ function publicShopProfileData(merged, uid) {
     businessPhone: String(m.businessPhone || "").slice(0, 32),
     businessAddress: String(m.businessAddress || "").slice(0, 400),
     businessWhatsapp: String(m.businessWhatsapp || "").slice(0, 32),
-    businessHours: String(m.businessHours || "").slice(0, 200),
+    businessHours: CH ? CH.sanitizeBusinessHours(m.businessHours) : String(m.businessHours || "").trim().slice(0, 200),
     facebookUrl: CH ? CH.sanitizeFacebookUrl(m.facebookUrl || "") : "",
     onlineEnabled: Boolean(m.onlineEnabled),
     onlineDistrict: String(m.onlineDistrict || "").slice(0, 64),
@@ -2121,7 +2121,8 @@ function renderCustomerPage(profile, products) {
   if ($("customer-shop-name")) $("customer-shop-name").textContent = shopName;
   if ($("customer-footer-name")) $("customer-footer-name").textContent = shopName;
   const metaParts = [];
-  if (customerProfile.businessHours) metaParts.push("🕐 " + customerProfile.businessHours);
+  const publicHours = CH ? CH.sanitizeBusinessHours(customerProfile.businessHours) : String(customerProfile.businessHours || "").trim();
+  if (publicHours) metaParts.push("🕐 " + publicHours);
   if (customerProfile.businessAddress) metaParts.push("📍 " + customerProfile.businessAddress);
   const meta = $("customer-hero-meta");
   if (meta) {
@@ -2148,7 +2149,7 @@ function renderCustomerPage(profile, products) {
   renderCustomerProducts(customerProductsCache, customerProfile);
   const infoSection = $("customer-shop-info");
   const address = String(customerProfile.businessAddress || "").trim();
-  const hours = String(customerProfile.businessHours || "").trim();
+  const hours = publicHours;
   const phone = String(customerProfile.businessPhone || "").trim();
   const facebook = CH ? CH.sanitizeFacebookUrl(customerProfile.facebookUrl || "") : "";
   const mapHref = CH ? CH.mapSearchLink(address, shopName) : "";

@@ -29,6 +29,10 @@ ok(index.includes("অ্যাপ লোড হচ্ছে")&&landing.includes
 ok(read("login-redirect.js").includes("location.pathname + location.search + location.hash"),"hash preserved into login next");
 ok(server.includes('"/online-tools"'),"online-tools alias route");
 ok(read("design-themes.css").includes('brutalism"] .pill')&&read("design-themes.css").includes('neumorphism"] input::placeholder'),"brutalism/neumorphism contrast");
-ok(server.includes('/design-themes.css?v=3')&&server.includes('পেজ পাওয়া যায়নি'),"404 uses saved style");
+ok(server.includes('/design-themes.css?v=4')&&server.includes('পেজ পাওয়া যায়নি'),"404 uses saved style");
+ok(read("customer-helpers.js").includes("sanitizeBusinessHours")&&read("script.js").includes("const publicHours"),"customer placeholder hours hidden");
+ok(read("design-themes.css").includes("#faq summary")&&read("design-themes.css").includes(".customer-faq details p"),"FAQ contrast all styles");
+ok(read("design-themes.js").includes("ডিফল্ট লুক")&&!read("design-themes.js").includes("বর্তমান লুক"),"Liquid Glass copy is default not current");
+ok(server.includes("policy-card")&&server.includes("data-sera-theme-switcher")&&server.includes('aria-current="page"'),"policy pages share site styling");
 console.log(`fix-list-26: ${n} checks passed`);
 // Live follow-up checks are asserted in the same file via source markers.

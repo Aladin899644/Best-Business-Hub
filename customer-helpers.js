@@ -110,6 +110,18 @@
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
   }
 
+  /* Opening hours are optional. Never publish the settings placeholder /
+     example text as if the shop had actually set those hours. */
+  function sanitizeBusinessHours(raw) {
+    var s = String(raw == null ? "" : raw).trim().slice(0, 200);
+    if (!s) return "";
+    var normalized = s.replace(/\s+/g, " ").toLowerCase();
+    if (/^(দোকান )?খোলার সময়\s*\(?\s*(যেমন|উদাহরণ)\s*[:：]/.test(normalized)) return "";
+    if (/^(যেমন|উদাহরণ|example|e\.g\.)\s*[:：]/.test(normalized)) return "";
+    if (normalized.indexOf("placeholder") !== -1) return "";
+    return s;
+  }
+
   /* Validate the new settings fields. Returns { ok, errors, values }
      where values are cleaned strings ready to save ("" means not set). */
   function validateShopSettings(input) {
@@ -117,7 +129,7 @@
     var errors = {};
     var values = {
       businessWhatsapp: "",
-      businessHours: String(v.businessHours || "").trim().slice(0, 200),
+      businessHours: sanitizeBusinessHours(v.businessHours),
       facebookUrl: ""
     };
     var rawWhatsApp = String(v.businessWhatsapp || "").trim();
@@ -146,6 +158,7 @@
     validateBooking: validateBooking,
     sanitizeFacebookUrl: sanitizeFacebookUrl,
     mapSearchLink: mapSearchLink,
+    sanitizeBusinessHours: sanitizeBusinessHours,
     validateShopSettings: validateShopSettings
   };
 

@@ -80,4 +80,8 @@ const badSettings = H.validateShopSettings({ businessWhatsapp: "123", facebookUr
 assert.equal(badSettings.ok, false);
 assert(badSettings.errors.businessWhatsapp && badSettings.errors.facebookUrl);
 
+assert.equal(H.sanitizeBusinessHours("দোকান খোলার সময় (যেমন: সকাল ৯টা – রাত ১০টা)"), "", "placeholder hours hidden");
+assert.equal(H.sanitizeBusinessHours("যেমন: সকাল ৯টা – রাত ১০টা"), "", "example hours hidden");
+assert.equal(H.sanitizeBusinessHours("সকাল ৯টা – রাত ১০টা"), "সকাল ৯টা – রাত ১০টা", "real set hours kept");
+assert.equal(H.validateShopSettings({businessHours:"দোকান খোলার সময় (যেমন: সকাল ৯টা – রাত ১০টা)"}).values.businessHours, "");
 console.log("customer-page.test.mjs: all assertions passed");
