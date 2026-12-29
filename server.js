@@ -933,6 +933,7 @@ const DEFAULT_ADMIN_SETTINGS = {
   subscriptionEnabled: true,
   subscriptionTrialDays: 7,
   subscriptionMonthlyPrice: 200,
+  subscriptionYearlyPrice: 2000,
   subscriptionWeeklyPrice: 200,
   subscriptionPeriodDays: 30,
   subscriptionBkashNumber: "01626375270",
@@ -1255,6 +1256,7 @@ function getSubscriptionPlanConfig() {
     enabled: true,
     trialDays: adminStore.settings.subscriptionTrialDays,
     monthlyPrice: adminStore.settings.subscriptionMonthlyPrice || adminStore.settings.subscriptionWeeklyPrice,
+    yearlyPrice: adminStore.settings.subscriptionYearlyPrice,
     periodDays: adminStore.settings.subscriptionPeriodDays,
     bkashNumber: adminStore.settings.subscriptionBkashNumber,
     bkashType: adminStore.settings.subscriptionBkashType
@@ -5546,7 +5548,7 @@ app.post("/api/auth/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-// Subscription: 7-day trial, then ৳200/month via bKash Send Money.
+// Subscription: 7-day trial, then ৳200/month or ৳2,000/year via bKash Send Money.
 // User submits sender number + TrxID; admin approves/rejects (manual).
 app.get("/api/subscription/status", async (req, res) => {
   res.setHeader("cache-control", "no-store");
@@ -5572,7 +5574,7 @@ app.post("/api/subscription/pay", express.json({ limit: "16kb" }), async (req, r
   const payment = {
     uid: user.uid, email: String(user.email || ""), name: String(user.name || ""),
     method: "bkash", senderPhone: v.senderPhone, trxId: v.trxId,
-    amount: v.amount, months: v.months, status: "pending",
+    amount: v.amount, months: v.months, planType: v.planType, status: "pending",
     paidUntil: 0, createdAt: now, updatedAt: now, reviewedAt: 0
   };
   let docId = crypto.createHash("sha256").update("bkash:" + v.trxId).digest("hex");
@@ -5605,7 +5607,7 @@ app.post("/api/subscription/pay", express.json({ limit: "16kb" }), async (req, r
     subscriptionStore.payments = subscriptionStore.payments.slice(0, 500);
     saveSubscriptionStore();
   }
-  recordAdminAudit("SUBSCRIPTION_PAYMENT_PENDING", user.email || user.uid, `BKASH ৳${v.amount} (${v.months}mo) TrxID:${v.trxId}`);
+  recordAdminAudit("SUBSCRIPTION_PAYMENT_PENDING", user.email || user.uid, `BKASH ৳${v.amount} (${v.planType}/${v.months}mo) TrxID:${v.trxId}`);
   const subscription = await getSubscriptionForRequest(req, user, false);
   res.status(201).json({ ok: true, pending: true, payment: stored, subscription, message: "পেমেন্ট জমা হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে প্রিমিয়াম চালু হবে।" });
 });
@@ -6559,6 +6561,7 @@ app.put("/api/admin/settings", requireAdminMiddleware, express.json({ limit: "32
     subscriptionTrialDays: b.subscriptionTrialDays !== undefined ? Math.max(1, Math.min(30, Number(b.subscriptionTrialDays) || 7)) : (adminStore.settings.subscriptionTrialDays || 7),
     subscriptionMonthlyPrice: Math.max(1, Math.min(50000, Number(b.subscriptionMonthlyPrice ?? b.subscriptionWeeklyPrice) || adminStore.settings.subscriptionMonthlyPrice || 200)),
     subscriptionWeeklyPrice: Math.max(1, Math.min(50000, Number(b.subscriptionMonthlyPrice ?? b.subscriptionWeeklyPrice) || adminStore.settings.subscriptionMonthlyPrice || 200)),
+    subscriptionYearlyPrice: Math.max(1, Math.min(500000, Number(b.subscriptionYearlyPrice) || adminStore.settings.subscriptionYearlyPrice || 2000)),
     subscriptionPeriodDays: 30,
     subscriptionBkashNumber: String(b.subscriptionBkashNumber ?? adminStore.settings.subscriptionBkashNumber ?? "01626375270").replace(/[^0-9+]/g, "").slice(0, 20) || "01626375270",
     subscriptionBkashType: ["Personal", "Merchant", "Agent"].includes(b.subscriptionBkashType) ? b.subscriptionBkashType : (adminStore.settings.subscriptionBkashType || "Personal")
@@ -6566,7 +6569,7 @@ app.put("/api/admin/settings", requireAdminMiddleware, express.json({ limit: "32
   saveAdminStore();
   subPlanCache = subCore.normalizePlan({
     enabled: adminStore.settings.subscriptionEnabled, trialDays: adminStore.settings.subscriptionTrialDays,
-    monthlyPrice: adminStore.settings.subscriptionMonthlyPrice, periodDays: 30,
+    monthlyPrice: adminStore.settings.subscriptionMonthlyPrice, yearlyPrice: adminStore.settings.subscriptionYearlyPrice, periodDays: 30,
     bkashNumber: adminStore.settings.subscriptionBkashNumber, bkashType: adminStore.settings.subscriptionBkashType
   }, process.env);
   subPlanCacheAt = Date.now();
@@ -6737,7 +6740,7 @@ app.post("/api/admin/subscription/review", requireAdminMiddleware, express.json(
     if (action === "approve" && acct.lastApprovedPaymentId !== paymentId) {
       await fsx.patchDoc("subscriptionAccounts", payment.uid, { uid: payment.uid, email: String(nextAcct.email || ""), name: String(nextAcct.name || ""), trialStartedAt: Number(nextAcct.trialStartedAt) || now, trialEndsAt: Number(nextAcct.trialEndsAt) || now, paidUntil: Number(nextAcct.paidUntil) || 0, lastPaymentAt: now, lastApprovedPaymentId: paymentId, createdAt: Number(nextAcct.createdAt) || now, updatedAt: now }, adminToken);
     }
-    await fsx.patchDoc("subscriptionPayments", paymentId, { status: nextPayment.status, amount: Number(nextPayment.amount) || 0, months: Number(nextPayment.months) || 1, paidUntil: Number(nextPayment.paidUntil) || 0, reviewedAt: now, updatedAt: now }, adminToken);
+    await fsx.patchDoc("subscriptionPayments", paymentId, { status: nextPayment.status, amount: Number(nextPayment.amount) || 0, months: Number(nextPayment.months) || 1, planType: nextPayment.planType || (Number(nextPayment.months) === 12 ? "yearly" : "monthly"), paidUntil: Number(nextPayment.paidUntil) || 0, reviewedAt: now, updatedAt: now }, adminToken);
   }
   const localIdx = subscriptionStore.payments.findIndex((p) => p.id === paymentId);
   if (localIdx >= 0) subscriptionStore.payments[localIdx] = { ...subscriptionStore.payments[localIdx], ...nextPayment, id: paymentId };
@@ -8008,7 +8011,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "123", "boot-loader.js": "4", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "109", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "127", "boot-loader.js": "5", "design-themes.css": "1", "design-themes.js": "1", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {

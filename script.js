@@ -482,7 +482,7 @@ let adminSessionToken="",adminPanelStatus={authenticated:false,needsSetup:false,
 let subscriptionState={
  state:"free",active:true,locked:false,isAdmin:false,daysLeft:9999,hoursLeft:9999,
  trialEndsAt:0,paidUntil:0,activeUntil:0,
- plan:{enabled:true,trialDays:7,monthlyPrice:200,weeklyPrice:200,periodDays:30,bkashNumber:"01626375270",bkashType:"Personal",method:"bkash"},
+ plan:{enabled:true,trialDays:7,monthlyPrice:200,yearlyPrice:2000,yearlyMonths:12,weeklyPrice:200,periodDays:30,bkashNumber:"01626375270",bkashType:"Personal",method:"bkash"},
  payments:[]
 };
 let selectedSubMethod="bkash";
@@ -505,7 +505,7 @@ const HELP_GUIDE_CATALOG=[
  {page:"cloud",icon:"fa-cloud",bnTitle:"ক্লাউড স্টোরেজ",enTitle:"Cloud Storage",bnStep:"নিরাপদ ফাইল",enStep:"File Vault",bnDesc:"দোকানের গুরুত্বপূর্ণ ফাইল, রসিদ, Word ফাইল এবং ছবি ক্লাউডে ফোল্ডার করে নিরাপদে রাখুন।",enDesc:"Upload, preview, organize folders, and protect shop documents and images safely."},
  {page:"ai-agent",icon:"fa-atom",bnTitle:"Mark LVIII (JARVIS AI)",enTitle:"Mark LVIII (JARVIS AI)",bnStep:"স্মার্ট সহকারী",enStep:"Smart Assistant",bnDesc:"দোকানের বিক্রি, লাভ, বাকি বা অ্যাপ ব্যবহারের যেকোনো প্রশ্ন বাংলায় বা ইংরেজিতে জিজ্ঞাসা করুন।",enDesc:"Ask Jarvis in Bangla or English about your sales, dues, profits, or troubleshooting."},
  {page:"settings",icon:"fa-gear",bnTitle:"সেটিং ও নিরাপত্তা",enTitle:"Settings & Security",bnStep:"কাস্টমাইজ",enStep:"Customize",bnDesc:"ভাষা, থিম, দোকানের নাম/ঠিকানা, বিকাশ-নগদ নম্বর ও ২-ধাপের নিরাপত্তা সেট করুন।",enDesc:"Change language, theme, business profile, wallet numbers, and 2FA protection."},
- {page:"subscription",icon:"fa-crown",bnTitle:"সাবস্ক্রিপশন (৭ দিন ফ্রি, তারপর ৳২০০/মাস)",enTitle:"Subscription (7-day trial, then ৳200/month)",bnStep:"সাবস্ক্রিপশন",enStep:"Subscription",bnDesc:"৭ দিন ফ্রি ট্রায়াল, তারপর বিকাশে মাসে ৳২০০। Send Money করে নম্বর ও TrxID জমা দিন, অ্যাডমিন অনুমোদন দিলে ৩০ দিন প্রিমিয়াম চালু হবে।",enDesc:"7-day free trial, then ৳200/month via bKash. Send Money, submit sender number + TrxID, admin approval activates 30 days."}
+ {page:"subscription",icon:"fa-crown",bnTitle:"সাবস্ক্রিপশন (৭ দিন ফ্রি, তারপর ৳২০০/মাস বা ৳২,০০০/বছর)",enTitle:"Subscription (7-day trial, then ৳200/month or ৳2,000/year)",bnStep:"সাবস্ক্রিপশন",enStep:"Subscription",bnDesc:"৭ দিন ফ্রি ট্রায়াল, তারপর বিকাশে মাসে ৳২০০। Send Money করে নম্বর ও TrxID জমা দিন, অ্যাডমিন অনুমোদন দিলে ৩০ দিন প্রিমিয়াম চালু হবে।",enDesc:"7-day free trial, then ৳200/month via bKash. Send Money, submit sender number + TrxID, admin approval activates 30 days."}
 ];
 let accountMfaEnabled=false;
 const $=id=>document.getElementById(id);
@@ -1353,10 +1353,10 @@ Object.assign(translations.en,{
  walletGuideSummary:"Android Setup Guide (SMS Forwarder / MacroDroid)"
 });
 Object.assign(translations.bn,{
- adminSubSettingsTitle:"সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/মাস)",
+ adminSubSettingsTitle:"সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/মাস বা ৳২,০০০/বছর)",
  adminSubToggle:"৭ দিন ফ্রি ট্রায়াল ও মাসিক পেমেন্ট লক চালু",
  adminSubTrialDaysLabel:"ফ্রি ট্রায়াল (দিন)",
- adminSubPriceLabel:"মাসিক ফি (৳)",
+ adminSubPriceLabel:"মাসিক ফি (৳)",adminSubYearlyPriceLabel:"বার্ষিক ফি (৳, ২ মাস ফ্রি)",
  adminSubBkashPlaceholder:"পেমেন্ট গ্রহণের বিকাশ নম্বর (01XXXXXXXXX)",
  adminSubNagadPlaceholder:"পেমেন্ট গ্রহণের নগদ নম্বর (01XXXXXXXXX)",
  adminSubDashboardTitle:"সাবস্ক্রিপশন ও বিকাশ পেমেন্টসমূহ",
@@ -1367,8 +1367,8 @@ Object.assign(translations.bn,{
  adminSubPaymentsHeading:"বিকাশ পেমেন্ট অনুরোধ (অনুমোদন বাকি আগে)",
  adminSubAccountsHeading:"সকল ইউজার সাবস্ক্রিপশন",
  subModalTitle:"সাবস্ক্রিপশন ও পেমেন্ট",
- subPlanHeadline:"৭ দিন ফ্রি ট্রায়াল · তারপর মাসে (৩০ দিন) মাত্র ৳২০০",
- subPayInstruction:"উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন যাচাই করে অনুমোদন দিলে ৩০ দিন প্রিমিয়াম চালু হবে।",
+ subPlanHeadline:"৭ দিন ফ্রি ট্রায়াল · মাসে ৳২০০ অথবা বছরে ৳২,০০০ (২ মাস ফ্রি)",
+ subPayInstruction:"উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন যাচাই করে অনুমোদন দিলে বেছে নেওয়া প্যাকেজের মেয়াদে প্রিমিয়াম চালু হবে।",
  subSelectWeeks:"প্যাকেজ মেয়াদ",
  subSenderPlaceholder:"আপনার বিকাশ নম্বর (01XXXXXXXXX)",
  subTrxPlaceholder:"Transaction ID (TrxID যেমন: BKA9X7Y2K1)",
@@ -1380,17 +1380,17 @@ Object.assign(translations.bn,{
  subPillExpired:"মেয়াদ শেষ — পেমেন্ট করুন",
  subPillAdmin:"অ্যাডমিন আনলিমিটেড",
  subPillFree:"৭ দিন ফ্রি",
- subStatusGuest:"লগইন করলে আপনার {trialDays} দিনের ফ্রি ট্রায়াল শুরু হবে। তারপর মাসে ৳{price}।",
+ subStatusGuest:"লগইন করলে আপনার {trialDays} দিনের ফ্রি ট্রায়াল শুরু হবে। তারপর মাসে ৳{price} অথবা বছরে ৳{yearlyPrice} (২ মাস ফ্রি)।",
  subStatusTrial:"আপনার ফ্রি ট্রায়াল চলছে — আর {days} দিন বাকি (শেষ: {date})।",
  subStatusPaid:"আপনার পেইড সাবস্ক্রিপশন সক্রিয় — আর {days} দিন বাকি (মেয়াদ: {date})।",
  subStatusExpired:"মেয়াদ শেষ হয়েছে। আপনার ডেটা নিরাপদ আছে — বিকাশে ৳{price} পেমেন্ট করে TrxID জমা দিন, অনুমোদন পেলেই আবার চালু হবে।",
  subStatusAdmin:"অ্যাডমিন অ্যাকাউন্ট — কোনো পেমেন্ট বা মেয়াদ লক প্রযোজ্য নয়।",
- subStatusFree:"৭ দিন ফ্রি ট্রায়াল, তারপর মাসে ৳২০০।",
+ subStatusFree:"৭ দিন ফ্রি ট্রায়াল, তারপর মাসে ৳২০০ অথবা বছরে ৳২,০০০ (২ মাস ফ্রি)।",
  subReceiverMissing:"অ্যাডমিন এখনো {method} নম্বর সেট করেননি। অ্যাডমিন প্যানেল থেকে নম্বর যোগ করুন অথবা সরাসরি TrxID দিন।",
  subReceiverPrefix:"{method} ({type}) নম্বর:",
  subPaySuccess:"পেমেন্ট জমা হয়েছে! অ্যাডমিন অনুমোদন দিলে প্রিমিয়াম চালু হবে।",
  subLockedNotice:"মেয়াদ শেষ — ডেটা নিরাপদ আছে। বিকাশে পেমেন্ট করে TrxID জমা দিন।",
- subWeekOption:"{weeks} মাস ({days} দিন) — ৳{amount}",
+ subWeekOption:"{weeks} মাস ({days} দিন) — ৳{amount}",subYearlyOption:"বার্ষিক — ১২ মাস (৩৬০ দিন) — ৳{amount} (২ মাস ফ্রি)",
  subCopied:"নম্বর কপি হয়েছে",
  subColUser:"ইউজার",
  subColStatus:"অবস্থা",
@@ -1409,10 +1409,10 @@ Object.assign(translations.bn,{
  subBadgeRevoked:"বাতিল",subBadgePending:"অনুমোদন বাকি",subBadgeApproved:"অনুমোদিত",subBadgeRejected:"প্রত্যাখ্যাত",subApproveBtn:"অনুমোদন দিন",subRejectBtn:"প্রত্যাখ্যান",subRenewalDue:"মেয়াদ শেষ হতে {days} দিন বাকি — বিকাশে ৳{price} দিয়ে নবায়ন করুন।",subPendingNote:"আপনার পেমেন্ট অনুমোদনের অপেক্ষায় আছে।"
 });
 Object.assign(translations.en,{
- adminSubSettingsTitle:"Subscription & Payment Settings (7 Days Free + ৳200/month)",
+ adminSubSettingsTitle:"Subscription & Payment Settings (7 Days Free + ৳200/month or ৳2,000/year)",
  adminSubToggle:"Enable 7-day free trial & monthly payment lock",
  adminSubTrialDaysLabel:"Free Trial (Days)",
- adminSubPriceLabel:"Monthly Fee (৳)",
+ adminSubPriceLabel:"Monthly Fee (৳)",adminSubYearlyPriceLabel:"Yearly Fee (৳, 2 months free)",
  adminSubBkashPlaceholder:"Receiving bKash Number (01XXXXXXXXX)",
  adminSubNagadPlaceholder:"Receiving Nagad Number (01XXXXXXXXX)",
  adminSubDashboardTitle:"Subscriptions & bKash Payments",
@@ -1423,8 +1423,8 @@ Object.assign(translations.en,{
  adminSubPaymentsHeading:"bKash Payment Requests (pending first)",
  adminSubAccountsHeading:"All User Subscriptions",
  subModalTitle:"Subscription & Payment",
- subPlanHeadline:"7 Days Free Trial · Then ৳200 / Month (30 Days)",
- subPayInstruction:"Send Money to the bKash number above, then submit your sender number & TrxID. Admin approval activates 30 days of premium.",
+ subPlanHeadline:"7 Days Free Trial · ৳200/month or ৳2,000/year (2 months free)",
+ subPayInstruction:"Send Money to the bKash number above, then submit your sender number & TrxID. Admin approval activates premium for the selected package duration.",
  subSelectWeeks:"Package Duration",
  subSenderPlaceholder:"Your bKash Number (01XXXXXXXXX)",
  subTrxPlaceholder:"Transaction ID (e.g. BKA9X7Y2K1)",
@@ -1436,17 +1436,17 @@ Object.assign(translations.en,{
  subPillExpired:"Expired — Pay ৳200",
  subPillAdmin:"Admin Unlimited",
  subPillFree:"7-day trial",
- subStatusGuest:"Sign in to start your {trialDays}-day free trial, then ৳{price} per month.",
+ subStatusGuest:"Sign in to start your {trialDays}-day free trial, then ৳{price}/month or ৳{yearlyPrice}/year (2 months free).",
  subStatusTrial:"Your free trial is active — {days} day(s) left (ends {date}).",
  subStatusPaid:"Your monthly subscription is active — {days} day(s) left (until {date}).",
  subStatusExpired:"Your plan has expired. Your data is safe — pay ৳{price} via bKash and submit the TrxID; approval reactivates access.",
  subStatusAdmin:"Admin account — never locked.",
- subStatusFree:"7-day free trial, then ৳200/month.",
+ subStatusFree:"7-day free trial, then ৳200/month or ৳2,000/year (2 months free).",
  subReceiverMissing:"Receiving {method} number is not configured yet in Admin Panel.",
  subReceiverPrefix:"{method} ({type}) Number:",
  subPaySuccess:"Payment submitted! Premium activates after admin approval.",
  subLockedNotice:"Plan expired — your data is safe. Pay via bKash and submit the TrxID.",
- subWeekOption:"{weeks} Month(s) ({days} Days) — ৳{amount}",
+ subWeekOption:"{weeks} Month(s) ({days} Days) — ৳{amount}",subYearlyOption:"Yearly — 12 months (360 days) — ৳{amount} (2 months free)",
  subCopied:"Number copied",
  subColUser:"User",
  subColStatus:"Status",
@@ -2535,15 +2535,12 @@ function isPageAllowedInShop(page,shopType=currentShopType){
 let activePageId="";
 let pageEnterTimer=null;
 let pageLeaveTimer=null;
-const storedTheme=localStorage.getItem("sera-theme");
-const uiV2Migrated=localStorage.getItem("sera-ui-upgrade-v2")==="1";
-let theme=(!uiV2Migrated)
- ?"light"
- :(["glass","light","dark","night"].includes(storedTheme)?storedTheme:"light");
-if(!uiV2Migrated){
- localStorage.setItem("sera-ui-upgrade-v2","1");
- localStorage.setItem("sera-theme",theme);
+const DESIGN_STYLE_ORDER=["liquid-glass","glassmorphism","claymorphism","neumorphism","brutalism","bento-grid","skeuomorphism","spatial-ui"];
+const DESIGN_STYLE_BASE={glassmorphism:"glass",claymorphism:"light",neumorphism:"light",brutalism:"light","bento-grid":"glass",skeuomorphism:"night","liquid-glass":"glass","spatial-ui":"glass"};
+function normalizeDesignStyle(value){
+ return window.SeraDesignTheme?.normalize?.(value)||DESIGN_STYLE_ORDER.find(id=>id===value)||({glass:"liquid-glass",light:"neumorphism",dark:"spatial-ui",night:"skeuomorphism"})[value]||null;
 }
+let theme=normalizeDesignStyle(localStorage.getItem("sera-design-style-v1"))||normalizeDesignStyle(localStorage.getItem("sera-theme"))||"liquid-glass";
 function t(key){return translations[language][key]||translations.bn[key]||key}
 function renderDistrictOptions(){
  const isAdminUser=isAdminMenuVisible();
@@ -2557,9 +2554,17 @@ function renderDistrictOptions(){
  });
 }
 function applyTheme(){
- document.body.dataset.theme=theme;
+ theme=normalizeDesignStyle(theme)||"liquid-glass";
+ if(window.SeraDesignTheme)window.SeraDesignTheme.set(theme,{silent:true});
+ else{document.documentElement.dataset.designStyle=theme;document.body.dataset.designStyle=theme;document.body.dataset.theme=DESIGN_STYLE_BASE[theme]||"glass";}
  if($("theme-select"))$("theme-select").value=theme;
+ const themeLabel=$("mobile-drawer-theme-label");
+ if(themeLabel)themeLabel.textContent=(window.SeraDesignTheme?.styles||[]).find(style=>style.id===theme)?.name||theme;
 }
+window.addEventListener("sera-design-style",event=>{
+ const next=normalizeDesignStyle(event.detail?.style);
+ if(next&&next!==theme){theme=next;applyTheme();}
+});
 function applyLanguage(){
  document.documentElement.lang=language;
  document.title=t("appTitle");
@@ -2907,7 +2912,7 @@ try{applyLanguage()}catch(err){console.warn("applyLanguage deferred:",err?.messa
 languageSelect?.addEventListener("change",()=>{language=languageSelect.value==="en"?"en":"bn";localStorage.setItem("sera-language",language);applyLanguage()});
 $("online-publish-enabled")?.addEventListener("change",e=>{const sel=$("online-publish-district");if(sel){sel.disabled=!e.target.checked;sel.value="all";}});
 $("online-district-filter")?.addEventListener("change",()=>loadOnlineProducts($("online-district-filter")?.value||"all"));
-$("theme-select")?.addEventListener("change",()=>{theme=$("theme-select").value;localStorage.setItem("sera-theme",theme);applyTheme()});
+$("theme-select")?.addEventListener("change",()=>{theme=normalizeDesignStyle($("theme-select").value)||"liquid-glass";applyTheme()});
 $("cs-color")?.addEventListener("change",updateComputerPrice);
 $("cs-qty")?.addEventListener("input",updateComputerPrice);
 $("cs-name")?.addEventListener("change",updateComputerPrice);
@@ -3752,9 +3757,7 @@ $("entry-register-form")?.addEventListener("submit",e=>{
  performPasswordAuth({mode:"register",name:$("entry-reg-name")?.value||"",identifier:$("entry-reg-id")?.value||"",password:$("entry-reg-pass")?.value||"",submitBtn:$("entry-reg-submit"),formEl:e.target,uiPrefix:"entry"});
 });
 $("entry-login-theme-btn")?.addEventListener("click",()=>{
- const order=["glass","light","dark","night"];
- theme=order[(order.indexOf(theme)+1)%order.length];
- localStorage.setItem("sera-theme",theme);
+ theme=DESIGN_STYLE_ORDER[(DESIGN_STYLE_ORDER.indexOf(theme)+1)%DESIGN_STYLE_ORDER.length];
  applyTheme();
 });
 ["entry-login-lang-btn","entry-shop-lang-btn"].forEach(id=>{
@@ -7468,10 +7471,7 @@ document.querySelectorAll("#mobile-bottom-nav [data-page], #mobile-app-drawer [d
  });
 });
 $("mobile-drawer-theme-btn")?.addEventListener("click",()=>{
- const order=["glass","light","dark","night"];
- const next=order[(order.indexOf(theme)+1)%order.length];
- theme=next;
- localStorage.setItem("sera-theme",theme);
+ theme=DESIGN_STYLE_ORDER[(DESIGN_STYLE_ORDER.indexOf(theme)+1)%DESIGN_STYLE_ORDER.length];
  applyTheme();
 });
 $("mobile-drawer-lang-btn")?.addEventListener("click",()=>{
@@ -9028,8 +9028,9 @@ async function executeSingleWorkspaceAction(action){
   }
   case "updateAppearance":{
    let changed=[];
-   if(["glass","light","dark","night"].includes(args.theme)){
-    theme=args.theme;localStorage.setItem("sera-theme",theme);applyTheme();
+   const nextTheme=normalizeDesignStyle(args.theme);
+   if(nextTheme){
+    theme=nextTheme;applyTheme();
     changed.push(theme);
    }
    if(["bn","en"].includes(args.language)){
@@ -11096,6 +11097,7 @@ function renderAdminOverview(data){
  if($("admin-sub-enabled"))$("admin-sub-enabled").checked=st.subscriptionEnabled!==false;
  if($("admin-sub-trial-days"))$("admin-sub-trial-days").value=String(st.subscriptionTrialDays||7);
  if($("admin-sub-price"))$("admin-sub-price").value=String(st.subscriptionMonthlyPrice||st.subscriptionWeeklyPrice||200);
+ if($("admin-sub-yearly-price"))$("admin-sub-yearly-price").value=String(st.subscriptionYearlyPrice||2000);
  if($("admin-sub-bkash"))$("admin-sub-bkash").value=st.subscriptionBkashNumber||"01626375270";
  if($("admin-sub-bkash-type"))$("admin-sub-bkash-type").value=["Personal","Merchant","Agent"].includes(st.subscriptionBkashType)?st.subscriptionBkashType:"Personal";
    if($("admin-passcode-change-wrap"))$("admin-passcode-change-wrap").hidden=Boolean(sys.envPasscodeConfigured);
@@ -11563,6 +11565,7 @@ $("admin-site-form")?.addEventListener("submit",async e=>{
    subscriptionEnabled:Boolean($("admin-sub-enabled")?.checked),
    subscriptionTrialDays:Math.max(1,Math.min(30,Number($("admin-sub-trial-days")?.value)||7)),
    subscriptionMonthlyPrice:Math.max(1,Math.min(50000,Number($("admin-sub-price")?.value)||200)),
+   subscriptionYearlyPrice:Math.max(1,Math.min(500000,Number($("admin-sub-yearly-price")?.value)||2000)),
    subscriptionBkashNumber:$("admin-sub-bkash")?.value||"",
    subscriptionBkashType:$("admin-sub-bkash-type")?.value||"Personal",
   };
@@ -11857,7 +11860,7 @@ function subStatusHeadline(){
  if(s.state==="paid")return t("subStatusPaid").replace("{days}",String(s.daysLeft||1)).replace("{date}",subFormatDate(s.paidUntil));
  if(s.state==="trial")return t("subStatusTrial").replace("{days}",String(s.daysLeft||1)).replace("{date}",subFormatDate(s.trialEndsAt));
  if(s.state==="expired")return t("subStatusExpired").replace("{price}",String(p.monthlyPrice||p.weeklyPrice||200));
- return t("subStatusGuest").replace("{trialDays}",String(p.trialDays||7)).replace("{price}",String(p.monthlyPrice||p.weeklyPrice||200));
+ return t("subStatusGuest").replace("{trialDays}",String(p.trialDays||7)).replace("{price}",String(p.monthlyPrice||p.weeklyPrice||200)).replace("{yearlyPrice}",String(p.yearlyPrice||2000));
 }
 
 function renderSubReceiverBox(){
@@ -11899,7 +11902,7 @@ function renderSubHistory(){
   row.className="sub-history-row";
   const left=document.createElement("div");
   const title=document.createElement("strong");
-  title.textContent=`bKash · ৳${p.amount||0} (${p.months||p.weeks||1} ${language==="en"?"month":"মাস"})`;
+  title.textContent=`bKash · ৳${p.amount||0} (${p.months||p.weeks||1} ${language==="en"?"month":"মাস"}${p.planType==="yearly"||Number(p.months)===12?(language==="en"?" · yearly, 2 months free":" · বার্ষিক, ২ মাস ফ্রি"):""})`;
   const meta=document.createElement("div");
   meta.className="hint";
   meta.style.margin="2px 0 0";
@@ -11952,7 +11955,7 @@ function renderSubscriptionUi(){
     ?(language==="en"?"Premium Plan":"প্রিমিয়াম প্ল্যান")
     :t("premiumPlanTitle");
   }
-  if(s.state==="free")sidePlanTxt.textContent=language==="en"?"7-day trial · ৳200/month":"৭ দিন ফ্রি · মাসে ৳২০০";
+  if(s.state==="free")sidePlanTxt.textContent=language==="en"?"7-day trial · ৳200/mo or ৳2,000/yr":"৭ দিন ফ্রি · মাসে ৳২০০ / বছরে ৳২,০০০";
   else if(s.state==="paid"||s.state==="admin")sidePlanTxt.textContent=t("subActiveLabel");
   else if(s.state==="expired")sidePlanTxt.textContent=t("subExpiredLabel");
   else sidePlanTxt.textContent=pillText?pillText.textContent:t("subTrialLabel");
@@ -11972,7 +11975,11 @@ function renderSubscriptionUi(){
     .replace("{amount}",String(w*price));
    weeksSel.appendChild(opt);
   });
-  if(["1","2","3"].includes(curVal))weeksSel.value=curVal;
+  const yearlyOpt=document.createElement("option");
+  yearlyOpt.value="yearly";
+  yearlyOpt.textContent=t("subYearlyOption").replace("{amount}",String(Number(p.yearlyPrice)||2000));
+  weeksSel.appendChild(yearlyOpt);
+  if(["1","2","3","yearly"].includes(curVal))weeksSel.value=curVal;
  }
 
  const statusEl=$("sub-modal-status-text");
@@ -12091,7 +12098,7 @@ function renderAdminSubscriptions(sub){
     const actionBtn=p.status==="pending"
      ?`<button type="button" class="small-btn success admin-sub-review-btn" data-action="approve" data-payment-id="${escapeHtml(p.id)}">${escapeHtml(t("subApproveBtn"))}</button> <button type="button" class="small-btn danger admin-sub-review-btn" data-action="reject" data-payment-id="${escapeHtml(p.id)}">${escapeHtml(t("subRejectBtn"))}</button>`
      :(p.status==="approved"||p.status==="active")?`<button type="button" class="small-btn danger admin-sub-revoke-btn" data-payment-id="${escapeHtml(p.id)}">${escapeHtml(t("subRevokeBtn"))}</button>`:"-";
-    return `<tr><td>${formatDate(p.createdAt)}</td><td>${escapeHtml(p.name||p.email||p.uid)}</td><td>bKash</td><td>${escapeHtml(p.senderPhone||"")}</td><td><code>${escapeHtml(p.trxId||"")}</code></td><td>৳${Number(p.amount)||0} (${Number(p.months||p.weeks)||1} ${language==="en"?"mo":"মাস"})</td><td>${escapeHtml(statusLabel)}</td><td>${actionBtn}</td></tr>`;
+    return `<tr><td>${formatDate(p.createdAt)}</td><td>${escapeHtml(p.name||p.email||p.uid)}</td><td>bKash</td><td>${escapeHtml(p.senderPhone||"")}</td><td><code>${escapeHtml(p.trxId||"")}</code></td><td>৳${Number(p.amount)||0} (${Number(p.months||p.weeks)||1} ${language==="en"?"mo":"মাস"}${p.planType==="yearly"||Number(p.months)===12?(language==="en"?" · yearly":" · বার্ষিক"):""})</td><td>${escapeHtml(statusLabel)}</td><td>${actionBtn}</td></tr>`;
    }).join("")}</tbody></table>`
    :`<p class="center">${t("noTransactions")}</p>`;
  }
@@ -12150,7 +12157,9 @@ $("sub-pay-form")?.addEventListener("submit",async e=>{
   openAuthModal("login");
   return;
  }
- const months=Math.max(1,Number($("sub-weeks-select")?.value)||1);
+ const selectedPlan=$("sub-weeks-select")?.value||"1";
+ const planType=selectedPlan==="yearly"?"yearly":"monthly";
+ const months=planType==="yearly"?12:Math.max(1,Number(selectedPlan)||1);
  const senderPhone=$("sub-sender-phone")?.value?.trim()||"";
  const trxId=$("sub-trx-id")?.value?.trim()||"";
  const btn=$("sub-pay-submit");
@@ -12159,7 +12168,7 @@ $("sub-pay-form")?.addEventListener("submit",async e=>{
   const res=await fetch("/api/subscription/pay",{
    method:"POST",
    headers:await subAuthHeaders({"content-type":"application/json"}),
-   body:JSON.stringify({method:"bkash",senderPhone,trxId,months})
+   body:JSON.stringify({method:"bkash",senderPhone,trxId,months,planType})
   });
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(data.error||"Payment verification failed");

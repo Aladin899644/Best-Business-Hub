@@ -107,6 +107,7 @@ export function Topbar() {
 
         {/* RIGHT: Actions */}
         <div className="flex shrink-0 items-center gap-2">
+          <div data-sera-theme-switcher />
           <a
             href="/"
             target="_top"

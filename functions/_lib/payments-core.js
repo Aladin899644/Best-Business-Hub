@@ -317,6 +317,7 @@ export function getPublicGatewayCapabilities(env, planConfig = null) {
   const bk = getBkashRuntimeConfig(env);
   const ng = getNagadRuntimeConfig(env);
   const weeklyPrice = Math.max(1, Number(planConfig?.monthlyPrice || planConfig?.weeklyPrice || env?.SUBSCRIPTION_MONTHLY_PRICE || 200));
+  const yearlyPrice = Math.max(1, Number(planConfig?.yearlyPrice || env?.SUBSCRIPTION_YEARLY_PRICE || weeklyPrice * 10));
   const sandboxSim = isSandboxSimulationAllowed(env);
 
   return {
@@ -327,7 +328,8 @@ export function getPublicGatewayCapabilities(env, planConfig = null) {
     plans: [
       { code: "monthly_1", weeks: 1, months: 1, label: "১ মাস (৩০ দিন) Pro প্ল্যান", labelEn: "1 Month (30 Days) Pro Plan", amount: weeklyPrice },
       { code: "monthly_2", weeks: 2, months: 2, label: "২ মাস (৬০ দিন) Pro প্ল্যান", labelEn: "2 Months (60 Days) Pro Plan", amount: weeklyPrice * 2 },
-      { code: "monthly_3", weeks: 3, months: 3, label: "৩ মাস (৯০ দিন) Pro প্ল্যান", labelEn: "3 Months (90 Days) Pro Plan", amount: weeklyPrice * 3 }
+      { code: "monthly_3", weeks: 3, months: 3, label: "৩ মাস (৯০ দিন) Pro প্ল্যান", labelEn: "3 Months (90 Days) Pro Plan", amount: weeklyPrice * 3 },
+      { code: "yearly_12", weeks: 12, months: 12, planType: "yearly", label: "বার্ষিক ১২ মাস (৩৬০ দিন) Pro প্ল্যান — ২ মাস ফ্রি", labelEn: "Yearly 12 Months (360 Days) Pro Plan — 2 months free", amount: yearlyPrice }
     ],
     gateways: {
       bkash: {
@@ -1231,6 +1233,7 @@ export async function createPaymentSession({
     : "subscription";
 
   const weeklyPrice = Math.max(1, Number(planConfig?.monthlyPrice || planConfig?.weeklyPrice || env?.SUBSCRIPTION_MONTHLY_PRICE || 200));
+  const yearlyPrice = Math.max(1, Number(planConfig?.yearlyPrice || env?.SUBSCRIPTION_YEARLY_PRICE || weeklyPrice * 10));
   let authoritativeAmount = 0;
   let planCode = String(body?.planCode || "monthly_1").trim().slice(0, 64);
   let itemTitle = "";
@@ -1238,11 +1241,13 @@ export async function createPaymentSession({
   const quantity = Math.max(1, Math.min(500, Math.floor(Number(body?.quantity) || 1)));
 
   if (orderType === "subscription") {
-    const reqWeeks = Math.floor(Number(body?.months ?? body?.weeks) || (planCode.endsWith("_3") ? 3 : planCode.endsWith("_2") ? 2 : 1));
+    const reqWeeks = Math.floor(Number(body?.months ?? body?.weeks) || (planCode === "yearly_12" ? 12 : planCode.endsWith("_3") ? 3 : planCode.endsWith("_2") ? 2 : 1));
     weeks = [1, 2, 3, 6, 12].includes(reqWeeks) ? reqWeeks : 1;
-    authoritativeAmount = sanitizeAmountBdt(weeklyPrice * weeks);
-    planCode = `monthly_${weeks}`;
-    itemTitle = `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
+    const yearly = String(body?.planType || "").toLowerCase() === "yearly" || weeks === 12;
+    if (yearly) weeks = 12;
+    authoritativeAmount = sanitizeAmountBdt(yearly ? yearlyPrice : weeklyPrice * weeks);
+    planCode = yearly ? "yearly_12" : `monthly_${weeks}`;
+    itemTitle = yearly ? "Sera Business Hub Pro (Yearly, 2 months free)" : `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
   } else {
     authoritativeAmount = sanitizeAmountBdt(body?.amount);
     itemTitle = String(body?.itemTitle || body?.productName || "Business Order Payment").trim().slice(0, 160) || "Business Order Payment";
@@ -1290,6 +1295,7 @@ export async function createPaymentSession({
     failure_reason: "",
     metadata_json: JSON.stringify({
       weeks,
+      planType: planCode === "yearly_12" ? "yearly" : "monthly",
       sourceRefId: sanitizeIdParam(body?.sourceRefId || "", 96),
       sandbox: provider === "bkash" ? getBkashRuntimeConfig(env).sandbox : getNagadRuntimeConfig(env).sandbox
     }),

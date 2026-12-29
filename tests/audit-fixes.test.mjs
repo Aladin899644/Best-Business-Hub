@@ -70,9 +70,9 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 
 // Cache versions bumped together
 const index = read("index.html");
-ok(index.includes("script.js?v=125"), "index script v125");
-ok(sw.includes('sera-business-hub-v133') && sw.includes("script.js?v=125"), "SW v133 + script v125");
-ok(index.includes("boot-loader.js?v=4") && sw.includes("boot-loader.js?v=4"), "boot-loader v4");
+ok(index.includes("script.js?v=127"), "index script v127");
+ok(sw.includes('sera-business-hub-v135') && sw.includes("script.js?v=127"), "SW v135 + script v127");
+ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);
 
@@ -87,7 +87,7 @@ assert.ok(server.includes('KNOWN_VERSIONS'), 'narrow immutable cache');
 const rules = read('firestore.rules');
 assert.ok(rules.includes('months * 200'), 'rules amount tied to months');
 const pg = read('payment-gateway-ui.js');
-assert.ok(pg.includes('[1, 2, 3, 6, 12]'), 'gateway months match core');
+assert.ok(pg.includes('[1, 2, 3, 6]') && pg.includes('yearlyOpt.value = "yearly"'), 'gateway months + yearly match core');
 assert.ok(!pg.includes('Week${'), 'no Week label');
 assert.ok(script.includes('selectSubMethod("nagad")'), 'nagad tab wired');
 assert.ok(script.includes('ম্যানুয়াল TrxID শুধু সাবস্ক্রিপশনের জন্য'), 'product manual guard');

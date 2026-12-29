@@ -460,22 +460,25 @@ return data.keys().hasOnly(['uid','email','name','trialStartedAt','trialEndsAt',
 && data.createdAt is number && data.updatedAt is number;
 }
 function isValidSubPaymentCreate(data) {
-return data.keys().hasOnly(['uid','email','name','method','senderPhone','trxId','amount','months','status','paidUntil','createdAt','updatedAt','reviewedAt'])
+return data.keys().hasOnly(['uid','email','name','method','senderPhone','trxId','amount','months','planType','status','paidUntil','createdAt','updatedAt','reviewedAt'])
 && data.uid == request.auth.uid
 && isOptString(data, 'email', 254) && isOptString(data, 'name', 200)
 && data.method == 'bkash'
 && data.senderPhone is string && data.senderPhone.matches('^01[3-9][0-9]{8}$')
 && data.trxId is string && data.trxId.matches('^[A-Z0-9]{6,24}$')
-&& data.amount is number && data.amount >= data.months * 200 && data.amount <= data.months * 5000
+&& data.amount is number && ((data.months == 12 && data.amount >= 2000) || data.amount >= data.months * 200) && data.amount <= data.months * 5000
+&& (!('planType' in data) || data.planType == 'monthly' || data.planType == 'yearly')
+&& (data.months != 12 || !('planType' in data) || data.planType == 'yearly')
 && data.months is number && data.months >= 1 && data.months <= 12
 && data.status == 'pending' && data.paidUntil == 0 && data.reviewedAt == 0
 && data.createdAt is number && data.updatedAt is number;
 }
 function isValidSubSettings(data) {
-return data.keys().hasOnly(['enabled','trialDays','monthlyPrice','weeklyPrice','periodDays','bkashNumber','bkashType','method','updatedAt'])
+return data.keys().hasOnly(['enabled','trialDays','monthlyPrice','yearlyPrice','yearlyMonths','weeklyPrice','periodDays','bkashNumber','bkashType','method','updatedAt'])
 && data.enabled is bool
 && data.trialDays is number && data.trialDays >= 1 && data.trialDays <= 30
 && data.monthlyPrice is number && data.monthlyPrice >= 1 && data.monthlyPrice <= 50000
+&& (!('yearlyPrice' in data) || (data.yearlyPrice is number && data.yearlyPrice >= 1 && data.yearlyPrice <= 500000))
 && data.periodDays == 30
 && data.bkashNumber is string && data.bkashNumber.matches('^[0-9+]{6,20}$')
 && data.method == 'bkash';

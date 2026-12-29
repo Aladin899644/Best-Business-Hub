@@ -1,0 +1,130 @@
+import assert from "node:assert";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+let n = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
+
+const js = read("design-themes.js");
+const css = read("design-themes.css");
+const landing = read("landing.html");
+const index = read("index.html");
+const hub = read("hub.html");
+const topbar = read("src/components/Topbar.tsx");
+const script = read("script.js");
+const boot = read("boot-loader.js");
+const sw = read("service-worker.js");
+const server = read("server.js");
+
+const EXPECTED = [
+  "glassmorphism", "claymorphism", "neumorphism", "brutalism",
+  "bento-grid", "skeuomorphism", "liquid-glass", "spatial-ui"
+];
+for (const id of EXPECTED) {
+  ok(js.includes(`id: "${id}"`), `switcher offers ${id}`);
+  ok(css.includes(`html[data-design-style="${id}"]`), `css tokens for ${id}`);
+  ok(index.includes(`<option value="${id}">`), `settings select offers ${id}`);
+}
+ok(js.includes('DEFAULT_STYLE = "liquid-glass"'), "default is current Liquid Glass + Bento");
+ok(js.includes('STORAGE_KEY = "sera-design-style-v1"'), "persisted per browser");
+ok(js.includes('window.addEventListener("storage"'), "tabs and embedded hub stay in sync");
+ok(js.includes('role", "menuitemradio"') && js.includes("aria-checked"), "menu radio semantics");
+ok(js.includes('e.key === "Escape"') && js.includes('e.key === "ArrowDown"') && js.includes('e.key === "Home"'), "keyboard operation");
+ok(js.includes("aria-live") && js.includes("স্টাইল চালু হয়েছে"), "Bengali live announcement");
+ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && css.includes("forced-colors"), "accessible focus/motion/forced-colors");
+ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
+
+for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
+  ok(html.includes("design-themes.css?v=1"), `${name} loads theme css`);
+  ok(html.includes("design-themes.js?v=1"), `${name} loads theme js before paint`);
+}
+ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
+ok((index.match(/data-sera-theme-switcher/g) || []).length >= 3, "login, customer and dashboard switcher slots");
+ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switcher slot");
+ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
+ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
+ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
+ok(sw.includes("sera-business-hub-v135") && sw.includes("design-themes.css?v=1") && sw.includes("design-themes.js?v=1"), "SW precaches theme assets at v135");
+ok(server.includes('"design-themes.css": "1"') && server.includes('"design-themes.js": "1"'), "server immutable cache knows theme assets");
+ok(index.includes("script.js?v=127") && sw.includes("script.js?v=127"), "dashboard script cache bumped");
+ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
+
+// Functional: default, legacy migration, persistence, cycle, invalid input.
+function loadTheme(store = {}) {
+  const listeners = {};
+  const document = {
+    documentElement: { dataset: {}, style: {} },
+    body: null,
+    readyState: "loading",
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: () => null,
+    addEventListener: (type, fn) => { listeners[type] = fn; }
+  };
+  const window = {
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    dispatchEvent: () => true,
+    setTimeout
+  };
+  const localStorage = {
+    getItem: (k) => store[k] ?? null,
+    setItem: (k, v) => { store[k] = String(v); }
+  };
+  const context = vm.createContext({
+    window, document, localStorage, location: { search: "" },
+    URLSearchParams, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    console
+  });
+  window.window = window;
+  vm.runInContext(js, context);
+  return { api: window.SeraDesignTheme, store, document };
+}
+{
+  const { api, document } = loadTheme();
+  assert.equal(api.get(), "liquid-glass"); n++;
+  assert.equal(document.documentElement.dataset.designStyle, "liquid-glass"); n++;
+  assert.equal(api.styles.length, 8); n++;
+  const seen = new Set([api.get()]);
+  for (let i = 0; i < 7; i++) seen.add(api.cycle());
+  assert.equal(seen.size, 8); n++;
+  assert.equal(api.set("not-a-style"), "liquid-glass"); n++;
+}
+{
+  const store = { "sera-theme": "light" };
+  const { api } = loadTheme(store);
+  assert.equal(api.get(), "neumorphism"); n++;
+  api.set("brutalism", { silent: true });
+  assert.equal(store["sera-design-style-v1"], "brutalism"); n++;
+  assert.equal(store["sera-theme"], "light"); n++;
+  const again = loadTheme(store);
+  assert.equal(again.api.get(), "brutalism"); n++;
+}
+for (const [legacy, expected] of [["glass", "liquid-glass"], ["dark", "spatial-ui"], ["night", "skeuomorphism"]]) {
+  assert.equal(loadTheme({ "sera-theme": legacy }).api.get(), expected); n++;
+}
+
+// Contrast: body text, muted text and accent-button text stay readable.
+function hexRgb(hex) {
+  const h = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+}
+function luminance([r, g, b]) {
+  const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(hexRgb(a)), luminance(hexRgb(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+for (const id of EXPECTED) {
+  const block = css.match(new RegExp(`html\\[data-design-style="${id}"\\] \\{([\\s\\S]*?)\\n\\}`))[1];
+  const token = (name) => block.match(new RegExp(`--sera-${name}:\\s*(#[0-9a-fA-F]{6})`))[1];
+  const bg = token("bg"), bg2 = token("bg-2"), ink = token("ink"), muted = token("muted");
+  const accent = token("accent"), onAccent = token("on-accent");
+  ok(Math.min(contrast(ink, bg), contrast(ink, bg2)) >= 4.5, `${id} body text contrast`);
+  ok(Math.min(contrast(muted, bg), contrast(muted, bg2)) >= 3.5, `${id} muted text contrast`);
+  ok(contrast(onAccent, accent) >= 3.5, `${id} accent button contrast`);
+}
+
+console.log(`design-themes: ${n} checks passed`);

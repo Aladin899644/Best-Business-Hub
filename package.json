@@ -8,7 +8,7 @@
     "start": "node server.js",
     "build": "npx vite build --config vite.config.mts && node --check server.js",
     "build:hub": "npx vite build --config vite.config.mts",
-    "lint": "npx tsc --noEmit && node --check script.js && node --check boot-loader.js && node --check server.js && node --check jarvis-assistant.js && node --check pwa.js && node --check service-worker.js && node --check payment-gateway-ui.js && node --check lib/express-payment-routes.js && node --check lib/hub-routes.js && node --check lib/application-portals-service.js && node --check lib/myqr-sessions.js"
+    "lint": "npx tsc --noEmit && node --check script.js && node --check boot-loader.js && node --check design-themes.js && node --check server.js && node --check jarvis-assistant.js && node --check pwa.js && node --check service-worker.js && node --check payment-gateway-ui.js && node --check lib/express-payment-routes.js && node --check lib/hub-routes.js && node --check lib/application-portals-service.js && node --check lib/myqr-sessions.js"
   },
   "keywords": [],
   "author": "",

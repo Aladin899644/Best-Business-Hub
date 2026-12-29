@@ -99,8 +99,7 @@ section{padding:52px 0}h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:0 0 1
 .card{background:linear-gradient(165deg,#0b223c,#07182b);border:1px solid var(--line);border-radius:var(--rad);padding:24px;transition:.28s}
 .card:hover{transform:translateY(-5px);border-color:rgba(0,208,132,.55)}a.card{display:block;text-decoration:none;cursor:pointer}
 .card h3{color:#fff;margin:0 0 8px;font-size:19px}.card p{margin:0;color:#b9cbdc}.card .ico{font-size:29px;display:block;margin-bottom:12px}
-.price{background:linear-gradient(135deg,#053b2a,#0b223c);border:1px solid rgba(0,208,132,.5);border-radius:22px;padding:38px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,.35)}
-.price b{font-size:48px;color:#fff}.price .em{color:var(--em)}
+.price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:900px;margin:auto}.price{background:linear-gradient(135deg,#053b2a,#0b223c);border:1px solid rgba(0,208,132,.5);border-radius:22px;padding:38px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,.35);position:relative}.price.yearly{border-color:#f5c451;box-shadow:0 24px 60px rgba(245,196,81,.18)}.price .save{display:inline-block;background:#f5c451;color:#231a00;font-weight:800;border-radius:999px;padding:5px 13px;margin-bottom:8px}.price b{font-size:48px;color:#fff}.price .em{color:var(--em)}@media(max-width:700px){.price-grid{grid-template-columns:1fr}.price{padding:30px 22px}}
 details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px 21px;margin-bottom:11px}
 summary{cursor:pointer;color:#fff;font-weight:700}details p{color:#b9cbdc;margin:10px 0 0}
 footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mut);margin-top:20px}
@@ -111,6 +110,8 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 <script src="/auth-redirect.js?v=1"></script>
+<link rel="stylesheet" href="/design-themes.css?v=1">
+<script src="/design-themes.js?v=1"></script>
 </head>
 <body>
 <a class="skip" href="#main">মূল অংশে যান</a>
@@ -119,7 +120,8 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="42" height="42">সেরা বিজনেস হাব</a>
 <a class="search" href="/tools" aria-label="টুল খুঁজুন"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>কী খুঁজছেন? যেমন: বাকি খাতা, ফটো স্টুডিও…</a>
 <div class="topact">
-<a class="wallet" href="/login" aria-label="দাম দেখুন">মাসে <b>৳২০০</b><i aria-hidden="true">+</i></a>
+<div data-sera-theme-switcher></div>
+<a class="wallet" href="#price" aria-label="দাম দেখুন">মাসে <b>৳২০০</b> · বছরে <b>৳২,০০০</b><i aria-hidden="true">+</i></a>
 <a class="iconbtn" href="#faq" aria-label="জিজ্ঞাসা ও নোটিশ"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><em aria-hidden="true">২</em></a>
 <a class="iconbtn" href="/login" aria-label="লগইন / প্রোফাইল"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.6-3.6 4.6-5.4 8-5.4s6.4 1.8 8 5.4"/></svg></a>
 </div></div>
@@ -191,16 +193,17 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 
 <section id="price"><div class="wrap">
 <h2>দাম</h2><p class="sub">আগে ব্যবহার করে দেখুন, তারপর সিদ্ধান্ত নিন।</p>
-<div class="price"><p>৭ দিন সম্পূর্ণ ফ্রি ট্রায়াল</p><p><b>৳২০০</b> <span class="em">/ মাস</span></p>
-<p>বিকাশে পেমেন্ট করে TrxID জমা দিলেই অনুমোদনের পর প্রিমিয়াম চালু হবে।</p>
-<a class="btn" href="/login">এখনই শুরু করুন</a></div>
+<div class="price-grid">
+<div class="price"><p>৭ দিন সম্পূর্ণ ফ্রি ট্রায়াল</p><h3>মাসিক প্ল্যান</h3><p><b>৳২০০</b> <span class="em">/ মাস</span></p><p>৩০ দিন প্রিমিয়াম। বিকাশে পেমেন্ট করে TrxID জমা দিলেই অনুমোদনের পর চালু হবে।</p><a class="btn" href="/login">মাসিক শুরু করুন</a></div>
+<div class="price yearly"><span class="save">২ মাস ফ্রি · ৳৪০০ সাশ্রয়</span><p>৭ দিন সম্পূর্ণ ফ্রি ট্রায়াল</p><h3>বার্ষিক প্ল্যান</h3><p><b>৳২,০০০</b> <span class="em">/ বছর</span></p><p>১২ মাস (৩৬০ দিন) প্রিমিয়াম। একবার বিকাশে পেমেন্ট করে TrxID জমা দিন, অনুমোদনের পর পুরো বছর চালু থাকবে।</p><a class="btn" href="/login">বার্ষিক শুরু করুন</a></div>
+</div>
 </div></section>
 
 <section id="faq"><div class="wrap">
 <h2>সাধারণ জিজ্ঞাসা</h2>
 <details><summary>সেরা বিজনেস হাব ব্যবহার করতে কি অ্যাপ ইনস্টল করতে হবে?</summary><p>না। মোবাইল বা কম্পিউটারের ব্রাউজারেই চলবে। চাইলে হোম স্ক্রিনে অ্যাপের মতো যোগও করা যায়।</p></details>
 <details><summary>আমার ব্যবসার তথ্য কি নিরাপদ?</summary><p>ড্যাশবোর্ড ও হিসাবের তথ্য লগইন ছাড়া দেখা যায় না। প্রতিটি অ্যাকাউন্টের তথ্য আলাদা থাকে।</p></details>
-<details><summary>ফ্রি ট্রায়ালের পর কত টাকা?</summary><p>৭ দিন ফ্রি ট্রায়ালের পর মাসে ২০০ টাকা। বিকাশে পেমেন্ট করা যায়।</p></details>
+<details><summary>ফ্রি ট্রায়ালের পর কত টাকা?</summary><p>৭ দিন ফ্রি ট্রায়ালের পর মাসিক প্ল্যান ২০০ টাকা, অথবা বার্ষিক প্ল্যান বছরে ২,০০০ টাকা (২ মাস ফ্রি)। বিকাশে পেমেন্ট করা যায়।</p></details>
 <details><summary>কোন ধরনের দোকানের জন্য এটি?</summary><p>ফটো স্টুডিও, ইলেকট্রনিক্স, কম্পিউটার সার্ভিস, মোবাইল ব্যাংকিং এজেন্ট ও সাধারণ ছোট ব্যবসার জন্য।</p></details>
 </div></section>
 

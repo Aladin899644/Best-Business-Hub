@@ -91,23 +91,30 @@
     const provider = getSelectedProvider();
     const weeksSel = $id("pg-weeks-select");
     const weeklyPrice = Number(hostBridge?.getSubscriptionState?.()?.plan?.monthlyPrice || hostBridge?.getSubscriptionState?.()?.plan?.weeklyPrice) || 200;
+    const yearlyPrice = Number(hostBridge?.getSubscriptionState?.()?.plan?.yearlyPrice) || 2000;
 
     if (currentCheckoutContext.orderType === "subscription") {
-      const weeks = Math.max(1, Number(weeksSel?.value) || 1);
+      const selectedPlan = weeksSel?.value || "1";
+      const weeks = selectedPlan === "yearly" ? 12 : Math.max(1, Number(selectedPlan) || 1);
       currentCheckoutContext.weeks = weeks;
-      currentCheckoutContext.amount = weeklyPrice * weeks;
-      currentCheckoutContext.itemTitle = `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
+      currentCheckoutContext.planType = selectedPlan === "yearly" || weeks === 12 ? "yearly" : "monthly";
+      currentCheckoutContext.amount = currentCheckoutContext.planType === "yearly" ? yearlyPrice : weeklyPrice * weeks;
+      currentCheckoutContext.itemTitle = currentCheckoutContext.planType === "yearly" ? "Sera Business Hub Pro (Yearly, 2 months free)" : `Sera Business Hub Pro (${weeks} Month${weeks > 1 ? "s" : ""})`;
       if (weeksSel?.parentElement) weeksSel.parentElement.hidden = false;
       if (weeksSel) {
         const cur = weeksSel.value || "1";
         weeksSel.replaceChildren();
-        [1, 2, 3, 6, 12].forEach((w) => {
+        [1, 2, 3, 6].forEach((w) => {
           const opt = document.createElement("option");
           opt.value = String(w);
           opt.textContent = `${w} মাস (${w * 30} দিন) — ${fmtBdt(w * weeklyPrice)}`;
           weeksSel.appendChild(opt);
         });
-        if (["1", "2", "3", "6", "12"].includes(cur)) weeksSel.value = cur;
+        const yearlyOpt = document.createElement("option");
+        yearlyOpt.value = "yearly";
+        yearlyOpt.textContent = `বার্ষিক — ১২ মাস (৩৬০ দিন) — ${fmtBdt(yearlyPrice)} (২ মাস ফ্রি)`;
+        weeksSel.appendChild(yearlyOpt);
+        if (["1", "2", "3", "6", "yearly"].includes(cur)) weeksSel.value = cur;
       }
     } else if (weeksSel?.parentElement) {
       weeksSel.parentElement.hidden = true;
@@ -201,6 +208,7 @@
         quantity: currentCheckoutContext.quantity || 1,
         amount: currentCheckoutContext.amount,
         weeks: currentCheckoutContext.weeks || 1,
+        planType: currentCheckoutContext.planType || "monthly",
         sourceRefId: currentCheckoutContext.sourceRefId || ""
       };
       const res = await fetch(endpoint, {

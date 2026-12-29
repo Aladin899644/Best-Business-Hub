@@ -1,10 +1,11 @@
 (function () {
   document.body.dataset.entryStage = "booting";
   try {
-    var t = localStorage.getItem("sera-theme") || "glass";
-    if (!localStorage.getItem("sera-glass-default-v1")) t = "glass";
-    document.body.dataset.theme = t;
-  } catch (e) { document.body.dataset.theme = "glass"; }
+    var design = window.SeraDesignTheme ? window.SeraDesignTheme.get() : "liquid-glass";
+    var base = { glassmorphism: "glass", claymorphism: "light", neumorphism: "light", brutalism: "light", "bento-grid": "glass", skeuomorphism: "night", "liquid-glass": "glass", "spatial-ui": "glass" }[design] || "glass";
+    document.body.dataset.designStyle = design;
+    document.body.dataset.theme = base;
+  } catch (e) { document.body.dataset.designStyle = "liquid-glass"; document.body.dataset.theme = "glass"; }
   // Watchdog: never an endless spinner. Auth/app code dismisses the
   // loader when ready; if that has not happened in 6s, reveal a usable
   // screen (cached app for a returning signed-in user, otherwise login)

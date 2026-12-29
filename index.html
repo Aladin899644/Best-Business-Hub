@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <base href="/">
   <script src="boot-init.js"></script>
+  <script src="design-themes.js?v=1"></script>
   <title data-i18n="appTitle">সেরা বিজনেস হাব | অনলাইন বিজনেস ম্যানেজমেন্ট</title>
   <meta name="description" content="সেরা বিজনেস হাব একটি আধুনিক অনলাইন বিজনেস ম্যানেজমেন্ট প্ল্যাটফর্ম। ডিজিটাল হিসাব, বাকি খাতা, ফটো স্টুডিও ও ব্যবসায়িক ব্যবস্থাপনা সহজ করুন।">
   <meta name="robots" content="noindex, nofollow">
@@ -77,6 +78,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="stylesheet" href="style.css?v=110">
+  <link rel="stylesheet" href="design-themes.css?v=1">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -95,7 +97,7 @@
     <div class="boot-loader-track" aria-hidden="true"><span class="boot-loader-fill"></span></div>
   </div>
 </div>
-<script src="boot-loader.js?v=4"></script>
+<script src="boot-loader.js?v=5"></script>
 
 <!-- Step 1: Fullscreen Login Screen -->
 <section id="entry-login-screen" class="entry-screen" aria-labelledby="entry-login-title">
@@ -113,7 +115,7 @@
       <span class="entry-brand-name" data-i18n="appTitle">সেরা বিজনেস হাব</span>
     </div>
     <div class="entry-topbar-actions">
-      <button type="button" id="entry-login-theme-btn" class="entry-chip-btn" title="থিম পরিবর্তন"><i class="fa-solid fa-circle-half-stroke"></i> <span data-i18n="themeLabel">থিম</span></button>
+      <div data-sera-theme-switcher></div>
       <button type="button" id="entry-login-lang-btn" class="entry-chip-btn" title="ভাষা পরিবর্তন"><i class="fa-solid fa-language"></i> <span>বাংলা / EN</span></button>
     </div>
   </div>
@@ -245,6 +247,7 @@
       </span>
       <span class="entry-brand-name" id="customer-brand-name">সেরা বিজনেস হাব</span>
     </div>
+    <div data-sera-theme-switcher></div>
     <a class="entry-chip-btn" href="/login" style="text-decoration:none"><i class="fa-solid fa-right-to-bracket"></i> <span>দোকানদার লগইন</span></a>
   </header>
 
@@ -445,6 +448,7 @@
         <span class="search-shortcut" aria-hidden="true">Ctrl + K</span>
       </div>
       <div class="nav-actions">
+        <div data-sera-theme-switcher></div>
         <button id="sub-status-pill" class="sub-status-pill is-paid" type="button" hidden><i class="fa-solid fa-crown"></i> <span id="sub-status-pill-text">সবার জন্য ফ্রি</span></button>
         <span class="secure-label"><i class="fa-solid fa-shield-halved"></i><span data-i18n="secureConnection">সুরক্ষিত সংযোগ</span></span>
         <button id="top-quick-due-btn" class="btn btn-quick-due" type="button">
@@ -1876,11 +1880,12 @@
               </div>
 
               <hr>
-              <h4 class="admin-subhead" data-i18n="adminSubSettingsTitle">সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/মাস)</h4>
+              <h4 class="admin-subhead" data-i18n="adminSubSettingsTitle">সাবস্ক্রিপশন ও পেমেন্ট সেটিং (৭ দিন ফ্রি + ৳২০০/মাস বা ৳২,০০০/বছর)</h4>
               <label class="online-toggle"><input id="admin-sub-enabled" type="checkbox"><span data-i18n="adminSubToggle">৭ দিন ফ্রি ট্রায়াল ও মাসিক পেমেন্ট লক চালু</span></label>
               <div class="admin-two-col">
                 <label class="admin-field-label"><span data-i18n="adminSubTrialDaysLabel">ফ্রি ট্রায়াল (দিন)</span><input id="admin-sub-trial-days" type="number" min="1" max="30" value="7"></label>
                 <label class="admin-field-label"><span data-i18n="adminSubPriceLabel">মাসিক ফি (৳)</span><input id="admin-sub-price" type="number" min="1" max="50000" value="200"></label>
+                <label class="admin-field-label"><span data-i18n="adminSubYearlyPriceLabel">বার্ষিক ফি (৳, ২ মাস ফ্রি)</span><input id="admin-sub-yearly-price" type="number" min="1" max="500000" value="2000"></label>
               </div>
               <div class="admin-two-col">
                 <input id="admin-sub-bkash" type="text" maxlength="20" value="01626375270" placeholder="পেমেন্ট গ্রহণের বিকাশ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="adminSubBkashPlaceholder">
@@ -2153,7 +2158,16 @@
         <hr>
         <h3><i class="fa-solid fa-palette ui-sym is-indigo"></i><span data-i18n="appearanceSettings">চেহারা / Appearance</span></h3>
         <label for="theme-select" data-i18n="selectTheme">থিম নির্বাচন করুন</label>
-        <select id="theme-select" class="language-select"><option value="glass" data-i18n="glassMode">ডার্ক ট্রান্সপারেন্ট গ্লাস (Dark Glass)</option><option value="light" data-i18n="lightMode">লাইট মোড</option><option value="dark" data-i18n="darkMode">ডার্ক মোড</option><option value="night" data-i18n="nightMode">নাইট মোড</option></select>
+        <select id="theme-select" class="language-select" aria-label="ডিজাইন স্টাইল নির্বাচন করুন">
+          <option value="liquid-glass">Liquid Glass + Bento — ডিফল্ট প্রিমিয়াম</option>
+          <option value="glassmorphism">Glassmorphism — ঝাপসা কাচ</option>
+          <option value="claymorphism">Claymorphism — নরম মাটির 3D</option>
+          <option value="neumorphism">Neumorphism — নরম উঁচু বাটন</option>
+          <option value="brutalism">Brutalism — বড় কাঁচা লেখা</option>
+          <option value="bento-grid">Bento Grid — বক্স লেআউট</option>
+          <option value="skeuomorphism">Skeuomorphism — আসল জিনিসের মতো</option>
+          <option value="spatial-ui">Spatial UI — ভাসমান প্যানেল</option>
+        </select>
         <hr>
         <h3><i class="fa-solid fa-language ui-sym is-blue"></i><span data-i18n="languageSettings">ভাষা / Language</span></h3>
         <label for="language-select" data-i18n="selectLanguage">ভাষা নির্বাচন করুন</label>
@@ -2677,7 +2691,7 @@
     <div class="sub-plan-banner is-visual-plan">
       <span class="module-emblem is-gold" aria-hidden="true"><svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 25l3-12 6 5 3-8 3 8 6-5 3 12H6z" fill="#fff" fill-opacity=".26" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="7" y="27" width="22" height="3" rx="1.5" fill="#fef08a"/></svg></span>
       <div class="sub-plan-banner-copy">
-        <strong>৭ দিন ফ্রি ট্রায়াল · তারপর মাসে মাত্র ৳২০০</strong>
+        <strong>৭ দিন ফ্রি ট্রায়াল · মাসে ৳২০০ অথবা বছরে ৳২,০০০ (২ মাস ফ্রি)</strong>
         <p id="sub-modal-status-text" class="hint" style="margin:4px 0 0"></p>
       </div>
     </div>
@@ -2712,6 +2726,7 @@
           <option value="1">১ মাস (৩০ দিন) — ৳২০০</option>
           <option value="2">২ মাস (৬০ দিন) — ৳৪০০</option>
           <option value="3">৩ মাস (৯০ দিন) — ৳৬০০</option>
+          <option value="yearly">বার্ষিক — ১২ মাস (৩৬০ দিন) — ৳২,০০০ (২ মাস ফ্রি)</option>
         </select>
       </label>
 
@@ -2733,7 +2748,7 @@
           <span id="sub-receiver-label"></span>
           <button type="button" id="sub-copy-receiver-btn" class="jarvis-copy-btn" data-i18n="copyNumber" hidden>কপি</button>
         </div>
-        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন অনুমোদন দিলে ৩০ দিন প্রিমিয়াম চালু হবে।</span>
+        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন অনুমোদন দিলে বেছে নেওয়া প্যাকেজের মেয়াদে প্রিমিয়াম চালু হবে।</span>
       </div>
       <form id="sub-pay-form" class="auth-form">
         <label class="admin-field-label"><span data-i18n="subSelectWeeks">প্যাকেজ মেয়াদ</span>
@@ -2741,6 +2756,7 @@
             <option value="1">১ মাস (৩০ দিন) — ৳২০০</option>
             <option value="2">২ মাস (৬০ দিন) — ৳৪০০</option>
             <option value="3">৩ মাস (৯০ দিন) — ৳৬০০</option>
+          <option value="yearly">বার্ষিক — ১২ মাস (৩৬০ দিন) — ৳২,০০০ (২ মাস ফ্রি)</option>
           </select>
         </label>
         <input id="sub-sender-phone" type="tel" maxlength="15" autocomplete="tel" placeholder="আপনার বিকাশ নম্বর (01XXXXXXXXX)" data-i18n-placeholder="subSenderPlaceholder" required>
@@ -2954,8 +2970,8 @@
 <script src="pwa.js?v=111" defer></script>
 <script src="due-ledger-engine.js?v=108" defer></script>
 <script src="jarvis-assistant.js?v=108" defer></script>
-<script src="payment-gateway-ui.js?v=109" defer></script>
+<script src="payment-gateway-ui.js?v=110" defer></script>
 <script src="customer-helpers.js?v=1"></script>
-<script type="module" src="script.js?v=125"></script>
+<script type="module" src="script.js?v=127"></script>
 </body>
 </html>
