@@ -7920,6 +7920,16 @@ const HUB_ROUTE_META = {
   "/a4-print-copy": ["A4 প্রিন্ট কপি", "ছবি বা ডকুমেন্ট A4 পেজে সাজিয়ে প্রিন্ট করুন।"],
   "/studio-hub": ["স্টুডিও হাব ও আবেদন পোর্টাল", "সব টুল ও বাংলাদেশের অফিসিয়াল আবেদন পোর্টাল এক জায়গায়।"]
 };
+// Friendly portal aliases must not 404: land on the portals section.
+// Logged-out visitors keep the hash through login via ?next= (a URL
+// fragment never reaches the server, so it cannot be preserved here).
+app.get(["/application-portals", "/application-portal", "/portals"], (req, res) => {
+  res.setHeader("cache-control", "no-store");
+  if (hasValidWorkspacePageSession(req)) {
+    return res.redirect(302, "/studio-hub#application-portals");
+  }
+  return res.redirect(302, `/login?next=${encodeURIComponent("/studio-hub#application-portals")}`);
+});
 app.get([
   "/studio-hub",
   "/tools",
@@ -8011,7 +8021,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "127", "boot-loader.js": "5", "design-themes.css": "1", "design-themes.js": "1", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "127", "boot-loader.js": "5", "design-themes.css": "2", "design-themes.js": "1", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {

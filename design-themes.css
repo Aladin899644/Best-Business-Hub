@@ -31,7 +31,7 @@ html[data-design-style="claymorphism"] {
 html[data-design-style="neumorphism"] {
   --sera-bg: #e6edf5; --sera-bg-2: #dbe5f0; --sera-surface: #e6edf5;
   --sera-surface-2: #edf2f8; --sera-input: #e2eaf3;
-  --sera-ink: #243447; --sera-muted: #5b6b7d; --sera-line: #cfdae6;
+  --sera-ink: #243447; --sera-muted: #42536a; --sera-line: #cfdae6;
   --sera-accent: #0f766e; --sera-accent-2: #14b8a6; --sera-on-accent: #ffffff;
   --sera-radius: 20px; --sera-radius-lg: 26px; --sera-border-width: 1px;
   --sera-shadow: 10px 10px 22px rgba(163,177,198,.55), -10px -10px 22px rgba(255,255,255,.92);
@@ -44,7 +44,7 @@ html[data-design-style="brutalism"] {
   --sera-bg: #fde047; --sera-bg-2: #facc15; --sera-surface: #ffffff;
   --sera-surface-2: #fef9c3; --sera-input: #ffffff;
   --sera-ink: #111111; --sera-muted: #3f3f46; --sera-line: #111111;
-  --sera-accent: #dc2626; --sera-accent-2: #1d4ed8; --sera-on-accent: #ffffff;
+  --sera-accent: #b91c1c; --sera-accent-2: #1d4ed8; --sera-on-accent: #ffffff;
   --sera-radius: 0px; --sera-radius-lg: 0px; --sera-border-width: 3px;
   --sera-shadow: 7px 7px 0 #111111; --sera-shadow-soft: 5px 5px 0 #111111;
   --sera-blur: none; --sera-header: #ffffff;
@@ -510,3 +510,53 @@ html[data-design-style] header:has(.sera-theme-menu:not([hidden])),
 html[data-design-style] .navbar:has(.sera-theme-menu:not([hidden])),
 html[data-design-style] .entry-topbar:has(.sera-theme-menu:not([hidden])),
 html[data-design-style] .customer-topbar:has(.sera-theme-menu:not([hidden])) { z-index: 1000; }
+
+/* ---------- Brutalism / Neumorphism contrast fixes ----------
+   Light surfaces: several landing/dashboard elements keep fixed
+   white/pale text from the dark default theme and vanish here. */
+html[data-design-style="brutalism"] body .btn.ghost,
+html[data-design-style="neumorphism"] body .btn.ghost {
+  color: var(--sera-ink) !important; background: var(--sera-surface-2);
+  border-color: var(--sera-line);
+}
+html[data-design-style="brutalism"] .phone b,
+html[data-design-style="neumorphism"] .phone b,
+html[data-design-style="brutalism"] .scr-top,
+html[data-design-style="neumorphism"] .scr-top { color: var(--sera-ink); }
+html[data-design-style="brutalism"] .phone small,
+html[data-design-style="neumorphism"] .phone small,
+html[data-design-style="brutalism"] .side span,
+html[data-design-style="neumorphism"] .side span,
+html[data-design-style="brutalism"] .chart,
+html[data-design-style="neumorphism"] .chart { color: var(--sera-muted); }
+html[data-design-style="brutalism"] .side span.on,
+html[data-design-style="neumorphism"] .side span.on {
+  color: var(--sera-on-accent); background: var(--sera-accent); font-weight: 800;
+}
+html[data-design-style="brutalism"] .scard .open { color: #1d4ed8; }
+html[data-design-style="neumorphism"] .scard .open { color: #0b5a52; }
+html[data-design-style="brutalism"] .scard .ico,
+html[data-design-style="neumorphism"] .scard .ico {
+  background: var(--sera-surface-2); border-color: var(--sera-line);
+}
+html[data-design-style="brutalism"] .price b,
+html[data-design-style="neumorphism"] .price b,
+html[data-design-style="brutalism"] summary,
+html[data-design-style="neumorphism"] summary { color: var(--sera-ink); }
+html[data-design-style="brutalism"] .hero-banner-subtitle,
+html[data-design-style="neumorphism"] .hero-banner-subtitle,
+html[data-design-style="brutalism"] .hero-feature-list,
+html[data-design-style="neumorphism"] .hero-feature-list { color: var(--sera-muted); }
+html[data-design-style="brutalism"] .hero-feature-list i,
+html[data-design-style="neumorphism"] .hero-feature-list i { color: var(--sera-accent); }
+html[data-design-style="brutalism"] .sidebar-plan-card,
+html[data-design-style="neumorphism"] .sidebar-plan-card {
+  background: var(--sera-surface-2); color: var(--sera-ink);
+  border-color: var(--sera-line);
+}
+html[data-design-style="brutalism"] .sidebar-plan-card.is-trial .sidebar-plan-copy small,
+html[data-design-style="neumorphism"] .sidebar-plan-card.is-trial .sidebar-plan-copy small { color: var(--sera-accent); }
+html[data-design-style="brutalism"] .sidebar .nav-ic,
+html[data-design-style="neumorphism"] .sidebar .nav-ic { color: var(--sera-muted); }
+html[data-design-style="brutalism"] .sidebar .nav-item.active .nav-ic,
+html[data-design-style="neumorphism"] .sidebar .nav-item.active .nav-ic { color: var(--sera-on-accent); }

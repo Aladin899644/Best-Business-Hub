@@ -39,13 +39,13 @@ ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v135"), "sw no duplicate landing precache + version bump");
+ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v136"), "sw no duplicate landing precache + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));
 const cardHrefs = [...toolsSection.matchAll(/<a class="card" href="([^"]+)">/g)].map(m => m[1]);
 ok(cardHrefs.length === 6, "all 6 tool cards are clickable links");
-ok(JSON.stringify(cardHrefs) === JSON.stringify(["/photo-studio","/photo-studio","/ocr","/ai-studio","/tools","/studio-hub#application-portals"]), "tool cards use real existing routes");
+ok(JSON.stringify(cardHrefs) === JSON.stringify(["/photo-studio","/photo-studio","/ocr","/ai-studio","/tools","/login?next=%2Fstudio-hub%23application-portals"]), "tool cards use real existing routes");
 ok(!toolsSection.includes("<article"), "no unlinked tool card articles");
 ok(!/href="#"/.test(landing), "no placeholder href=# links");
 for (const route of ["/photo-studio","/ocr","/ai-studio","/tools","/studio-hub"]) ok(server.includes(`"${route}"`), `server serves ${route}`);
@@ -72,7 +72,7 @@ ok(sw.includes("skipWaiting") && sw.includes("clients.claim"), "SW safe update p
 
 console.log(`seo-landing: ${n} checks passed`);
 // audit fixes: real nav routes, portal anchor, AI outfit tool, PDF fallback
-ok(landing.includes('href="/ai-studio"') && landing.includes('href="/studio-hub#application-portals"'), "landing nav/portal real routes");
+ok(landing.includes('href="/ai-studio"') && landing.includes('href="/login?next=%2Fstudio-hub%23application-portals"'), "landing nav/portal real routes");
 const scriptJs = read("script.js");
 ok(scriptJs.includes("canvasPagesToPdfBlob") && scriptJs.includes("ensurePdfLibs") && !scriptJs.includes("jsPDF unavailable"), "PDF report fallback without CDN jsPDF");
 const toolsTs = read("src/data/tools.ts");

@@ -50,6 +50,9 @@ ok(homeModule.includes("[50, 150, 350, 800, 1500]"), "portals hash scroll retrie
 ok(homeModule.includes('window.addEventListener("wheel", cancel'), "portals hash scroll never fights user scrolling");
 ok(!homeModule.includes('behavior: "smooth", block: "start" }), 350'), "old single delayed smooth portals scroll removed");
 ok(homeModule.includes('id="application-portals"') && homeModule.includes("scroll-mt-24"), "portals section anchor + top offset present");
+ok(server.includes('"/application-portals", "/application-portal", "/portals"'), "portal alias routes do not 404");
+ok(server.includes('encodeURIComponent("/studio-hub#application-portals")'), "portal alias preserves hash through login");
+ok(read("landing.html").includes('href="/login?next=%2Fstudio-hub%23application-portals"'), "landing portal card preserves hash through login");
 
 // Background refinement race guards
 ok(read("src/modules/PhotoStudioBD/PhotoStudioBDModule.tsx").includes("bgGenRef"), "photo studio refinement generation guard");
@@ -71,7 +74,7 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 // Cache versions bumped together
 const index = read("index.html");
 ok(index.includes("script.js?v=127"), "index script v127");
-ok(sw.includes('sera-business-hub-v135') && sw.includes("script.js?v=127"), "SW v135 + script v127");
+ok(sw.includes('sera-business-hub-v136') && sw.includes("script.js?v=127"), "SW v136 + script v127");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);
