@@ -4488,8 +4488,8 @@ app.post("/api/auth/register", express.json({ limit: "16kb" }), (req, res) => {
   if (!canonicalEmail) {
     return res.status(400).json({ error: "সঠিক Gmail বা ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)।" });
   }
-  if (password.length < 6 || password.length > 128) {
-    return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" });
+  if (!(password.length >= 8 && password.length <= 128 && /[A-Za-z]/.test(password) && /[0-9]/.test(password))) {
+    return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা হতে হবে।" });
   }
 
   const existingAlias = emailAliases.get(canonicalEmail);
@@ -4845,7 +4845,7 @@ app.post("/api/auth/reset-password", express.json({ limit: "16kb" }), (req, res)
   const canonical = normalizeEmailAlias(b.email || b.identifier || "");
   const code = String(b.recoveryCode || b.code || "").trim().toUpperCase();
   const newPassword = typeof b.newPassword === "string" ? b.newPassword : "";
-  if (!canonical || !code || newPassword.length < 6 || newPassword.length > 128) {
+  if (!canonical || !code || !(newPassword.length >= 8 && /[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword)) || newPassword.length > 128) {
     return res.status(400).json({ error: "সঠিক ইমেইল, রিকভারি কোড এবং কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন।" });
   }
   const tokenHash = hashTokenSha256(`${canonical}:${code}`);
@@ -4954,7 +4954,7 @@ app.post("/api/auth/set-password", express.json({ limit: "16kb" }), async (req, 
     return res.status(401).json({ error: "Sign in required." });
   }
   const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
-  if (newPassword.length < 6 || newPassword.length > 128) {
+  if (!(newPassword.length >= 8 && /[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword)) || newPassword.length > 128) {
     return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" });
   }
   const canonical = normalizeEmailAlias(user.canonicalEmail || user.email || "");
@@ -7905,6 +7905,17 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "landing.html"));
 });
 app.get("/landing.html", (_req, res) => res.redirect(301, "/"));
+const POLICY_PAGES = {
+  "/privacy": ["প্রাইভেসি পলিসি", "আপনার অ্যাকাউন্ট ও দোকানের হিসাব আপনার অ্যাকাউন্টের জন্য সংরক্ষিত হয়। কাস্টমার পেজে শুধু আপনি সেটিংসে প্রকাশ করা দোকানের তথ্য ও অনলাইন পণ্য দেখা যায়; স্টকের সঠিক সংখ্যা ডিফল্টভাবে দেখানো হয় না। পেমেন্ট যাচাইয়ের জন্য জমা দেওয়া TrxID ও প্ল্যানের তথ্য ব্যবহার করা হয়। নিজের পাসওয়ার্ড, webhook লিংক বা যাচাই কোড অন্যের সঙ্গে শেয়ার করবেন না।"],
+  "/terms": ["শর্তাবলি", "৭ দিনের ফ্রি ট্রায়ালের পর মাসিক ৳২০০ বা বার্ষিক ৳২,০০০ প্ল্যান প্রযোজ্য। বিকাশে পেমেন্ট করে TrxID জমা দিলে যাচাই ও অনুমোদনের পর প্ল্যান চালু হয়। ভুল তথ্য, অন্যের অ্যাকাউন্ট ব্যবহার বা সেবার অপব্যবহার করলে অ্যাকাউন্ট সীমিত হতে পারে। নিজের হিসাবের তথ্যের সঠিকতা যাচাই করা ব্যবহারকারীর দায়িত্ব।"],
+  "/support": ["সাপোর্ট", "সাহায্যের জন্য আগে লগইন করে অ্যাপের সাহায্য কেন্দ্র দেখুন। পেমেন্টের সমস্যায় TrxID, প্ল্যানের ধরন ও তারিখ সংরক্ষণ করুন; পাসওয়ার্ড বা যাচাই কোড কাউকে দেবেন না। দোকানের কাস্টমার পেজের যোগাযোগের তথ্য সংশ্লিষ্ট দোকান সেটিংসে বসালে সেখানে দেখা যাবে।"]
+};
+app.get(["/privacy", "/terms", "/support"], (req, res) => {
+  const [title, body] = POLICY_PAGES[req.path];
+  res.setHeader("cache-control", "no-cache, must-revalidate");
+  res.type("html").send(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | সেরা বিজনেস হাব</title><style>body{font-family:system-ui,sans-serif;max-width:820px;margin:auto;padding:32px 20px;line-height:1.8;color:#0f172a}a{color:#047857}</style></head><body><a href="/">← হোম</a><h1>${title}</h1><p>${body}</p><p><a href="/privacy">প্রাইভেসি</a> · <a href="/terms">শর্তাবলি</a> · <a href="/support">সাপোর্ট</a> · <a href="/login">লগইন</a></p></body></html>`);
+});
+
 app.get("/manifest.json", (_req, res) => {
   res.setHeader("content-type", "application/manifest+json; charset=utf-8");
   res.setHeader("cache-control", "no-cache, must-revalidate");
@@ -7912,7 +7923,7 @@ app.get("/manifest.json", (_req, res) => {
 });
 
 const HUB_ROUTE_META = {
-  "/tools": ["অনলাইন টুলস (৩৬টি)", "PDF, ছবি, QR, CV ও ডকুমেন্টের ৩৬টি ফ্রি অনলাইন টুল এক জায়গায়।"],
+  "/tools": ["অনলাইন টুলস (৩৪টি)", "PDF, ছবি, QR, CV ও ডকুমেন্টের সাইন আপের পর ৩৪টি অনলাইন টুল এক জায়গায়।"],
   "/ai-studio": ["AI ফটো স্টুডিও", "AI দিয়ে ফটো এডিট, ব্যাকগ্রাউন্ড রিমুভ ও আউটফিট স্টুডিও।"],
   "/photo-studio": ["ফটো স্টুডিও BD", "পাসপোর্ট ও স্ট্যাম্প সাইজ ফটো তৈরি ও প্রিন্ট শিট।"],
   "/nid-scanner": ["NID কার্ড স্ক্যানার", "জাতীয় পরিচয়পত্র সোজা করে স্ক্যান ও প্রিন্ট কপি তৈরি।"],
@@ -7933,6 +7944,7 @@ app.get(["/application-portals", "/application-portal", "/portals"], (req, res) 
 app.get([
   "/studio-hub",
   "/tools",
+  "/online-tools",
   "/ai-studio",
   "/photo-studio",
   "/joint-photo",
@@ -7954,10 +7966,11 @@ app.get([
   // login and return to the exact tool after sign-in. Landing and
   // /customer stay public for SEO/customers.
   if (!hasValidWorkspacePageSession(req)) {
-    const next = encodeURIComponent(req.originalUrl || req.path || "/tools");
     res.setHeader("cache-control", "no-store");
     res.setHeader("x-robots-tag", "noindex");
-    return res.redirect(302, `/login?next=${next}`);
+    // Hash fragments never reach the server. Serve a tiny redirect page
+    // so /studio-hub#application-portals keeps its hash inside ?next=.
+    return res.type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>লগইনে যাচ্ছে…</title></head><body><p>লগইন পেজে যাচ্ছে…</p><script src="/login-redirect.js?v=1"></script></body></html>`);
   }
   const ok = await ensureHubBuilt();
   if (ok && fs.existsSync(HUB_INDEX_FILE)) {
@@ -8021,7 +8034,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "127", "boot-loader.js": "5", "design-themes.css": "2", "design-themes.js": "1", "style.css": "110", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "128", "boot-loader.js": "5", "design-themes.css": "3", "design-themes.js": "2", "style.css": "111", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "1", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
@@ -8044,7 +8057,7 @@ app.use((req, res) => {
     return res.status(404).json({ error: "পাওয়া যায়নি।" });
   }
   res.setHeader("cache-control", "no-store");
-  return res.status(404).type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>পেজ পাওয়া যায়নি | সেরা বিজনেস হাব</title><style>body{font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:480px;text-align:center}a{display:inline-block;margin:8px;padding:12px 20px;border-radius:12px;background:#059669;color:#fff;text-decoration:none;font-weight:700}a.alt{background:#1e293b}</style></head><body><main><h1>পেজ পাওয়া যায়নি</h1><p>আপনি যে পেজটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।</p><a href="/">হোমে যান</a><a class="alt" href="/login">লগইন করুন</a></main></body></html>`);
+  return res.status(404).type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>পেজ পাওয়া যায়নি | সেরা বিজনেস হাব</title><link rel="stylesheet" href="/design-themes.css?v=3"><script src="/design-themes.js?v=2"></script><style>body{font-family:"Noto Sans Bengali",system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:520px;text-align:center;background:var(--sera-surface);color:var(--sera-ink);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow);padding:36px 28px}a{display:inline-block;margin:8px;padding:12px 20px;border-radius:var(--sera-radius);background:var(--sera-accent);color:var(--sera-on-accent);text-decoration:none;font-weight:800}a.alt{background:var(--sera-surface-2);color:var(--sera-ink);border:1px solid var(--sera-line)}.sera-theme-floating{position:fixed!important;top:16px!important;right:16px!important;bottom:auto!important;left:auto!important;height:fit-content!important;align-self:start}main a{color:var(--sera-on-accent)!important}main a.alt{color:var(--sera-ink)!important}</style></head><body><main><h1>পেজ পাওয়া যায়নি</h1><p>আপনি যে পেজটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।</p><a href="/">হোমে যান</a><a class="alt" href="/login">লগইন করুন</a><a class="alt" href="/tools">টুলস</a></main></body></html>`);
 });
 
 app.use((err, req, res, _next) => {

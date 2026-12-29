@@ -36,7 +36,8 @@ export const TOOL_ITEMS: ToolItem[] = [
     targetModule: "nid-scanner",
     isUnofficialHelper: true,
     keywords: ["nid", "card", "scanner", "straightener", "scan", "id card", "id card print", "print", "এনআইডি", "আইডি", "কার্ড", "প্রিন্ট", "স্ক্যান", "সোজা"],
-    badge: "নতুন"
+    badge: "নতুন",
+    freeLink: { label: "অফিসিয়াল NID সেবা (services.nidw.gov.bd)", url: "https://services.nidw.gov.bd/nid-pub/", official: true }
   },
   {
     id: "joint-photo-maker",
@@ -60,19 +61,6 @@ export const TOOL_ITEMS: ToolItem[] = [
     actionType: "module",
     targetModule: "a4-print-copy",
     keywords: ["a4", "print", "copy", "photo print", "document print", "প্রিন্ট", "কপি", "ছবি প্রিন্ট"]
-  },
-  {
-    id: "nid-print-helper",
-    title: "NID প্রিন্ট কপি সহায়ক",
-    shortDesc: "নিজের দেওয়া তথ্য দিয়ে রেফারেন্স খসড়া ও প্রিন্ট কপি সাজান (অফিশিয়াল নয়)।",
-    category: "ডকুমেন্ট ও ফরম",
-    commandCategory: "tools",
-    iconName: "FileText",
-    actionType: "doc-generator",
-    docTemplateId: "nid-info-draft",
-    isUnofficialHelper: true,
-    keywords: ["nid", "national id", "এনআইডি", "ভোটার"],
-    freeLink: { label: "অফিসিয়াল NID সার্ভিস (services.nidw.gov.bd)", url: "https://services.nidw.gov.bd/nid-pub/", official: true }
   },
   {
     id: "registration-copy",
@@ -343,18 +331,6 @@ export const TOOL_ITEMS: ToolItem[] = [
     targetModule: "ai-studio",
     isExpandable: true,
     keywords: ["ai", "smart", "outfit", "background", "remove bg", "আউটফিট", "স্মার্ট", "ব্যাকগ্রাউন্ড", "পোশাক", "my qr"]
-  },
-  {
-    id: "passport-photo-maker",
-    title: "Passport Photo Maker",
-    shortDesc: "৪×৬ বা A4 শিটে একাধিক পাসপোর্ট ও স্ট্যাম্প ছবি একসাথে সাজান।",
-    category: "ফটো ও প্রিন্ট",
-    commandCategory: "photo-studio",
-    iconName: "Contact",
-    actionType: "module",
-    targetModule: "photo-studio",
-    isExpandable: true,
-    keywords: ["passport", "4x6", "a4", "পাসপোর্ট"]
   },
   {
     id: "image-to-pdf",

@@ -36,8 +36,8 @@ ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && c
 ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
 
 for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
-  ok(html.includes("design-themes.css?v=2"), `${name} loads theme css`);
-  ok(html.includes("design-themes.js?v=1"), `${name} loads theme js before paint`);
+  ok(html.includes("design-themes.css?v=3"), `${name} loads theme css`);
+  ok(html.includes("design-themes.js?v=2"), `${name} loads theme js before paint`);
 }
 ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
 ok((index.match(/data-sera-theme-switcher/g) || []).length >= 3, "login, customer and dashboard switcher slots");
@@ -45,9 +45,9 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v136") && sw.includes("design-themes.css?v=2") && sw.includes("design-themes.js?v=1"), "SW precaches theme assets at v136");
-ok(server.includes('"design-themes.css": "2"') && server.includes('"design-themes.js": "1"'), "server immutable cache knows theme assets");
-ok(index.includes("script.js?v=127") && sw.includes("script.js?v=127"), "dashboard script cache bumped");
+ok(sw.includes("sera-business-hub-v137") && sw.includes("design-themes.css?v=3") && sw.includes("design-themes.js?v=2"), "SW precaches theme assets at v137");
+ok(server.includes('"design-themes.css": "3"') && server.includes('"design-themes.js": "2"'), "server immutable cache knows theme assets");
+ok(index.includes("script.js?v=128") && sw.includes("script.js?v=128"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
 // Functional: default, legacy migration, persistence, cycle, invalid input.

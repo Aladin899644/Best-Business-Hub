@@ -54,7 +54,7 @@ check("merged keywords kept on the surviving merge/info entries", () => {
 });
 
 check("every docTemplateId in TOOL_ITEMS exists in DOCUMENT_TEMPLATES", () => {
-  assert.ok(docTemplateIds.length >= 14); // a4-print-note became a module 2026-12-22
+  assert.ok(docTemplateIds.length >= 13); // a4-print-note became a module 2026-12-22
   for (const id of docTemplateIds) {
     assert.ok(templateIds.includes(id), `missing template: ${id}`);
   }
@@ -207,7 +207,7 @@ try {
 check("16 listed tools carry a labelled free/official website link", () => {
   const toolsSrc2 = readFileSync(join(root, "src/data/tools.ts"), "utf8");
   const expected = {
-    "nid-print-helper": "https://services.nidw.gov.bd/nid-pub/",
+    "nid-card-scanner": "https://services.nidw.gov.bd/nid-pub/",
     "registration-copy": "https://educationboardresults.gov.bd/",
     "birth-cert-copy": "https://bdris.gov.bd/",
     "visa-helper": "https://www.visa.gov.bd/",

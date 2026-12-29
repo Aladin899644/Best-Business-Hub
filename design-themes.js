@@ -11,14 +11,14 @@
   var DEFAULT_STYLE = "liquid-glass";
 
   var STYLES = [
-    { id: "glassmorphism", name: "Glassmorphism", bn: "ঝাপসা কাচ", desc: "স্বচ্ছ কাচের মতো নরম ব্লার", base: "glass", swatch: "linear-gradient(135deg,#38bdf8,#2563eb 55%,#7c3aed)" },
-    { id: "claymorphism", name: "Claymorphism", bn: "নরম মাটির 3D", desc: "ফোলা, গোলগাল ও বন্ধুসুলভ", base: "light", swatch: "linear-gradient(135deg,#ffb199,#ff7a59 55%,#f43f5e)" },
-    { id: "neumorphism", name: "Neumorphism", bn: "নরম উঁচু বাটন", desc: "হালকা ছায়ায় উঁচু-নিচু পৃষ্ঠ", base: "light", swatch: "linear-gradient(135deg,#ffffff,#dbe4ef 60%,#b9c7d8)" },
-    { id: "brutalism", name: "Brutalism", bn: "বড় কাঁচা লেখা", desc: "মোটা বর্ডার, শক্ত ছায়া, স্পষ্ট", base: "light", swatch: "linear-gradient(135deg,#fde047 0 55%,#111111 55% 72%,#ef4444 72%)" },
-    { id: "bento-grid", name: "Bento Grid", bn: "বক্স লেআউট", desc: "খোপে খোপে সাজানো কার্ড", base: "glass", swatch: "linear-gradient(135deg,#052e22,#065f46 55%,#10b981)" },
-    { id: "skeuomorphism", name: "Skeuomorphism", bn: "আসল জিনিসের মতো", desc: "চামড়া-কাঠের উষ্ণ বাস্তব ভাব", base: "night", swatch: "linear-gradient(135deg,#92400e,#78350f 55%,#451a03)" },
-    { id: "liquid-glass", name: "Liquid Glass + Bento", bn: "ডিফল্ট প্রিমিয়াম", desc: "বর্তমান লুক — তরল কাচ ও বেন্টো কার্ড", base: "glass", swatch: "linear-gradient(135deg,#04101f,#0a2a4a 55%,#00d084)" },
-    { id: "spatial-ui", name: "Spatial UI", bn: "ভাসমান প্যানেল", desc: "গভীর ছায়ায় ভেসে থাকা স্তর", base: "glass", swatch: "linear-gradient(135deg,#020617,#1e1b4b 55%,#6d28d9)" }
+    { id: "glassmorphism", name: "ঝাপসা কাচ", bn: "Glassmorphism", desc: "স্বচ্ছ কাচের মতো নরম ব্লার", base: "glass", swatch: "linear-gradient(135deg,#38bdf8,#2563eb 55%,#7c3aed)" },
+    { id: "claymorphism", name: "নরম মাটির 3D", bn: "Claymorphism", desc: "ফোলা, গোলগাল ও বন্ধুসুলভ", base: "light", swatch: "linear-gradient(135deg,#ffb199,#ff7a59 55%,#f43f5e)" },
+    { id: "neumorphism", name: "নরম উঁচু বাটন", bn: "Neumorphism", desc: "হালকা ছায়ায় উঁচু-নিচু পৃষ্ঠ", base: "light", swatch: "linear-gradient(135deg,#ffffff,#dbe4ef 60%,#b9c7d8)" },
+    { id: "brutalism", name: "বড় স্পষ্ট লেখা", bn: "Brutalism", desc: "মোটা বর্ডার, শক্ত ছায়া, স্পষ্ট", base: "light", swatch: "linear-gradient(135deg,#fde047 0 55%,#111111 55% 72%,#ef4444 72%)" },
+    { id: "bento-grid", name: "বক্স লেআউট", bn: "Bento Grid", desc: "খোপে খোপে সাজানো কার্ড", base: "glass", swatch: "linear-gradient(135deg,#052e22,#065f46 55%,#10b981)" },
+    { id: "skeuomorphism", name: "আসল জিনিসের মতো", bn: "Skeuomorphism", desc: "চামড়া-কাঠের উষ্ণ বাস্তব ভাব", base: "night", swatch: "linear-gradient(135deg,#92400e,#78350f 55%,#451a03)" },
+    { id: "liquid-glass", name: "প্রিমিয়াম কাচ + বক্স", bn: "Liquid Glass + Bento", desc: "বর্তমান লুক — তরল কাচ ও বেন্টো কার্ড", base: "glass", swatch: "linear-gradient(135deg,#04101f,#0a2a4a 55%,#00d084)" },
+    { id: "spatial-ui", name: "ভাসমান প্যানেল", bn: "Spatial UI", desc: "গভীর ছায়ায় ভেসে থাকা স্তর", base: "glass", swatch: "linear-gradient(135deg,#020617,#1e1b4b 55%,#6d28d9)" }
   ];
   var BY_ID = {};
   STYLES.forEach(function (s) { BY_ID[s.id] = s; });

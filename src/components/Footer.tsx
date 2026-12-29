@@ -4,7 +4,7 @@ import { useWorkspaceStore } from "@/store/workspaceStore";
 export function Footer() {
   const setActiveModule = useWorkspaceStore((s) => s.setActiveModule);
   const session = useWorkspaceStore((s) => s.session);
-  const supportEmail = session.supportEmail || "mbaladin295@gmail.com";
+  const supportEmail = session.supportEmail || "";
 
   return (
     <footer className="no-print mt-12 border-t border-[#263445] bg-[#0b1117] pb-20 md:pb-6">
@@ -22,13 +22,13 @@ export function Footer() {
               চাকরি, শিক্ষা, ফটো এডিটিং, বাংলা ডকুমেন্ট জেনারেটর এবং প্রয়োজনীয় সরকারি সেবা লিংক—সবকিছু এক নিরাপদ বাংলা ওয়ার্কস্পেসে। এটি কোনো সরকারি প্রতিষ্ঠান নয়; আবেদন সহায়ক টুলগুলো ব্যক্তিগত প্রস্তুতিমূলক ব্যবহারের জন্য।
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-[#cbd5e1]">
-              <a
+              {supportEmail && <a
                 href={`mailto:${supportEmail}`}
                 className="inline-flex items-center gap-1.5 transition hover:text-[#10b981]"
               >
                 <Mail className="h-3.5 w-3.5 text-[#10b981]" />
                 <span>{supportEmail}</span>
-              </a>
+              </a>}
               <a
                 href="/"
                 target="_top"
@@ -50,7 +50,7 @@ export function Footer() {
               </li>
               <li>
                 <button type="button" onClick={() => setActiveModule("tools")} className="transition hover:text-[#10b981]">
-                  অনলাইন টুলস (৩৬টি)
+                  অনলাইন টুলস (৩৪টি)
                 </button>
               </li>
               <li>
@@ -86,9 +86,12 @@ export function Footer() {
               </li>
               <li>
                 <button type="button" onClick={() => setActiveModule("account")} className="transition hover:text-[#10b981]">
-                  গোপনীয়তা ও শর্তাবলী
+                  অ্যাকাউন্ট ও নীতিমালা
                 </button>
               </li>
+              <li><a href="/privacy" target="_top" className="transition hover:text-[#10b981]">প্রাইভেসি পলিসি</a></li>
+              <li><a href="/terms" target="_top" className="transition hover:text-[#10b981]">শর্তাবলি</a></li>
+              <li><a href="/support" target="_top" className="transition hover:text-[#10b981]">সাপোর্ট</a></li>
               <li>
                 <button type="button" onClick={() => setActiveModule("admin")} className="transition hover:text-[#10b981]">
                   অ্যাডমিন প্যানেল

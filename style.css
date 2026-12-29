@@ -8186,3 +8186,19 @@ body[data-theme="night"] .customer-booking-form textarea { border-color: var(--l
 
 .boot-loader-slow{margin-top:14px;color:#fbbf24;font-size:14px;text-align:center}
 .boot-loader-retry{margin-top:10px;padding:9px 18px;border:0;border-radius:10px;background:#10b981;color:#fff;font-weight:700;cursor:pointer}
+
+/* Fix-list 2026-12-29: readability, labels, customer loading, login layout */
+.field-label,.auth-field-label{display:block;font-weight:700;font-size:.86rem;line-height:1.35;margin:.55rem 0 .25rem;color:inherit;overflow-wrap:anywhere}
+.inline-form .field-label{flex:1 1 100%;margin:.35rem 0 -.2rem}
+.auth-form input{min-height:48px;width:100%;box-sizing:border-box}
+.entry-login-card{width:min(560px,calc(100vw - 32px));max-width:560px}
+@media(min-width:1100px){.entry-screen{align-items:center}.entry-login-card{margin-inline:auto;box-shadow:0 24px 70px rgba(0,0,0,.28)}}
+.sidebar .nav-item span,.page-subtitle,.hint,.card p,.dash-chart-card text{overflow-wrap:anywhere;white-space:normal}
+.sidebar .nav-item{min-height:44px}
+.hint,.page-subtitle{opacity:1}
+body[data-theme="light"] .hint,body[data-theme="light"] .page-subtitle{color:#334155}
+body:not([data-theme="light"]) .hint,body:not([data-theme="light"]) .page-subtitle{color:#cbd5e1}
+#customer-screen.is-loading .customer-hero,#customer-screen.is-loading .customer-section,#customer-screen.is-loading .customer-footer{visibility:hidden}
+#customer-screen.is-loading::after{content:"দোকানের তথ্য লোড হচ্ছে...";display:block;text-align:center;padding:4rem 1rem;font-weight:700}
+.due-after-preview.is-warning{background:#fff7ed;color:#9a3412;border:1px solid #fdba74;padding:.65rem;border-radius:.65rem;font-weight:700}
+body,.btn,input,select,textarea{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}

@@ -73,8 +73,8 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 
 // Cache versions bumped together
 const index = read("index.html");
-ok(index.includes("script.js?v=127"), "index script v127");
-ok(sw.includes('sera-business-hub-v136') && sw.includes("script.js?v=127"), "SW v136 + script v127");
+ok(index.includes("script.js?v=128"), "index script v127");
+ok(sw.includes('sera-business-hub-v137') && sw.includes("script.js?v=128"), "SW v137 + script v128");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);
@@ -104,7 +104,7 @@ console.log('audit-fixes second batch passed');
 
 // Members-only Online Tools + signed-in straight to dashboard
 assert.ok(server.includes('hasValidWorkspacePageSession'), 'page session guard helper');
-assert.ok(server.includes('/login?next=${next}'), 'tools redirect login with return URL');
+assert.ok(server.includes('/login-redirect.js?v=1') && read('login-redirect.js').includes('location.hash'), 'tools redirect login with return URL');
 assert.ok(server.includes('res.redirect(302, "/studio/dashboard")'), 'signed-in landing goes dashboard');
 assert.ok(server.includes('issueWorkspaceSession(req, res, {'), 'google sync issues page session cookie');
 assert.ok(script.includes('HUB_RETURN_ROUTES') && script.includes('location.replace(hubRet)'), 'login returns to exact tool');

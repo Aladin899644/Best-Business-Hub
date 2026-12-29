@@ -159,7 +159,7 @@ export interface HubRoute {
 }
 
 export function pathToModule(pathname: string): ModuleId {
-  const clean = pathname.toLowerCase().replace(/\/+$/, "") || "/studio-hub";
+  const clean = (pathname.toLowerCase().replace(/\/+$/, "") || "/studio-hub").replace(/^\/online-tools$/, "/tools");
   const match = (Object.entries(MODULE_PATHS) as [ModuleId, string][]).find(
     ([, path]) => path === clean
   );

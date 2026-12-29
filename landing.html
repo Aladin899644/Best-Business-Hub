@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:50;background:rgba(4,16,31,.92);backdrop-fi
 .brand{display:flex;align-items:center;gap:11px;color:#fff;text-decoration:none;font-weight:800;font-size:23px;white-space:nowrap}
 .brand img{width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(0,208,132,.45))}
 .search{flex:1;max-width:560px;margin:auto;display:flex;align-items:center;gap:10px;background:#081a2e;border:1px solid #1b3c5c;border-radius:999px;padding:10px 18px;color:var(--mut);text-decoration:none;font-size:15px;transition:.25s}
-.search:hover{border-color:var(--em);color:#fff}.search svg{flex:none}
+.search:hover{border-color:var(--em);color:#fff}.search svg{flex:none}.landing-search-input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font:inherit}.search button{background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
 .topact{display:flex;align-items:center;gap:12px;margin-left:auto}
 .wallet{display:flex;align-items:center;gap:8px;border:1.5px solid var(--em);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:7px 8px 7px 16px;background:rgba(0,208,132,.08)}
 .wallet b{color:var(--em)}.wallet i{font-style:normal;background:var(--em);color:#03251a;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:19px;line-height:1}
@@ -110,23 +110,23 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 <script src="/auth-redirect.js?v=1"></script>
-<link rel="stylesheet" href="/design-themes.css?v=2">
-<script src="/design-themes.js?v=1"></script>
+<link rel="stylesheet" href="/design-themes.css?v=3">
+<script src="/design-themes.js?v=2"></script>
 </head>
 <body>
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header><div class="wrap">
 <div class="top">
 <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="42" height="42">সেরা বিজনেস হাব</a>
-<a class="search" href="/tools" aria-label="টুল খুঁজুন"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>কী খুঁজছেন? যেমন: বাকি খাতা, ফটো স্টুডিও…</a>
+<form class="search" action="/login" method="get" role="search"><input type="hidden" name="next" value="/tools"><input class="landing-search-input" name="q" type="search" aria-label="টুল খুঁজুন" placeholder="কী খুঁজছেন? যেমন: বাকি খাতা, ফটো স্টুডিও…"><button type="submit" aria-label="খুঁজুন">⌕</button></form>
 <div class="topact">
 <div data-sera-theme-switcher></div>
 <a class="wallet" href="#price" aria-label="দাম দেখুন">মাসে <b>৳২০০</b> · বছরে <b>৳২,০০০</b><i aria-hidden="true">+</i></a>
-<a class="iconbtn" href="#faq" aria-label="জিজ্ঞাসা ও নোটিশ"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><em aria-hidden="true">২</em></a>
+
 <a class="iconbtn" href="/login" aria-label="লগইন / প্রোফাইল"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.6-3.6 4.6-5.4 8-5.4s6.4 1.8 8 5.4"/></svg></a>
 </div></div>
 <nav aria-label="প্রধান নেভিগেশন">
-<a class="on" href="/">⌂ হোম</a><a href="/tools">▦ অনলাইন টুলস ৩৬টি</a><a href="/ai-studio">📷 AI ফটো স্টুডিও</a><a href="/photo-studio">🪪 পাসপোর্ট/স্ট্যাম্প</a><a href="/studio/due">📒 বাকি খাতা</a><a href="/login">👥 মেম্বার ও প্রো</a><a href="/login">লগইন</a>
+<a class="on" href="/">⌂ হোম</a><a href="/tools">▦ সাইন আপের পর ফ্রি টুলস ৩৪টি</a><a href="/ai-studio">📷 AI ফটো স্টুডিও</a><a href="/photo-studio">🪪 পাসপোর্ট/স্ট্যাম্প</a><a href="/studio/due">📒 বাকি খাতা</a><a href="/login">👥 মেম্বার ও প্রো</a><a href="/login">লগইন</a>
 </nav>
 </div></header>
 <main id="main">
@@ -135,7 +135,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <span class="pill">🛡️ নিরাপদ • নির্ভরযোগ্য • সর্বদা আপনার পাশে</span>
 <h1>সেরা বিজনেস হাব<span>অনলাইন বিজনেস ম্যানেজমেন্ট</span></h1>
 <p>ডিজিটাল হিসাব খাতা, বাকি খাতা, স্টক ও বিক্রি, ফটো স্টুডিও, পাসপোর্ট ছবি এবং অনলাইন ব্যবসায়িক ব্যবস্থাপনা সহজ করুন।</p>
-<div class="cta"><a class="btn" href="/login">🚀 ফ্রি ট্রায়াল শুরু করুন →</a><a class="btn ghost" href="#features">▶ কীভাবে ব্যবহার করবেন?</a></div>
+<div class="cta"><a class="btn" href="/login">🚀 ফ্রি ট্রায়াল শুরু করুন →</a><a class="btn ghost" href="#guide">▶ কীভাবে ব্যবহার করবেন?</a></div>
 </div>
 <div class="preview rise d1" aria-hidden="true">
 <div class="laptop"><div class="screen">
@@ -159,7 +159,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <a class="scard" href="/studio/products" aria-label="গোডাউন খুলুন"><span class="ico" aria-hidden="true">🛒</span><h3>গোডাউন</h3><p>পণ্য ম্যানেজ করুন</p><span class="open">খুলুন</span></a>
 <a class="scard" href="/studio/dashboard" aria-label="ব্যবসায়িক রিপোর্ট খুলুন"><span class="ico" aria-hidden="true">📈</span><h3>ব্যবসায়িক রিপোর্ট</h3><p>আয়-ব্যয়ের বিশ্লেষণ</p><span class="open">খুলুন</span></a>
 <a class="scard" href="/login" aria-label="মেম্বার ও প্রো শুরু করুন"><span class="ico" aria-hidden="true">👥</span><h3>মেম্বার ও প্রো</h3><p>আপনার ব্যবসা বাড়ান</p><span class="open">শুরু করুন</span></a>
-<a class="scard" href="/tools" aria-label="অনলাইন টুলস খুলুন"><span class="ico" aria-hidden="true">🛠️</span><h3>অনলাইন টুলস</h3><p>৩৬টি দরকারি টুলস</p><span class="open">খুলুন</span></a>
+<a class="scard" href="/tools" aria-label="অনলাইন টুলস খুলুন"><span class="ico" aria-hidden="true">🛠️</span><h3>অনলাইন টুলস</h3><p>সাইন আপের পর ৩৪টি টুল</p><span class="open">খুলুন</span></a>
 </div>
 <div class="trust"><span>Google নিরাপদ লগইন</span><span>bKash পেমেন্ট</span><span>সকল ডিভাইসে ব্যবহারযোগ্য</span><span>বাংলা ভাষায় সম্পূর্ণ সাপোর্ট</span></div>
 </div></div>
@@ -187,7 +187,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <a class="card" href="/photo-studio"><span class="ico" aria-hidden="true">🪪</span><h3>পাসপোর্ট ও আইডি ছবি</h3><p>৩৫×৪৫ মিমি পাসপোর্ট ছবি, প্রিন্ট শিট ও NID কার্ড সোজা করে A4 প্রিন্ট।</p></a>
 <a class="card" href="/ocr"><span class="ico" aria-hidden="true">✨</span><h3>ছবি পরিষ্কার ও এডিট</h3><p>ডকুমেন্টের ব্যাকগ্রাউন্ড সাদা, লেখা স্পষ্ট, OCR দিয়ে ছবি থেকে লেখা তোলা।</p></a>
 <a class="card" href="/ai-studio"><span class="ico" aria-hidden="true">📷</span><h3>QR দিয়ে ছবি নিন</h3><p>কাস্টমার QR স্ক্যান করে ছবি পাঠাবে, ছবি সরাসরি আপনার স্টুডিওতে আসবে।</p></a>
-<a class="card" href="/tools"><span class="ico" aria-hidden="true">🧰</span><h3>৩৬টি অনলাইন টুল</h3><p>PDF, CV, QR কোড, ছবি কমপ্রেসসহ দোকানের নানা কাজের টুল।</p></a>
+<a class="card" href="/tools"><span class="ico" aria-hidden="true">🧰</span><h3>৩৪টি অনলাইন টুল (সাইন আপের পর ফ্রি)</h3><p>PDF, CV, QR কোড, ছবি কমপ্রেসসহ দোকানের নানা কাজের টুল।</p></a>
 <a class="card" href="/login?next=%2Fstudio-hub%23application-portals"><span class="ico" aria-hidden="true">🏛️</span><h3>আবেদন পোর্টাল</h3><p>সরকারি ও অফিসিয়াল আবেদন ওয়েবসাইটের সাজানো তালিকা এক জায়গায়।</p></a>
 </div></div></section>
 
@@ -207,6 +207,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <details><summary>কোন ধরনের দোকানের জন্য এটি?</summary><p>ফটো স্টুডিও, ইলেকট্রনিক্স, কম্পিউটার সার্ভিস, মোবাইল ব্যাংকিং এজেন্ট ও সাধারণ ছোট ব্যবসার জন্য।</p></details>
 </div></section>
 
+<section id="guide"><div class="wrap"><h2>কীভাবে ব্যবহার করবেন?</h2><p class="sub">১) অ্যাকাউন্ট খুলুন বা লগইন করুন। ২) দোকানের ধরন বেছে নিন। ৩) ড্যাশবোর্ড থেকে পণ্য, বাকি, সার্ভিস ও টুলস ব্যবহার করুন। ৪) সেটিংসে দোকানের তথ্য বসালে কাস্টমার পেজ তৈরি হবে। টুলস সাইন আপের পর ফ্রি ট্রায়ালে ব্যবহার করা যাবে।</p></div></section>
 <section id="contact"><div class="wrap">
 <h2>যোগাযোগ ও শুরু</h2>
 <p class="sub">অ্যাকাউন্ট খুলে সরাসরি ব্যবহার শুরু করুন। দোকানের তথ্য বসালে আপনার নিজের কাস্টমার পেজও তৈরি হবে।</p>
@@ -215,7 +216,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 </main>
 <footer><div class="wrap">
 <span>© সেরা বিজনেস হাব (Sera Business Hub)</span>
-<span><a href="/login">লগইন</a> · <a href="/customer">কাস্টমার পেজ</a> · <a href="#faq">জিজ্ঞাসা</a></span>
+<span><a href="/login">লগইন</a> · <a href="/customer">কাস্টমার পেজ</a> · <a href="/support">সাপোর্ট</a> · <a href="/privacy">প্রাইভেসি পলিসি</a> · <a href="/terms">শর্তাবলি</a> · <a href="#faq">জিজ্ঞাসা</a></span>
 </div></footer>
 </body>
 </html>

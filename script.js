@@ -511,7 +511,7 @@ let accountMfaEnabled=false;
 const $=id=>document.getElementById(id);
 const translations={
  bn:{
-  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট (Total)",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা / Language",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
+  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
  },
  en:{
   appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",dataLoading:"Loading data...",dataLoadRetry:"Data could not load; retrying...",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
@@ -883,8 +883,8 @@ Object.assign(translations.en,{
  jarvisListenBtn:"Listen",jarvisStageOpenUrl:"Open Link"
 });
 Object.assign(translations.bn,{
- paymentMethod:"পেমেন্ট মেথড",payCash:"নগদ (Cash)",payBkash:"বিকাশ (bKash)",payNagad:"নগদ (Nagad)",payDue:"বাকি (Due)",
- cashSales:"নগদ বিক্রি (Cash)",bkashSales:"বিকাশ পেমেন্ট (bKash)",nagadSales:"নগদ পেমেন্ট (Nagad)",
+ paymentMethod:"পেমেন্ট মেথড",payCash:"নগদ",payBkash:"বিকাশ",payNagad:"নগদ",payDue:"বাকি",
+ cashSales:"নগদ বিক্রি",bkashSales:"বিকাশ পেমেন্ট",nagadSales:"নগদ পেমেন্ট",
  sellModalTitle:"বিক্রি ও পেমেন্ট মেথড",confirmSale:"বিক্রি সম্পন্ন করুন",
  customerWalletPhone:"কাস্টমারের বিকাশ/নগদ নম্বর (ঐচ্ছিক)",trxIdPlaceholder:"Transaction ID / TrxID (ঐচ্ছিক)",
  copyNumber:"কপি",copiedNumber:"কপি হয়েছে",
@@ -1103,7 +1103,7 @@ Object.assign(translations.bn,{
  authModalSubtitle:"আপনার ইমেইল বা মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।",
  loginGoogleOption:"Google (Gmail) দিয়ে লগইন",
  orDivider:"অথবা",authTabLogin:"লগইন",authTabRegister:"নতুন অ্যাকাউন্ট",
- authIdentifierPlaceholder:"ইমেইল বা মোবাইল নম্বর",authPasswordPlaceholder:"পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)",
+ authIdentifierPlaceholder:"ইমেইল বা মোবাইল নম্বর",authPasswordPlaceholder:"আপনার পাসওয়ার্ড",
  authNamePlaceholder:"আপনার নাম / দোকানের নাম",authNewPasswordPlaceholder:"নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)",
  authLoginSubmit:"লগইন করুন",authRegisterSubmit:"অ্যাকাউন্ট তৈরি ও লগইন",
  authWorkspaceWelcome:"সফলভাবে লগইন হয়েছে",
@@ -1133,7 +1133,7 @@ Object.assign(translations.bn,{
  shopModeSwitchedGrocery:"মুদির দোকান স্থায়ীভাবে নির্বাচিত হয়েছে।",
  authEmailPlaceholder:"জিমেইল / ইমেইল ঠিকানা",
  authRegEmailPlaceholder:"আপনার Gmail / ইমেইল (যেমন: name@gmail.com)",
- authAliasBindHint:"প্রতিটি Gmail / ইমেইলের সাথে একটি স্থায়ী অ্যাকাউন্ট যুক্ত থাকবে। পরে লগআউট করে Google বা পাসওয়ার্ড যেভাবেই লগইন করুন একই অ্যাকাউন্ট খুলবে।",
+ authAliasBindHint:"ইমেইল দিয়ে অ্যাকাউন্ট খুললে সেটিংস থেকে ইমেইল যাচাই করতে হবে; যাচাই না হওয়া পর্যন্ত ইমেইলটি নিশ্চিত ধরা হবে না। Google দিয়ে লগইন করলে Google-এর যাচাই করা ইমেইল ব্যবহৃত হবে।",
  authValidEmailRequired:"সঠিক Gmail বা ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)।",
  authForgotPass:"পাসওয়ার্ড ভুলে গেছেন?",
  authMfaPrompt:"২-ধাপের নিরাপত্তা (MFA): Authenticator অ্যাপ থেকে ৬ সংখ্যার কোড লিখুন।",
@@ -1222,13 +1222,13 @@ Object.assign(translations.en,{
  authModalSubtitle:"Sign in with your email or mobile number and password, or create a new account.",
  loginGoogleOption:"Sign in with Google (Gmail)",
  orDivider:"or",authTabLogin:"Sign In",authTabRegister:"Create Account",
- authIdentifierPlaceholder:"Email or mobile number",authPasswordPlaceholder:"Password (min 6 chars)",
+ authIdentifierPlaceholder:"Email or mobile number",authPasswordPlaceholder:"Your password",
  authNamePlaceholder:"Your name / shop name",authNewPasswordPlaceholder:"New password (min 6 chars)",
  authLoginSubmit:"Sign In",authRegisterSubmit:"Create Account & Sign In",
  authWorkspaceWelcome:"Signed in successfully",
  authEmailPlaceholder:"Gmail / Email address",
  authRegEmailPlaceholder:"Your Gmail / Email (e.g. name@gmail.com)",
- authAliasBindHint:"Each Gmail / email binds 1-to-1 with one permanent account. Signing back in with Google or password after logout always opens the same account.",
+ authAliasBindHint:"Email sign-up requires email verification in Settings; until verified, the address is not treated as confirmed. Google sign-in uses Google-verified email.",
  authValidEmailRequired:"Please enter a valid Gmail or email address (e.g. name@gmail.com).",
  authForgotPass:"Forgot password?",
  authMfaPrompt:"2-Step Verification (MFA): Enter the 6-digit code from your Authenticator app.",
@@ -1331,7 +1331,7 @@ Object.assign(translations.en,{
  walletNetCash:"Net Cash Box Impact",walletAutoCommission:"Auto Commission & Period",
  walletTodaySummary:"Today In",walletMonthSummary:"This Month",
  walletFlowCol:"In / Out",walletBalanceCol:"Balance",
- walletDashBalance:"Auto Balance",walletHisabSaved:"Accounting & commission settings saved.",
+ walletDashBalance:"অটো ব্যালেন্স",walletHisabSaved:"Accounting & commission settings saved.",
  walletOpeningPrefix:"Opening",walletCommissionWord:"Commission",
  walletVerifyTitle:"Agent Number Verification & Auto-Sync",
  walletBkashAutoHint:"Cash In, Cash Out, Payment, Send Money & Bill Pay SMS received on your verified bKash phone can be auto-imported via SMS paste or Android Webhook. (Direct live SIM pull requires official bKash Partner API.)",
@@ -1869,14 +1869,15 @@ async function loadOnlineProducts(district){
  if(typeof renderSkeletonCards==="function")renderSkeletonCards(list,4,true);
  if(typeof triggerPageLoadBar==="function")triggerPageLoadBar(540);
  try{
-  const wsDocs=await fetchWorkspaceDocs("onlineProducts","?district="+encodeURIComponent(district)).catch(()=>[]);
+  const withTimeout=(promise,ms)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(language==="en"?"Timed out":"সময় শেষ")),ms))]);
+  const wsDocs=await withTimeout(fetchWorkspaceDocs("onlineProducts","?district="+encodeURIComponent(district)),12000).catch(()=>[]);
   let fbDocs=[];
   if(db&&fbGetDocs&&fbCollection){
    try{
     const target=district==="all"
      ?fbCollection(db,"onlineProducts")
      :(fbQuery&&fbWhere?fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","==",district)):fbCollection(db,"onlineProducts"));
-    const snapshot=await fbGetDocs(target);
+    const snapshot=await Promise.race([fbGetDocs(target),new Promise((_,reject)=>setTimeout(()=>reject(new Error("timeout")),12000))]);
     fbDocs=snapshot.docs.map(item=>({id:item.id,...item.data()}));
    }catch{}
   }
@@ -1890,7 +1891,11 @@ async function loadOnlineProducts(district){
    :(district==="all"?t("onlineNoProducts"):(language==="en"?`No published products found in ${distLabel}.`:`${distLabel} জেলায় কোনো প্রকাশিত পণ্য পাওয়া যায়নি।`));
  }catch(error){
   if(request!==onlineCatalogRequest)return;
-  status.textContent=t("onlineLoadError")+error.message;
+  status.innerHTML="";
+  const msg=document.createElement("span");msg.textContent=t("onlineLoadError")+error.message;
+  const retry=document.createElement("button");retry.type="button";retry.className="small-btn";retry.textContent=language==="en"?"Retry":"আবার চেষ্টা করুন";
+  retry.addEventListener("click",()=>loadOnlineProducts(district));
+  status.append(msg,document.createTextNode(" "),retry);
  }
 }
 
@@ -2070,7 +2075,7 @@ function renderCustomerProducts(products, profile) {
     if (Number.isFinite(stock)) {
       const stockEl = document.createElement("p");
       stockEl.className = "customer-product-stock";
-      stockEl.textContent = stock > 0 ? `স্টকে আছে: ${stock.toLocaleString("bn-BD")}টি` : "স্টক শেষ";
+      stockEl.textContent = stock > 0 ? (profile?.showExactStock===true?`স্টকে আছে: ${stock.toLocaleString("bn-BD")}টি`:"স্টকে আছে") : "স্টক শেষ";
       info.appendChild(stockEl);
     }
     const priceRow = document.createElement("div");
@@ -2201,9 +2206,9 @@ async function loadCustomerPage() {
     renderCustomerPage(preview.profile, Array.isArray(preview.products) ? preview.products : []);
     return;
   }
-  renderCustomerPage(customerProfile || {}, customerProductsCache);
+  const screen=$("customer-screen"); if(screen)screen.classList.add("is-loading");
   const status = $("customer-products-status");
-  if (status) status.textContent = "পণ্য লোড হচ্ছে...";
+  if (status) status.textContent = "দোকানের তথ্য লোড হচ্ছে...";
   try { await firebaseInitPromise; } catch {}
   const shopUid = customerShopUidParam();
   let profile = null;
@@ -2225,6 +2230,7 @@ async function loadCustomerPage() {
   const ownerUid = profile?.ownerUid || shopUid || "";
   const products = await fetchCustomerProducts(ownerUid);
   renderCustomerPage(profile || {}, products);
+  if(screen)screen.classList.remove("is-loading");
 }
 function showCustomerBookingError(field, message) {
   const el = $("customer-booking-" + field + "-error");
@@ -3542,6 +3548,10 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
   setWsAuthError(t("authValidEmailRequired"));
   return;
  }
+ if(mode==="register"&&!(password.length>=8&&/[A-Za-z]/.test(password)&&/[0-9]/.test(password))){
+  setWsAuthError(language==="en"?"Use at least 8 characters with a letter and a number.":"কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা দিন।");
+  return;
+ }
  if(submitBtn)submitBtn.disabled=true;
  try{
   const endpoint=mode==="register"?"/api/auth/register":"/api/auth/login";
@@ -3581,14 +3591,14 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
    formEl?.reset();
    closeAuthModal();
    handleAuthState(workspaceUser);
-   showToast(t("authWorkspaceWelcome"),"success",2600);
+   showToast(mode==="register"?(language==="en"?"Account created. Verify your email in Settings.":"অ্যাকাউন্ট তৈরি হয়েছে। সেটিংস থেকে ইমেইল যাচাই করুন।"):t("authWorkspaceWelcome"),"success",3600);
    return;
   }
   if(res&&res.status===401&&mode==="login"&&normalizeEmailAliasClient(cleanId)){
    const fbRes=await staticFallbackAuth({mode,name,identifier:cleanId,password}).catch(()=>null);
    if(fbRes&&fbRes.firebaseDirect){
     authInitialSettled=true;formEl?.reset();closeAuthModal();
-    showToast(t("authWorkspaceWelcome"),"success",2600);return;
+    showToast(mode==="register"?(language==="en"?"Account created. Verify your email in Settings.":"অ্যাকাউন্ট তৈরি হয়েছে। সেটিংস থেকে ইমেইল যাচাই করুন।"):t("authWorkspaceWelcome"),"success",3600);return;
    }
   }
   if(res&&![404,405,501].includes(res.status)){
@@ -3609,7 +3619,7 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
    authMode="workspace";
    handleAuthState(workspaceUser);
   }
-  showToast(t("authWorkspaceWelcome"),"success",2600);
+  showToast(mode==="register"?(language==="en"?"Account created. Verify your email in Settings.":"অ্যাকাউন্ট তৈরি হয়েছে। সেটিংস থেকে ইমেইল যাচাই করুন।"):t("authWorkspaceWelcome"),"success",3600);
  }catch(err){
   setWsAuthError(err?.message||(mode==="register"?"Registration failed":"Login failed"));
  }finally{
@@ -3642,7 +3652,7 @@ async function submitMfaChallenge(uiPrefix,codeInput,submitBtn){
   hideAuthAuxViews(uiPrefix);
   closeAuthModal();
   handleAuthState(workspaceUser);
-  showToast(t("authWorkspaceWelcome"),"success",2600);
+  showToast(mode==="register"?(language==="en"?"Account created. Verify your email in Settings.":"অ্যাকাউন্ট তৈরি হয়েছে। সেটিংস থেকে ইমেইল যাচাই করুন।"):t("authWorkspaceWelcome"),"success",3600);
  }catch(err){
   setWsAuthError(err.message);
  }finally{
@@ -3823,7 +3833,7 @@ function parseBranchAndPageFromLocation(){
 // the login screen as ?next= (and sessionStorage for Google redirect),
 // then land back on that page once auth settles signed-in.
 let pendingReturnRoute="";
-const HUB_RETURN_ROUTES=new Set(["studio-hub","tools","ai-studio","photo-studio","joint-photo","nid-scanner","a4-print-copy","ocr","gamma","datawrapper","cleanup","google-fonts","class-central","links","community","account","admin","doc-generator"]);
+const HUB_RETURN_ROUTES=new Set(["studio-hub","tools","online-tools","ai-studio","photo-studio","joint-photo","nid-scanner","a4-print-copy","ocr","gamma","datawrapper","cleanup","google-fonts","class-central","links","community","account","admin","doc-generator"]);
 function validReturnRoute(route){
  const raw=String(route||"");
  const m=raw.match(/^\/(studio|grocery)\/([a-z0-9-]+)\/?([?#].*)?$/i);
@@ -4842,6 +4852,11 @@ function renderTotals(){
    if(!Number.isFinite(amount)||amount<=0)return alert(t("invalidStock"));
    const stock=(+p.stock||0)+amount;
    await updateDoc(doc(db,"products",id),{stock});
+   const localProduct=productsData.find(item=>item.id===id);
+   if(localProduct)localProduct.stock=stock;
+   p.stock=stock;
+   renderProductPages();renderDashboardTable(productsData);renderDashboardInsights();
+   showToast(language==="en"?`Stock updated: ${stock}`:`স্টক আপডেট হয়েছে: ${stock}`,"success");
    await publishOnlineProduct({...p,stock});
   }
  }catch(err){alert(t("actionFailed")+err.message)}
@@ -5476,6 +5491,7 @@ $("due-phone")?.addEventListener("input",e=>{
 });
 $("due-name")?.addEventListener("input",e=>{e.target.dataset.autoFilled=""});
 syncDueFormMethodVisibility();
+if($("due-date-input")&&!$("due-date-input").value)$("due-date-input").value=toLocalDateTimeValue(new Date());
 $("due-form").addEventListener("submit",async e=>{
  e.preventDefault();
  if(!requireLogin())return;
@@ -5508,6 +5524,7 @@ $("due-form").addEventListener("submit",async e=>{
    try{await recordWalletPayment({method:payMethod,customerName:name,phone,amount,note:note||"Due paid",sourceColl:"dueLedger",sourceId:savedId})}catch{}
   }
   e.target.reset();
+  if($("due-date-input"))$("due-date-input").value=toLocalDateTimeValue(new Date());
   if($("due-name"))$("due-name").dataset.autoFilled="";
   syncDueFormMethodVisibility();
   showToast(isPayment?`${name} — ${t("duePaymentSaved")} (৳${amount})`:`${name} — ${t("quickDueSavedMsg")} (৳${amount})`,"success",3200);
@@ -5786,6 +5803,8 @@ function renderAgent(id,_unused,coll){
    <div class="agent-hisab-box is-balance"><span class="agent-hisab-label">${escapeHtml(t("walletCurrentBalance"))}</span><strong class="agent-hisab-value">৳${acct.currentBalance}</strong><span class="agent-hisab-sub">${escapeHtml(t("walletOpeningPrefix"))}: ৳${acct.opening}</span></div>
    <div class="agent-hisab-box"><span class="agent-hisab-label">${escapeHtml(t("walletMoneyIn"))}</span><strong class="agent-hisab-value delta-in">+৳${acct.totalIn}</strong><span class="agent-hisab-sub">খরচ: -৳${acct.totalOut}</span></div>
    <div class="agent-hisab-box"><span class="agent-hisab-label">${escapeHtml(t("walletNetCash"))}</span><strong class="agent-hisab-value">${netCashTxt}</strong><span class="agent-hisab-sub">In ৳${acct.cashInSum}${acct.billPaySum?` + Bill ৳${acct.billPaySum}`:""} − Out ৳${acct.cashOutSum}${acct.floatSum?` − Load ৳${acct.floatSum}`:""}</span></div>
+   <div class="agent-hisab-box"><span class="agent-hisab-label">${language==="en"?"Shop sales via wallet (separate)":"দোকানের বিক্রি (আলাদা)"}</span><strong class="agent-hisab-value">৳${acct.paymentSum}</strong><span class="agent-hisab-sub">${language==="en"?"Not counted as agent cash-in/out commission volume":"এজেন্ট কমিশনের হিসাবে ধরা হয় না"}</span></div>
+   <div class="agent-hisab-box"><span class="agent-hisab-label">${language==="en"?"Agent cash box":"এজেন্ট ক্যাশ বক্স"}</span><strong class="agent-hisab-value">${netCashTxt}</strong><span class="agent-hisab-sub">${language==="en"?"Cash-in + bill pay − cash-out − balance load":"ক্যাশ-ইন + বিল পে − ক্যাশ-আউট − ব্যালেন্স লোড"}</span></div>
    <div class="agent-hisab-box"><span class="agent-hisab-label">${escapeHtml(t("walletAutoCommission"))}</span><strong class="agent-hisab-value">৳${acct.totalCommission}</strong><span class="agent-hisab-sub">${escapeHtml(t("walletTodaySummary"))}: +৳${acct.todayIn} / -৳${acct.todayOut} · ${escapeHtml(t("walletCommissionWord"))} ৳${acct.todayCommission}</span></div>
   `;
  }
@@ -6029,7 +6048,13 @@ function renderWalletVerificationState(){
   }
   const hookInput=$(prefix+"-webhook-url");
   if(hookInput){
-   hookInput.value=currentUser?(walletVerifyState.webhookUrls[prefix]||""):"";
+   const fullUrl=currentUser?(walletVerifyState.webhookUrls[prefix]||""):"";
+   hookInput.dataset.fullUrl=fullUrl;
+   const revealed=hookInput.dataset.revealed==="1";
+   hookInput.type=revealed?"text":"password";
+   hookInput.value=fullUrl;
+   const toggle=$(prefix+"-toggle-webhook-btn");
+   if(toggle){toggle.textContent=revealed?(language==="en"?"Hide":"লুকান"):(language==="en"?"Show":"দেখাও");toggle.setAttribute("aria-pressed",revealed?"true":"false");}
   }
  });
 }
@@ -6463,12 +6488,13 @@ const walletAutoPastePref=localStorage.getItem("sera-wallet-autopaste")!=="false
  $(prefix+"-confirm-otp-btn")?.addEventListener("click",()=>confirmWalletPhoneOtp(prefix));
  $(prefix+"-parse-sms-btn")?.addEventListener("click",()=>importPastedWalletSms(prefix));
  $(prefix+"-copy-webhook-btn")?.addEventListener("click",async()=>{
-  const url=$(prefix+"-webhook-url")?.value||"";
+  const url=$(prefix+"-webhook-url")?.dataset.fullUrl||$(prefix+"-webhook-url")?.value||"";
   if(!url){showToast(t("loginRequired"),"warning");return}
   try{await navigator.clipboard.writeText(url);showToast(language==="en"?"Webhook URL copied!":"Webhook লিংক কপি হয়েছে!","success")}
   catch{$(prefix+"-webhook-url")?.select();document.execCommand("copy");showToast("Copied!","success")}
  });
  $(prefix+"-sync-webhook-btn")?.addEventListener("click",()=>{if(requireLogin())syncWalletWebhookLink({forceSync:true})});
+ $(prefix+"-toggle-webhook-btn")?.addEventListener("click",()=>{const input=$(prefix+"-webhook-url");if(!input)return;input.dataset.revealed=input.dataset.revealed==="1"?"0":"1";renderWalletVerificationState();});
  $(prefix+"-hisab-form")?.addEventListener("submit",async e=>{
   e.preventDefault();
   if(!requireLogin())return;
@@ -6660,7 +6686,9 @@ function updateDuePayPreview(){
  const amt=Math.max(0,Number($("due-pay-amount")?.value)||0);
  if(bal<=0||!amt){box.hidden=true;return}
  const rem=Math.max(0,Math.round((bal-amt)*100)/100);
- box.textContent=`${t("dueAfterPayPreview")} ৳${rem}${rem===0?` (${t("paid")})`:""}`;
+ const over=Math.max(0,Math.round((amt-bal)*100)/100);
+ box.classList.toggle("is-warning",over>0);
+ box.textContent=over>0?(language==="en"?`⚠ ৳${over} extra — it will stay as advance/credit.`:`⚠ বাড়তি ৳${over} — অগ্রিম/জমা হিসেবে থাকবে।`):`${t("dueAfterPayPreview")} ৳${rem}${rem===0?` (${t("paid")})`:""}`;
  box.hidden=false;
 }
 function openDuePayModal(accKey=""){
@@ -7024,13 +7052,18 @@ $("due-pay-form")?.addEventListener("submit",async e=>{
  const isCurrentMin=dateRaw===toLocalDateTimeValue(nowDate);
  const paidAt=isCurrentMin?nowDate.toISOString():(dateRaw&&!Number.isNaN(Date.parse(dateRaw))?new Date(dateRaw).toISOString():nowDate.toISOString());
  if(!name||!(amount>0)){showToast(t("invalidAmount"),"warning");return}
+ const overpay=Math.max(0,Math.round((amount-(activeDuePayMaxBal||0))*100)/100);
+ if(activeDuePayMaxBal>0&&overpay>0){
+  const ok=await showConfirmDialog(language==="en"?`This is ৳${overpay} more than the due balance. The extra amount will stay as advance/credit for this customer. Continue?`:`বাকির চেয়ে ৳${overpay} বেশি জমা হচ্ছে। বাড়তি টাকা এই কাস্টমারের অগ্রিম/জমা হিসেবে থাকবে। চালিয়ে যাবেন?`);
+  if(!ok)return;
+ }
  const receiptNo=window.SeraDueLedger?.generateReceiptNo?window.SeraDueLedger.generateReceiptNo("payment",paidAt):`PAY-${Date.now()}`;
  const btn=$("due-pay-submit-btn");if(btn)btn.disabled=true;
  try{
   const ref=await addDoc(collection(db,"dueLedger"),{
    uid:currentUser.uid,name,phone,amount,
    status:"paid",entryType:"payment",paymentMethod,
-   note:note||(language==="en"?"Due payment received":"বাকি পরিশোধ জমা"),
+   note:[note,overpay>0?(language==="en"?`Advance/credit: ৳${overpay}`:`অগ্রিম/জমা: ৳${overpay}`):""].filter(Boolean).join(" · ")||(language==="en"?"Due payment received":"বাকি পরিশোধ জমা"),
    receiptNo,sourceColl:"duePayment",sourceId:"",paidAt,createdAt:paidAt
   });
   if(paymentMethod==="bkash"||paymentMethod==="nagad"){
@@ -7284,7 +7317,7 @@ $("settings-form").addEventListener("submit",async e=>{
    const msg=Object.values(shopCheck.errors)[0]||"সেটিং যাচাই করা যায়নি।";
    settingsStatusKey="";$("settings-status").textContent=msg;alert(msg);return;
   }
-  const data={businessName:$("business-name").value,businessPhone:cleanPhone($("business-phone").value),businessAddress:$("business-address").value,businessWhatsapp:shopCheck.values.businessWhatsapp,businessHours:shopCheck.values.businessHours,facebookUrl:shopCheck.values.facebookUrl,businessBkash,businessBkashType,businessNagad,businessNagadType,onlineEnabled:enabled,onlineDistrict:district,...(currentShopType?{shopType:currentShopType}:{})};
+  const data={showExactStock:Boolean($("business-show-exact-stock")?.checked),businessName:$("business-name").value,businessPhone:cleanPhone($("business-phone").value),businessAddress:$("business-address").value,businessWhatsapp:shopCheck.values.businessWhatsapp,businessHours:shopCheck.values.businessHours,facebookUrl:shopCheck.values.facebookUrl,businessBkash,businessBkashType,businessNagad,businessNagadType,onlineEnabled:enabled,onlineDistrict:district,...(currentShopType?{shopType:currentShopType}:{})};
   await saveBusinessSettings(data);
   shopPaymentSettings={
    ...shopPaymentSettings,
@@ -7311,8 +7344,9 @@ $("settings-form").addEventListener("submit",async e=>{
    return;
   }
   onlineEnabled=enabled;onlineDistrict=district;onlineSettingsReady=Promise.resolve();
-  settingsStatusKey=enabled?"onlineProductsPublished":"onlineProductsUnpublished";
-  $("settings-status").textContent=t(settingsStatusKey);
+  settingsStatusKey="settingsSaved";
+  $("settings-status").textContent=t("settingsSaved")+" "+t(enabled?"onlineProductsPublished":"onlineProductsUnpublished");
+  showToast(t("settingsSaved"),"success");
  }catch(error){
   settingsStatusKey="";$("settings-status").textContent=t("onlineSettingsError")+error.message;
   alert(t("onlineSettingsError")+error.message);
@@ -7367,10 +7401,12 @@ $("delete-all-data-btn").addEventListener("click",async e=>{
  }finally{button.disabled=false}
 });
 async function loadSettings(){
+ if($("business-name")&&!$("business-name").value)$("business-name").value=currentUser?.displayName||currentUser?.name||"";
+ if($("business-phone")&&!$("business-phone").value)$("business-phone").value=currentUser?.phoneNumber||"";
  const q=query(collection(db,"businessSettings"),where("uid","==",currentUser.uid));const s=await getDocs(q);
  if(!s.empty){
   const x=s.docs[0].data();
-  $("business-name").value=x.businessName||"";$("business-phone").value=x.businessPhone||"";$("business-address").value=x.businessAddress||"";
+  $("business-name").value=x.businessName||currentUser?.displayName||currentUser?.name||"";$("business-phone").value=x.businessPhone||currentUser?.phoneNumber||"";$("business-address").value=x.businessAddress||"";if($("business-show-exact-stock"))$("business-show-exact-stock").checked=x.showExactStock===true;
   if($("business-whatsapp"))$("business-whatsapp").value=x.businessWhatsapp||"";
   if($("business-hours"))$("business-hours").value=x.businessHours||"";
   if($("business-facebook"))$("business-facebook").value=x.facebookUrl||"";
@@ -10642,12 +10678,16 @@ async function sendJarvisMessage(rawText,opts={}){
    attachment:activeAttachment,
    context:buildJarvisContext()
   });
-  const callChatApi=()=>fetch("/api/ai-agent/chat",{
-   method:"POST",
-   credentials:"same-origin",
-   headers,
-   body:payloadStr
-  });
+  const callChatApi=async()=>{
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),25000);
+   try{
+    return await fetch("/api/ai-agent/chat",{method:"POST",credentials:"same-origin",headers,body:payloadStr,signal:controller.signal});
+   }catch(err){
+    if(err?.name==="AbortError")throw new Error(language==="en"?"Jarvis took too long (25 seconds). Please try again.":"Jarvis উত্তর দিতে বেশি সময় নিচ্ছে (২৫ সেকেন্ড)। অনুগ্রহ করে আবার চেষ্টা করুন।");
+    throw err;
+   }finally{clearTimeout(timer)}
+  };
   let res=await callChatApi();
   let rawBody=await res.text();
   let ctype=(res.headers.get("content-type")||"").toLowerCase();
@@ -10655,7 +10695,7 @@ async function sendJarvisMessage(rawText,opts={}){
    const isTransientHtml=(ctype.includes("text/html")||/^\s*</.test(rawBody))&&!/Sera Business Hub|সেরা বিজনেস হাব|jarvis-hud-overlay/i.test(rawBody);
    const isTransientGateway=res.status===502||res.status===504;
    if(!isTransientHtml&&!isTransientGateway)break;
-   try{await fetch("/api/ai-agent/providers?t="+Date.now(),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}})}catch{}
+   try{await fetch("/api/ai-agent/providers?t="+Date.now(),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined})}catch{}
    await new Promise(r=>setTimeout(r,800*(attempt+1)));
    res=await callChatApi();
    rawBody=await res.text();
@@ -10685,7 +10725,7 @@ async function sendJarvisMessage(rawText,opts={}){
    const htmlTitle=(rawBody.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||"").replace(/\s+/g," ").trim().slice(0,70);
    let probeJson=null;
    try{
-    const pRes=await fetch("/api/ai-agent/providers?t="+Date.now(),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}});
+    const pRes=await fetch("/api/ai-agent/providers?t="+Date.now(),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});
     const pText=await pRes.text();
     probeJson=JSON.parse(pText);
    }catch{}
@@ -12394,7 +12434,7 @@ function renderSalesOverviewChart(){
  const buckets=aggregateSalesBuckets(dashChartRange);
  const W=640,H=220,padL=48,padR=22,padT=20,padB=34;
  const plotW=W-padL-padR,plotH=H-padT-padB;
- const rawMax=Math.max(1000,...buckets.map(b=>Math.max(b.sales,b.profit)));
+ const rawMax=Math.max(1,...buckets.map(b=>Math.max(b.sales,b.profit)));
  const stepVal=Math.pow(10,Math.floor(Math.log10(rawMax)));
  const niceMax=Math.ceil(rawMax/stepVal)*stepVal;
  const yPos=v=>padT+plotH-(Math.max(0,v)/niceMax)*plotH;
@@ -12495,9 +12535,9 @@ function renderDashboardInsights(){
  renderKpiSparkline("spark-sales",buckets7.map(b=>b.sales),"#2563eb","rgba(37,99,235,0.16)");
  renderKpiSparkline("spark-profit",buckets7.map(b=>b.profit),"#16a34a","rgba(22,163,74,0.16)");
  const dueSeries=(moduleData.due||[]).slice(-6).map(d=>+d.amount||0);
- renderKpiSparkline("spark-due",dueSeries.length>=2?dueSeries:[10,16,12,20,14,18],"#7c3aed","rgba(124,58,237,0.15)");
+ renderKpiSparkline("spark-due",dueSeries.length>=2?dueSeries:[0,0],"#7c3aed","rgba(124,58,237,0.15)");
  const prodSeries=list.slice(-6).map(p=>+p.stock||0);
- renderKpiSparkline("spark-products",prodSeries.length>=2?prodSeries:[12,18,15,24,20,28],"#ea580c","rgba(234,88,12,0.15)");
+ renderKpiSparkline("spark-products",prodSeries.length>=2?prodSeries:[0,0],"#ea580c","rgba(234,88,12,0.15)");
 
  renderSalesOverviewChart();
 

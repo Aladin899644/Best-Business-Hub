@@ -560,3 +560,43 @@ html[data-design-style="brutalism"] .sidebar .nav-ic,
 html[data-design-style="neumorphism"] .sidebar .nav-ic { color: var(--sera-muted); }
 html[data-design-style="brutalism"] .sidebar .nav-item.active .nav-ic,
 html[data-design-style="neumorphism"] .sidebar .nav-item.active .nav-ic { color: var(--sera-on-accent); }
+
+/* Live contrast/clipping pass: Brutalism CTA/check/pills, Neumorphism fields */
+html[data-design-style="brutalism"] .btn,
+html[data-design-style="brutalism"] .btn-primary,
+html[data-design-style="brutalism"] .cta a,
+html[data-design-style="brutalism"] button[type="submit"] {
+  background:#111 !important;color:#fff !important;border:3px solid #111 !important;
+  box-shadow:5px 5px 0 #b91c1c !important;overflow:visible;white-space:normal;line-height:1.35;
+}
+html[data-design-style="brutalism"] .btn.ghost,
+html[data-design-style="brutalism"] .cta a.ghost {background:#fff !important;color:#111 !important}
+html[data-design-style="brutalism"] .pill,
+html[data-design-style="brutalism"] .trust span,
+html[data-design-style="brutalism"] .badge,
+html[data-design-style="brutalism"] [class*="badge"],
+html[data-design-style="brutalism"] [class*="pill"] {
+  background:#fff !important;color:#111 !important;border:2px solid #111 !important;
+  overflow:visible;white-space:normal;line-height:1.4;max-width:100%;
+}
+html[data-design-style="brutalism"] .sera-theme-check,
+html[data-design-style="brutalism"] .hero-feature-list i,
+html[data-design-style="brutalism"] .sidebar-plan-check {color:#b91c1c !important;overflow:visible}
+html[data-design-style="brutalism"] .hero h1,
+html[data-design-style="brutalism"] .hero p,
+html[data-design-style="brutalism"] .scard,
+html[data-design-style="brutalism"] .price {overflow:visible;overflow-wrap:anywhere}
+html[data-design-style="neumorphism"] input::placeholder,
+html[data-design-style="neumorphism"] textarea::placeholder {color:#52657c !important;opacity:1}
+html[data-design-style="neumorphism"] input,
+html[data-design-style="neumorphism"] select,
+html[data-design-style="neumorphism"] textarea,
+html[data-design-style="neumorphism"] .search,
+html[data-design-style="neumorphism"] .search-bar {
+  border:1px solid #b8c7d9 !important;color:#243447 !important;background:#eef3f8 !important;
+}
+html[data-design-style="neumorphism"] hr,
+html[data-design-style="neumorphism"] .divider,
+html[data-design-style="neumorphism"] [class*="border"] {border-color:#b8c7d9 !important}
+html[data-design-style="neumorphism"] .btn,
+html[data-design-style="neumorphism"] .cta a {color:#123b36 !important;overflow:visible;white-space:normal}

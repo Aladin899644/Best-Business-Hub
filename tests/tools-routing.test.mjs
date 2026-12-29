@@ -114,7 +114,7 @@ ok(
 // --- NID scanner discoverability in Home grid (live bug 2026-12-21:
 // grid showed 29 tools, "Scanner" search empty — stale bundle) ---
 // + OCR/Gamma/Datawrapper/Cleanup/Photopea added 2026-12-22 (34 tools)
-ok(tools.length === 36, `grid tool count is 36, parsed ${tools.length}`);
+ok(tools.length === 34, `grid tool count is 34, parsed ${tools.length}`);
 ok(!toolIds.includes("id-card-print"), "আইডি কার্ড প্রিন্ট removed (merged into NID scanner)");
 ok(storeSrc.includes('toolId === "id-card-print"') && storeSrc.includes('params.get("template") === "id-card-sheet"'),
   "legacy id-card links redirect to NID scanner");
