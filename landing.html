@@ -94,7 +94,7 @@ nav a:hover,nav a.on{color:var(--em);background:rgba(0,208,132,.10)}
 .scard .open{position:relative;z-index:1;margin-top:auto;padding-top:16px;color:#7dffc9;font-size:14px;font-weight:800}.scard .open:after{content:" →";transition:.25s}.scard:hover .open:after,.scard:focus-visible .open:after{margin-left:4px}
 .trust{display:flex;justify-content:center;gap:14px 34px;flex-wrap:wrap;padding:30px 0 6px;color:#d7e6f2;font-weight:700}
 .trust span:before{content:"✓";color:#03251a;background:var(--em);border-radius:50%;width:21px;height:21px;display:inline-grid;place-items:center;margin-right:9px;font-size:13px;vertical-align:-4px}
-section{padding:52px 0}h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:0 0 12px}.sub{color:var(--mut);max-width:780px;margin:0 0 28px;font-size:17px}
+section{padding:52px 0;scroll-margin-top:132px}.hash-anchor{display:block;position:relative;top:-132px;visibility:hidden}h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:0 0 12px}.sub{color:var(--mut);max-width:780px;margin:0 0 28px;font-size:17px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
 .card{background:linear-gradient(165deg,#0b223c,#07182b);border:1px solid var(--line);border-radius:var(--rad);padding:24px;transition:.28s}
 .card:hover{transform:translateY(-5px);border-color:rgba(0,208,132,.55)}a.card{display:block;text-decoration:none;cursor:pointer}
@@ -180,7 +180,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <article class="card"><span class="ico" aria-hidden="true">🤖</span><h3>JARVIS AI সহায়ক</h3><p>বাংলায় প্রশ্ন করে বিক্রি ও হিসাবের তথ্য জানুন।</p></article>
 </div></div></section>
 
-<section id="tools"><div class="wrap">
+<section id="tools"><span id="online-tools" class="hash-anchor" aria-hidden="true"></span><div class="wrap">
 <h2>AI ফটো স্টুডিও ও অনলাইন টুল</h2><p class="sub">Photo Studio BD-এর কাজের টুল অ্যাপের ভেতরেই।</p>
 <div class="grid">
 <a class="card" href="/photo-studio"><span class="ico" aria-hidden="true">🖼️</span><h3>ব্যাকগ্রাউন্ড রিমুভার</h3><p>ব্রাউজারেই ফ্রি ব্যাকগ্রাউন্ড রিমুভ, স্বচ্ছ PNG ও হাই-কোয়ালিটি ডাউনলোড।</p></a>
@@ -218,5 +218,35 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <span>© সেরা বিজনেস হাব (Sera Business Hub)</span>
 <span><a href="/login">লগইন</a> · <a href="/customer">কাস্টমার পেজ</a> · <a href="/support">সাপোর্ট</a> · <a href="/privacy">প্রাইভেসি পলিসি</a> · <a href="/terms">শর্তাবলি</a> · <a href="#faq">জিজ্ঞাসা</a></span>
 </div></footer>
+<script>
+(() => {
+  const aliases = { "online-tools": "tools" };
+  let cancelled = false;
+  let timers = [];
+  const cancel = () => { cancelled = true; timers.forEach(clearTimeout); timers = []; };
+  addEventListener("wheel", cancel, { passive: true, once: true });
+  addEventListener("touchmove", cancel, { passive: true, once: true });
+  addEventListener("keydown", event => {
+    if (["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "].includes(event.key)) cancel();
+  });
+  const scrollToHash = () => {
+    if (cancelled || !location.hash) return;
+    let id = "";
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(aliases[id] || id);
+    if (target) target.scrollIntoView({ behavior: "auto", block: "start" });
+  };
+  const schedule = () => {
+    cancelled = false;
+    timers.forEach(clearTimeout);
+    requestAnimationFrame(scrollToHash);
+    timers = [80, 300, 800].map(delay => setTimeout(scrollToHash, delay));
+    if (document.fonts?.ready) document.fonts.ready.then(scrollToHash).catch(() => {});
+  };
+  addEventListener("hashchange", schedule);
+  addEventListener("load", schedule);
+  schedule();
+})();
+</script>
 </body>
 </html>

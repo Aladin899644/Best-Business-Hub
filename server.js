@@ -7932,12 +7932,17 @@ function policySections(pathname) {
     <h2>পেমেন্ট সমস্যা</h2><p>TrxID, প্ল্যানের ধরন (মাসিক/বার্ষিক), পরিমাণ ও তারিখ সংরক্ষণ করুন এবং সেগুলো জানান। পাসওয়ার্ড, যাচাই কোড বা PIN কখনো জানাবেন না।</p>
     <h2>লগইন সমস্যা</h2><p>Google দিয়ে খোলা অ্যাকাউন্টে একই Google অ্যাকাউন্ট ব্যবহার করুন। ইমেইল/পাসওয়ার্ড অ্যাকাউন্টে পাসওয়ার্ড ভুলে গেলে লগইন পেজের রিকভারি ব্যবহার করুন।</p>${contact}`];
 }
-app.get(["/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/support"], (req, res) => {
-  if (req.path === "/privacy-policy") return res.redirect(301, "/privacy");
+app.get(["/privacy", "/privacy-policy", "/policy", "/policy/", "/terms", "/terms-of-service", "/support"], (req, res) => {
+  if (req.path === "/privacy-policy" || req.path === "/policy" || req.path === "/policy/") return res.redirect(301, "/privacy");
   if (req.path === "/terms-of-service") return res.redirect(301, "/terms");
   const [title, body] = policySections(req.path);
   res.setHeader("cache-control", "no-cache, must-revalidate");
   res.type("html").send(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04101f"><title>${title} | সেরা বিজনেস হাব</title><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/design-themes.css?v=5"><script src="/design-themes.js?v=4"></script><style>*{box-sizing:border-box}body{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;margin:0;min-height:100vh;line-height:1.8;color:var(--sera-ink)}header{position:sticky;top:0;z-index:10}.policy-wrap{max-width:900px;margin:auto;padding:28px 20px 48px}.policy-brand{display:flex;align-items:center;gap:10px;color:var(--sera-ink);text-decoration:none;font-weight:800;font-size:20px}.policy-brand img{width:38px;height:38px}.policy-top{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:900px;margin:auto;padding:13px 20px}.policy-card{margin-top:26px;padding:clamp(24px,5vw,44px);background:var(--sera-surface);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow-soft);backdrop-filter:var(--sera-blur)}.policy-card h1{margin:0 0 14px;font-size:clamp(28px,5vw,40px);line-height:1.3}.policy-card h2{margin:26px 0 6px;font-size:21px}.policy-card p{color:var(--sera-muted);font-size:17px;margin:6px 0}.policy-card a{color:var(--sera-accent);font-weight:700}.policy-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.policy-links a{padding:10px 16px;border:1px solid var(--sera-line);border-radius:999px;background:var(--sera-surface-2);color:var(--sera-ink);text-decoration:none;font-weight:700}.policy-links a[aria-current="page"]{background:var(--sera-accent);color:var(--sera-on-accent);border-color:transparent}</style></head><body><header><div class="policy-top"><a class="policy-brand" href="/"><img src="/app-icon.svg" alt="">সেরা বিজনেস হাব</a><div data-sera-theme-switcher></div></div></header><main class="policy-wrap"><article class="policy-card"><a href="/">← হোম</a><h1>${title}</h1>${body}<nav class="policy-links" aria-label="নীতিমালা"><a href="/privacy"${req.path==="/privacy"?' aria-current="page"':""}>প্রাইভেসি পলিসি</a><a href="/terms"${req.path==="/terms"?' aria-current="page"':""}>শর্তাবলি</a><a href="/support"${req.path==="/support"?' aria-current="page"':""}>সাপোর্ট</a><a href="/login">লগইন</a></nav></article></main></body></html>`);
+});
+app.get(["/auth", "/auth/"], (req, res) => {
+  res.setHeader("cache-control", "no-store");
+  const query = String(req.originalUrl || "").split("?").slice(1).join("?");
+  return res.redirect(302, `/login${query ? `?${query}` : ""}`);
 });
 app.get("/dashboard", (_req, res) => {
   res.setHeader("cache-control", "no-store");

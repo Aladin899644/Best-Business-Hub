@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
-const script=read('script.js'),server=read('server.js'),index=read('index.html'),style=read('style.css');
+const landing=read('landing.html'),script=read('script.js'),server=read('server.js'),index=read('index.html'),style=read('style.css');
 const store=read('src/store/workspaceStore.ts'),shell=read('src/app/WorkspaceShell.tsx'),top=read('src/components/Topbar.tsx'),acct=read('src/modules/Account/AccountModule.tsx'),themes=read('design-themes.js');
 ok(script.includes('accountSecurityLoadPromise')&&script.includes('aria-busy'),'auth settings deduped/no flicker');
 ok(script.includes('seenEv')&&server.includes('const duplicate = securityState.events.find'),'login activity duplicates deduped client+server');
@@ -16,4 +16,6 @@ ok(top.includes('session.authenticated &&')&&top.includes('/login?next=%2Ftools'
 ok(themes.includes('sera-theme-floating')&&themes.includes('host.remove()'),'duplicate style button removed');
 ok(server.includes('কোন তথ্য সংরক্ষণ হয়')&&server.includes('policySupportEmail')&&!server.includes('সর্বশেষ হালনাগাদ'),'policy/support substantive, existing contact, no fake date');
 ok(script.includes('select.innerHTML=fullBangladeshDistricts.map')&&script.includes('x.onlineDistrict')&&!script.includes('district=isAdminMenuVisible()?"all"'),'district dropdown full + preserved');
+ok(landing.includes('id="online-tools"')&&landing.includes('aliases = { "online-tools": "tools" }')&&landing.includes('document.fonts.ready')&&landing.includes('addEventListener("hashchange", schedule)'),'landing #online-tools direct scroll after render');
+ok(server.includes('"/policy"')&&server.includes('res.redirect(301, "/privacy")')&&server.includes('app.get(["/auth", "/auth/"]')&&server.includes('`/login${query ? `?${query}` : ""}`'),'policy/auth aliases');
 console.log(`live-followup: ${n} checks passed`);
