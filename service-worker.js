@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v141";
+const CACHE_NAME = "sera-business-hub-v142";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -88,19 +88,29 @@ async function staleWhileRevalidate(cacheName, request, fallbackRequest = null) 
 async function networkFirst(event, request, fallbackUrl = null) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const preload = event.preloadResponse ? await Promise.race([event.preloadResponse,new Promise(r=>setTimeout(()=>r(null),4000))]) : null;
-    const resp = preload || await Promise.race([fetch(request, { cache: "no-cache" }),new Promise((_,rej)=>setTimeout(()=>rej(new Error("nav timeout")),4000))]);
+    const preload = event.preloadResponse ? await Promise.race([event.preloadResponse,new Promise(r=>setTimeout(()=>r(null),15000))]) : null;
+    // Render Free cold starts and Facebook in-app referrals can take longer
+    // than 4s. Do not turn a slow-but-valid navigation into Offline/failed.
+    const resp = preload || await Promise.race([fetch(request, { cache: "no-cache" }),new Promise((_,rej)=>setTimeout(()=>rej(new Error("nav timeout")),15000))]);
     if (resp && (resp.ok || (resp.status >= 300 && resp.status < 400))) {
       // Auth redirects (e.g. /tools -> /login?next=/tools) must reach
       // the browser; falling back to cached index would bypass login.
-      if (resp.ok) cache.put(request, resp.clone()).catch(() => {});
+      if (resp.ok) {
+        // Normalize the public home page so tracking queries (fbclid/utm_*)
+        // do not create separate stale landing-page cache entries.
+        const cacheRequest = new URL(request.url).pathname === "/" ? new Request(new URL("./", self.location.origin)) : request;
+        cache.put(cacheRequest, resp.clone()).catch(() => {});
+      }
       return resp;
     }
     throw new Error("Network response not ok");
   } catch {
     // Offline / network failure only: serve the last good copy.
-    const cached = await cache.match(request) || (fallbackUrl ? await cache.match(fallbackUrl) : null);
-    return cached || new Response("Offline", { status: 503, statusText: "Offline" });
+    const cached = await cache.match(request, { ignoreSearch: true }) || (fallbackUrl ? await cache.match(fallbackUrl, { ignoreSearch: true }) : null);
+    if (cached) return cached;
+    // With no cached shell, let the browser keep waiting on the real network
+    // instead of synthesizing a failure during a hosting cold start.
+    return fetch(request);
   }
 }
 
