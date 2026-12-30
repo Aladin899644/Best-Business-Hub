@@ -8034,7 +8034,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "129", "boot-loader.js": "5", "design-themes.css": "4", "design-themes.js": "3", "style.css": "111", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "2", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "130", "boot-loader.js": "5", "design-themes.css": "4", "design-themes.js": "3", "style.css": "111", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "3", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {

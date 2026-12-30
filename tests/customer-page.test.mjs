@@ -84,4 +84,20 @@ assert.equal(H.sanitizeBusinessHours("দোকান খোলার সময�
 assert.equal(H.sanitizeBusinessHours("যেমন: সকাল ৯টা – রাত ১০টা"), "", "example hours hidden");
 assert.equal(H.sanitizeBusinessHours("সকাল ৯টা – রাত ১০টা"), "সকাল ৯টা – রাত ১০টা", "real set hours kept");
 assert.equal(H.validateShopSettings({businessHours:"দোকান খোলার সময় (যেমন: সকাল ৯টা – রাত ১০টা)"}).values.businessHours, "");
+for (const storedPlaceholder of [
+  "দোকানের সেটিংস থেকে সময় দিন",
+  "খোলার সময়: দোকানের সেটিংস থেকে সময় দিন",
+  "দোকান খোলার সময় (যেমন সকাল ৯টা – রাত ১০টা)",
+  "(উদাহরণ: সকাল ৯টা – রাত ১০টা)",
+  "নমুনা: সকাল ৯টা – রাত ১০টা",
+  "Opening hours (e.g. 9 AM - 10 PM)",
+  "Example: 9 AM - 10 PM",
+  "Please enter opening hours in settings",
+  "সময় এখনো সেট করা হয়নি",
+  "দোকান খোলার সময়",
+  "Opening hours",
+  "N/A"
+]) assert.equal(H.sanitizeBusinessHours(storedPlaceholder), "", `stored placeholder hidden: ${storedPlaceholder}`);
+assert.equal(H.sanitizeBusinessHours("প্রতিদিন সকাল ৯টা – রাত ১০টা"), "প্রতিদিন সকাল ৯টা – রাত ১০টা", "real daily hours kept");
+assert.equal(H.sanitizeBusinessHours("শনিবার–বৃহস্পতিবার সকাল ১০টা – রাত ৯টা"), "শনিবার–বৃহস্পতিবার সকাল ১০টা – রাত ৯টা", "real weekly hours kept");
 console.log("customer-page.test.mjs: all assertions passed");

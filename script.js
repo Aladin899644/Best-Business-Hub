@@ -2205,6 +2205,7 @@ async function loadCustomerPage() {
   const preview = (typeof window !== "undefined" && window.__SERA_CUSTOMER_PREVIEW__) || null;
   if (preview && preview.profile) {
     renderCustomerPage(preview.profile, Array.isArray(preview.products) ? preview.products : []);
+    const previewScreen=$("customer-screen"); if(previewScreen)previewScreen.classList.remove("is-loading");
     return;
   }
   const screen=$("customer-screen"); if(screen)screen.classList.add("is-loading");
@@ -7409,7 +7410,7 @@ async function loadSettings(){
   const x=s.docs[0].data();
   $("business-name").value=x.businessName||currentUser?.displayName||currentUser?.name||"";$("business-phone").value=x.businessPhone||currentUser?.phoneNumber||"";$("business-address").value=x.businessAddress||"";if($("business-show-exact-stock"))$("business-show-exact-stock").checked=x.showExactStock===true;
   if($("business-whatsapp"))$("business-whatsapp").value=x.businessWhatsapp||"";
-  if($("business-hours"))$("business-hours").value=x.businessHours||"";
+  if($("business-hours"))$("business-hours").value=CH?CH.sanitizeBusinessHours(x.businessHours):"";
   if($("business-facebook"))$("business-facebook").value=x.facebookUrl||"";
   shopPaymentSettings={
    bkash:x.businessBkash||"",

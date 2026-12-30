@@ -115,10 +115,22 @@
   function sanitizeBusinessHours(raw) {
     var s = String(raw == null ? "" : raw).trim().slice(0, 200);
     if (!s) return "";
-    var normalized = s.replace(/\s+/g, " ").toLowerCase();
-    if (/^(দোকান )?খোলার সময়\s*\(?\s*(যেমন|উদাহরণ)\s*[:：]/.test(normalized)) return "";
-    if (/^(যেমন|উদাহরণ|example|e\.g\.)\s*[:：]/.test(normalized)) return "";
-    if (normalized.indexOf("placeholder") !== -1) return "";
+    var normalized = s.replace(/[\u200b-\u200d\ufeff]/g, "")
+      .replace(/\s+/g, " ").trim().toLowerCase();
+    var bare = normalized.replace(/^[\s🕐⏰⌚:：\-–—()\[\]]+|[\s:：\-–—()\[\].।]+$/g, "");
+    // Stored copies of the settings placeholder/example, in either
+    // language and with or without its label/parentheses/colon.
+    if (/(^|[\s(\[:：\-–—])(যেমন|উদাহরণ|নমুনা|example|e\.g\.?|for example|sample|demo|placeholder)([\s)\]:：\-–—]|$)/.test(normalized)) return "";
+    // Instruction text that was saved instead of actual hours.
+    if (/(সেটিংস|settings).*(সময়|hours?)|(?:সময়|hours?).*(সেটিংস|settings)/.test(normalized) &&
+        /(দিন|বসান|লিখুন|সেট|যোগ|add|enter|set|provide)/.test(normalized)) return "";
+    if (/^(খোলার\s*)?সময়\s*(দিন|বসান|লিখুন|সেট করুন|যোগ করুন)(\s|$)/.test(bare)) return "";
+    if (/^(এখানে|please|enter|add|set|provide)\b.*(সময়|hours?)/.test(bare)) return "";
+    if (/(সময়|hours?).*(সেট করা হয়নি|দেওয়া হয়নি|not set|not provided)/.test(normalized)) return "";
+    // A label or unset marker by itself is not opening-hours data.
+    if (/^(দোকান(ের)?\s*)?(খোলার\s*)?সময়(সূচি)?$/.test(bare)) return "";
+    if (/^(shop\s+|business\s+)?(opening\s+)?hours?$/.test(bare)) return "";
+    if (/^(n\/?a|none|not set|not provided|দেওয়া হয়নি|সেট করা হয়নি)$/.test(bare)) return "";
     return s;
   }
 

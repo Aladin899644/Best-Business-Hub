@@ -45,9 +45,9 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v138") && sw.includes("design-themes.css?v=4") && sw.includes("design-themes.js?v=3"), "SW precaches theme assets at v138");
+ok(sw.includes("sera-business-hub-v139") && sw.includes("design-themes.css?v=4") && sw.includes("design-themes.js?v=3"), "SW precaches theme assets at v139");
 ok(server.includes('"design-themes.css": "4"') && server.includes('"design-themes.js": "3"'), "server immutable cache knows theme assets");
-ok(index.includes("script.js?v=129") && sw.includes("script.js?v=129"), "dashboard script cache bumped");
+ok(index.includes("script.js?v=130") && sw.includes("script.js?v=130"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
 // Functional: default, legacy migration, persistence, cycle, invalid input.
@@ -83,7 +83,10 @@ function loadTheme(store = {}) {
 {
   const { api, document } = loadTheme();
   assert.equal(api.get(), "liquid-glass"); n++;
+  assert.equal(api.defaultStyle, "liquid-glass"); n++;
   assert.equal(document.documentElement.dataset.designStyle, "liquid-glass"); n++;
+  ok(api.styles.find((style) => style.id === "liquid-glass").desc.includes("ডিফল্ট লুক"), "fresh-profile default copy names Liquid Glass as default");
+  ok(!js.includes("বর্তমান লুক"), "default copy does not claim Liquid Glass is always current");
   assert.equal(api.styles.length, 8); n++;
   const seen = new Set([api.get()]);
   for (let i = 0; i < 7; i++) seen.add(api.cycle());
