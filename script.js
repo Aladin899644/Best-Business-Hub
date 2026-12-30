@@ -523,11 +523,11 @@ Object.assign(translations.bn,{
  deletingData:"ডাটা মুছে ফেলা হচ্ছে...",dataDeleted:"এই অ্যাকাউন্টের সব হিসাব ও ডাটা মুছে ফেলা হয়েছে।",deleteFailed:"সব ডাটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।",deleteError:"ডাটা মুছতে সমস্যা হয়েছে: ",settingsSavedForUser:"লগইন করা ইউজারের ডাটা আলাদা Firebase account-এ সংরক্ষিত হচ্ছে।",
  helpCenterMenu:"সাহায্য কেন্দ্র",helpCenterTitle:"সাহায্য কেন্দ্র",helpCenterSubtitle:"যেকোনো অপশন ও ফিচার সহজে বুঝতে গাইড দেখুন বা সরাসরি সাপোর্টে সাহায্য নিন",
  helpAskJarvisBtn:"Jarvis AI সহায়তা",helpCallTitle:"হেল্পলাইন সাপোর্ট",helpCallDesc:"জরুরি সমস্যা বা পেমেন্ট সহায়তার জন্য কল করুন",helpCallAction:"কল করুন",
- helpEmailTitle:"ইমেইল সাপোর্ট",helpEmailDesc:"বিস্তারিত স্ক্রিনশট বা অ্যাকাউন্ট তথ্য পাঠান",helpCopyAction:"কপি করুন",
- helpAiTitle:"তাৎক্ষণিক AI গাইড",helpAiDesc:"বাংলায় প্রশ্ন করলে তাৎক্ষণিক সমাধান পাবেন",helpOnline247:"২৪/৭ সক্রিয়",helpOpenAiAction:"চ্যাট শুরু",
+ helpEmailTitle:"ইমেইল সাপোর্ট",helpEmailDesc:"সমস্যার বিবরণ ও স্ক্রিনশট পাঠান; পাসওয়ার্ড/কোড পাঠাবেন না",helpCopyAction:"কপি করুন",
+ helpAiTitle:"তাৎক্ষণিক AI গাইড",helpAiDesc:"বাংলায় প্রশ্ন করুন; উত্তর যাচাই করে ব্যবহার করুন",helpOnline247:"AI গাইড",helpOpenAiAction:"চ্যাট শুরু",
  helpSecurityTitle:"নিরাপত্তা ও ব্যাকআপ",helpSecurityDesc:"পাসওয়ার্ড, ২-ধাপের কোড ও ডাটা সেটিং দেখুন",helpEncryptedText:"সুরক্ষিত",helpOpenSettingsAction:"সেটিং খুলুন",
  helpGuidesHeading:"সকল অপশনের সহজ গাইড",helpGuidesSub:"কোন অপশন দিয়ে কী কাজ হয় তা পরিষ্কারভাবে দেখুন ও এক ক্লিকে চালু করুন",helpSearchPh:"অপশন বা সমস্যার নাম লিখুন...",
- helpTicketFormTitle:"সাহায্য অনুরোধ পাঠান",helpTicketFormSub:"যেকোনো সমস্যা লিখে রাখুন অথবা সরাসরি Jarvis AI-কে জিজ্ঞাসা করুন।",
+ helpTicketFormTitle:"সাহায্যের নোট রাখুন",helpTicketFormSub:"এই ফর্মটি এই ডিভাইসেই নোট সংরক্ষণ করে—সাপোর্টে পাঠায় না। পাঠাতে ইমেইল করুন বা Jarvis-কে জিজ্ঞাসা করুন।",
  helpTopicLabel:"বিষয় নির্বাচন",helpTopicGeneral:"সাধারণ ব্যবহার ও গাইড",helpTopicSales:"পণ্য, বিক্রি ও বাকি খাতা",helpTopicWallet:"বিকাশ ও নগদ এজেন্ট হিসাব",helpTopicCloud:"ক্লাউড স্টোরেজ ও ব্যাকআপ",helpTopicBilling:"প্রিমিয়াম প্ল্যান ও পেমেন্ট",helpTopicTech:"প্রযুক্তিগত সমস্যা",
  helpSubjectLabel:"সমস্যার শিরোনাম",helpSubjectPh:"যেমন: বারকোড স্ক্যান বা পেমেন্ট...",helpMessageLabel:"বিস্তারিত লিখুন",helpMessagePh:"আপনার সমস্যা বা প্রশ্নটি বিস্তারিত লিখুন...",
  helpSaveRequestBtn:"অনুরোধ সংরক্ষণ করুন",helpAskAiNowBtn:"Jarvis AI-কে জিজ্ঞাসা করুন",helpHistoryTitle:"আমার সাহায্য তালিকা",
@@ -538,8 +538,8 @@ Object.assign(translations.en,{
  deletingData:"Deleting data...",dataDeleted:"All records and data for this account have been deleted.",deleteFailed:"Could not delete all data. Please try again.",deleteError:"Could not delete data: ",settingsSavedForUser:"Data for the signed-in user is stored separately in Firebase.",
  helpCenterMenu:"Help Center",helpCenterTitle:"Help Center",helpCenterSubtitle:"Clear step-by-step guides for every feature and direct support options",
  helpAskJarvisBtn:"Jarvis AI Support",helpCallTitle:"Helpline Support",helpCallDesc:"Call for urgent help or subscription assistance",helpCallAction:"Call Now",
- helpEmailTitle:"Email Support",helpEmailDesc:"Send screenshots or detailed account questions",helpCopyAction:"Copy Email",
- helpAiTitle:"Instant AI Guide",helpAiDesc:"Ask any question and get immediate guidance",helpOnline247:"Active 24/7",helpOpenAiAction:"Start Chat",
+ helpEmailTitle:"Email Support",helpEmailDesc:"Send a description and screenshots; never send passwords or codes",helpCopyAction:"Copy Email",
+ helpAiTitle:"Instant AI Guide",helpAiDesc:"Ask in Bengali or English; verify answers before acting",helpOnline247:"AI guide",helpOpenAiAction:"Start Chat",
  helpSecurityTitle:"Security & Backup",helpSecurityDesc:"Check password, 2FA, and backup settings",helpEncryptedText:"Protected",helpOpenSettingsAction:"Open Settings",
  helpGuidesHeading:"Clear Guide to Every Option",helpGuidesSub:"See what each menu option does and launch it in one click",helpSearchPh:"Search option or topic...",
  helpTicketFormTitle:"Send Help Request",helpTicketFormSub:"Save an issue note or ask Jarvis AI right away for instant steps.",
@@ -2110,7 +2110,9 @@ function renderCustomerProducts(products, profile) {
   });
   status.textContent = products?.length
     ? `${products.length.toLocaleString("bn-BD")}টি পণ্য পাওয়া গেছে।`
-    : "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি। সার্ভিসের জন্য কল বা WhatsApp করুন।";
+    : (profile?.ownerUid
+      ? "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি। সার্ভিসের জন্য কল বা WhatsApp করুন।"
+      : "নির্দিষ্ট দোকানের কাস্টমার পেজ দেখতে দোকানদারের দেওয়া লিংকটি ব্যবহার করুন।");
 }
 function renderCustomerPage(profile, products) {
   customerProfile = profile || {};
@@ -2223,14 +2225,15 @@ async function loadCustomerPage() {
     if (shopUid) profile = profiles.find(p => p.ownerUid === shopUid) || null;
     else if (currentUser) profile = profiles.find(p => p.ownerUid === currentUser.uid) || null;
     else {
-      const enabled = profiles.filter(p => p.onlineEnabled);
-      if (enabled.length === 1) profile = enabled[0];
-      else if (profiles.length === 1) profile = profiles[0];
+      // Bare /customer must not guess a tenant: a sole/enabled shop is
+      // still another tenant's contact + catalogue. Guests need the
+      // shop-specific ?shop=<uid> link; signed-in owners see their own.
+      profile = null;
     }
   }
   if (!profile && currentUser) profile = profileFromSettingsInputs();
   const ownerUid = profile?.ownerUid || shopUid || "";
-  const products = await fetchCustomerProducts(ownerUid);
+  const products = ownerUid ? await fetchCustomerProducts(ownerUid) : [];
   renderCustomerPage(profile || {}, products);
   if(screen)screen.classList.remove("is-loading");
 }
@@ -2551,14 +2554,11 @@ function normalizeDesignStyle(value){
 let theme=normalizeDesignStyle(localStorage.getItem("sera-design-style-v1"))||normalizeDesignStyle(localStorage.getItem("sera-theme"))||"liquid-glass";
 function t(key){return translations[language][key]||translations.bn[key]||key}
 function renderDistrictOptions(){
- const isAdminUser=isAdminMenuVisible();
  ["online-publish-district","online-district-filter"].forEach(id=>{
   const select=$(id);if(!select)return;
-  const list=(id==="online-publish-district"&&isAdminUser)?[{value:"all",bn:"All (সকল জেলা)",en:"All (All Districts)"}]:fullBangladeshDistricts;
-  const currentVal=select.value||"all";
-  select.innerHTML=list.map(district=>`<option value="${district.value}">${escapeHtml(district[language])}</option>`).join("");
-  select.value=list.some(d=>d.value===currentVal)?currentVal:"all";
-  if(id==="online-publish-district"&&isAdminUser)select.value="all";
+  const currentVal=select.value||(id==="online-publish-district"?(onlineDistrict||"all"):"all");
+  select.innerHTML=fullBangladeshDistricts.map(district=>`<option value="${district.value}">${escapeHtml(district[language])}</option>`).join("");
+  select.value=fullBangladeshDistricts.some(d=>d.value===currentVal)?currentVal:"all";
  });
 }
 function applyTheme(){
@@ -2918,7 +2918,7 @@ let presetProductCategory="",editingProductId="",editingKeepImg="",editingClearI
 applyTheme();
 try{applyLanguage()}catch(err){console.warn("applyLanguage deferred:",err?.message||err)}
 languageSelect?.addEventListener("change",()=>{language=languageSelect.value==="en"?"en":"bn";localStorage.setItem("sera-language",language);applyLanguage()});
-$("online-publish-enabled")?.addEventListener("change",e=>{const sel=$("online-publish-district");if(sel){sel.disabled=!e.target.checked;sel.value="all";}});
+$("online-publish-enabled")?.addEventListener("change",e=>{const sel=$("online-publish-district");if(sel){sel.disabled=!e.target.checked;if(!sel.value)sel.value=onlineDistrict||"all";}});
 $("online-district-filter")?.addEventListener("change",()=>loadOnlineProducts($("online-district-filter")?.value||"all"));
 $("theme-select")?.addEventListener("change",()=>{theme=normalizeDesignStyle($("theme-select").value)||"liquid-glass";applyTheme()});
 $("cs-color")?.addEventListener("change",updateComputerPrice);
@@ -7311,7 +7311,7 @@ $("settings-form").addEventListener("submit",async e=>{
  try{
   await onlineSettingsReady;
   const previous={onlineEnabled,onlineDistrict};
-  const enabled=$("online-publish-enabled").checked,district=isAdminMenuVisible()?"all":($("online-publish-district").value||"all");
+  const enabled=$("online-publish-enabled").checked,district=$("online-publish-district").value||onlineDistrict||"all";
   const businessBkash=cleanPhone($("business-bkash")?.value||""),businessBkashType=$("business-bkash-type")?.value||"Personal";
   const businessNagad=cleanPhone($("business-nagad")?.value||""),businessNagadType=$("business-nagad-type")?.value||"Personal";
   const shopCheck=CH?CH.validateShopSettings({businessWhatsapp:$("business-whatsapp")?.value||"",businessHours:$("business-hours")?.value||"",facebookUrl:$("business-facebook")?.value||""}):{ok:true,errors:{},values:{businessWhatsapp:"",businessHours:"",facebookUrl:""}};
@@ -7335,9 +7335,9 @@ $("settings-form").addEventListener("submit",async e=>{
   }catch(error){
    try{
     await saveBusinessSettings({...data,onlineEnabled:previous.onlineEnabled,onlineDistrict:previous.onlineDistrict});
-    if(previous.onlineEnabled)await syncOnlineListings(currentUser.uid,true,"all");
-    onlineEnabled=previous.onlineEnabled;onlineDistrict="all";
-    $("online-publish-enabled").checked=onlineEnabled;$("online-publish-district").value="all";$("online-publish-district").disabled=!onlineEnabled;
+    if(previous.onlineEnabled)await syncOnlineListings(currentUser.uid,true,previous.onlineDistrict||"all");
+    onlineEnabled=previous.onlineEnabled;onlineDistrict=previous.onlineDistrict||"all";
+    $("online-publish-enabled").checked=onlineEnabled;$("online-publish-district").value=onlineDistrict;$("online-publish-district").disabled=!onlineEnabled;
     settingsStatusKey="";$("settings-status").textContent=t("onlinePublishError")+error.message;
    }catch(rollbackError){
     console.error("Could not restore online listings after a failed settings save:",rollbackError);
@@ -7428,7 +7428,7 @@ async function loadSettings(){
    nagadOpening:Number(x.nagadOpeningBalance)||0,
    nagadCommRate:Number.isFinite(Number(x.nagadCommissionRate))?Math.max(0,Number(x.nagadCommissionRate)):4.1
   };
-  onlineEnabled=Boolean(x.onlineEnabled);onlineDistrict="all";
+  onlineEnabled=Boolean(x.onlineEnabled);onlineDistrict=fullBangladeshDistricts.some(d=>d.value===x.onlineDistrict)?x.onlineDistrict:"all";
   dbShopTypeLoaded=["studio","grocery"].includes(x.shopType)?x.shopType:"";
   if(dbShopTypeLoaded&&currentUser?.uid)setSavedShopType(currentUser.uid,dbShopTypeLoaded);
  }else{
@@ -7450,7 +7450,7 @@ async function loadSettings(){
  if($("business-nagad"))$("business-nagad").value=shopPaymentSettings.nagad;
  if($("business-nagad-type"))$("business-nagad-type").value=shopPaymentSettings.nagadType;
  $("online-publish-enabled").checked=onlineEnabled;
- $("online-publish-district").value="all";
+ $("online-publish-district").value=onlineDistrict||"all";
  $("online-publish-district").disabled=!onlineEnabled;
  updateCustomerPageLink(currentUser?.uid||"");
  settingsStatusKey="settingsSavedForUser";$("settings-status").textContent=t(settingsStatusKey);
@@ -11272,11 +11272,18 @@ function renderAdminBackups(data){
   ?`<table class="data-table"><thead><tr><th>Snapshot ID</th><th>Trigger</th><th>${t("adminSizeCol")}</th><th>${t("date")}</th><th>${t("adminActionCol")}</th></tr></thead><tbody>${snaps.map(s=>`<tr><td><code>${escapeHtml(s.id)}</code></td><td>${escapeHtml(s.reason||"manual")}</td><td>${formatCloudBytes(s.sizeBytes||0)} (${s.fileCount||0} stores)</td><td>${formatDate(s.createdAt)}</td><td><button type="button" class="small-btn btn-secondary admin-backup-download-btn" data-backup-id="${escapeHtml(s.id)}">${escapeHtml(t("adminBackupDownloadBtn"))}</button> <button type="button" class="small-btn danger admin-backup-restore-btn" data-backup-id="${escapeHtml(s.id)}">${escapeHtml(t("adminBackupRestoreBtn"))}</button></td></tr>`).join("")}</tbody></table>`
   :`<p class="hint" style="margin:0">${escapeHtml(t("adminNoBackups"))}</p>`;
 }
+let accountSecurityLoadPromise=null;
 async function loadAccountSecurity(){
+ if(accountSecurityLoadPromise)return accountSecurityLoadPromise;
+ accountSecurityLoadPromise=loadAccountSecurityOnce().finally(()=>{accountSecurityLoadPromise=null;});
+ return accountSecurityLoadPromise;
+}
+async function loadAccountSecurityOnce(){
  if(!currentUser||staticHostMode)return;
  const emailEl=$("sec-alias-email"),uidEl=$("sec-alias-uid"),verEl=$("sec-alias-verified"),provEl=$("sec-alias-providers");
  const mfaStat=$("sec-mfa-status"),mfaSetupBtn=$("sec-mfa-setup-btn"),mfaDisableBtn=$("sec-mfa-disable-btn");
  if(!emailEl)return;
+ const secBox=$("settings-security-section");if(secBox)secBox.setAttribute("aria-busy","true");
  try{
   const [secRes,evRes]=await Promise.all([
    fetch("/api/auth/account-security",{headers:await subAuthHeaders()}),
@@ -11314,12 +11321,16 @@ async function loadAccountSecurity(){
    actSum.className="admin-alias-badge"+(alertCount>0?" is-warning":" is-verified");
   }
   if(actList){
-   const evs=Array.isArray(evData?.events)?evData.events:[];
+   const seenEv=new Set();
+   const evs=(Array.isArray(evData?.events)?evData.events:[]).filter(ev=>{
+    const key=[ev.type,ev.details,ev.ip,Math.floor((Number(ev.createdAt)||0)/60000)].join("|");
+    if(seenEv.has(key))return false;seenEv.add(key);return true;
+   });
    actList.innerHTML=evs.length
     ?evs.slice(0,10).map(ev=>`<div class="sec-activity-row"><div><span class="security-severity-badge is-${escapeHtml(ev.severity||"info")}">${escapeHtml(ev.type)}</span> <span>${escapeHtml(ev.details||"")}</span></div><span class="hint">${escapeHtml(ev.ip||"")} · ${formatDate(ev.createdAt)}</span></div>`).join("")
     :`<p class="hint" style="margin:4px 0 0">${escapeHtml(t("secActivityEmpty"))}</p>`;
   }
- }catch{}
+ }catch{}finally{if(secBox)secBox.removeAttribute("aria-busy");}
 }
 $("sec-email-req-btn")?.addEventListener("click",async e=>{
  const btn=e.currentTarget,statusEl=$("sec-status-msg");
@@ -12408,7 +12419,7 @@ function aggregateSalesBuckets(range){
   }
  }else{
   const fmt=new Intl.DateTimeFormat(language==="en"?"en-US":"bn-BD",{month:"short"});
-  for(let i=5;i>=0;i--){
+  for(let i=11;i>=0;i--){
    const mStart=new Date(now.getFullYear(),now.getMonth()-i,1);
    const mEnd=new Date(now.getFullYear(),now.getMonth()-i+1,1);
    buckets.push({label:fmt.format(mStart),start:mStart.getTime(),end:mEnd.getTime(),sales:0,profit:0});
@@ -12480,6 +12491,11 @@ function renderSalesOverviewChart(){
   <linearGradient id="dashProfitFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16a34a" stop-opacity="0.22"/><stop offset="100%" stop-color="#16a34a" stop-opacity="0.02"/></linearGradient>
  </defs>
  ${gridLines}
+ ${dashChartRange==="1y"?buckets.map((b,i)=>{
+   const slot=plotW/Math.max(buckets.length,1),bw=Math.max(5,Math.min(16,slot*0.28));
+   const cx=xPos(i);
+   return `<rect class="chart-bar chart-bar-sales" x="${(cx-bw-1).toFixed(1)}" y="${yPos(b.sales).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,baseLineY-yPos(b.sales)).toFixed(1)}" rx="2"/><rect class="chart-bar chart-bar-profit" x="${(cx+1).toFixed(1)}" y="${yPos(b.profit).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,baseLineY-yPos(b.profit)).toFixed(1)}" rx="2"/>`;
+ }).join(""):""}
  <path d="${sArea}" fill="url(#dashSalesFill)"/>
  <path d="${pArea}" fill="url(#dashProfitFill)"/>
  <path d="${sLine}" fill="none" stroke="#1d4ed8" stroke-width="2.8" stroke-linecap="round"/>

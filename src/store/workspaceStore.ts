@@ -184,7 +184,14 @@ export function toolToRoute(tool: ToolItem): HubRoute | null {
   return null;
 }
 
-export function parseHubLocation(pathname: string, search: string): HubRoute {
+export function parseHubLocation(pathname: string, search: string, hash = ""): HubRoute {
+  const cleanHash = String(hash || "").replace(/^#/, "").toLowerCase();
+  if (cleanHash === "online-tools" || cleanHash === "tools") {
+    return { module: "tools", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
+  if (cleanHash === "application-portals" || cleanHash === "portals") {
+    return { module: "home", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
+  }
   const params = new URLSearchParams(search || "");
   const toolId = params.get("tool");
   // Legacy redirect: আইডি কার্ড প্রিন্ট merged into NID scanner
@@ -231,7 +238,7 @@ function initialRoute(): HubRoute {
   if (typeof window === "undefined") {
     return { module: "home", docTemplateId: DEFAULT_DOC_TEMPLATE_ID, utilityTool: null };
   }
-  return parseHubLocation(window.location.pathname, window.location.search);
+  return parseHubLocation(window.location.pathname, window.location.search, window.location.hash);
 }
 
 interface WorkspaceStore {
@@ -469,7 +476,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
 
   syncFromLocation: () => {
     if (typeof window === "undefined") return;
-    const route = parseHubLocation(window.location.pathname, window.location.search);
+    const route = parseHubLocation(window.location.pathname, window.location.search, window.location.hash);
     set({
       activeModule: route.module,
       activeDocTemplateId: route.docTemplateId,

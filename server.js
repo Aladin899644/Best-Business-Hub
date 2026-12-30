@@ -482,6 +482,10 @@ function recordSecurityEvent({ type, severity = "info", category = "general", re
     acknowledged: false,
     createdAt: Date.now()
   };
+  const duplicate = securityState.events.find((e) =>
+    e.type === evt.type && e.email === evt.email && e.ip === evt.ip &&
+    e.details === evt.details && Math.abs((Number(e.createdAt) || 0) - evt.createdAt) < 60000);
+  if (duplicate) return duplicate;
   securityState.events.unshift(evt);
   if (securityState.events.length > 300) {
     securityState.events = securityState.events.slice(0, 300);
@@ -7905,15 +7909,39 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "landing.html"));
 });
 app.get("/landing.html", (_req, res) => res.redirect(301, "/"));
-const POLICY_PAGES = {
-  "/privacy": ["প্রাইভেসি পলিসি", "আপনার অ্যাকাউন্ট ও দোকানের হিসাব আপনার অ্যাকাউন্টের জন্য সংরক্ষিত হয়। কাস্টমার পেজে শুধু আপনি সেটিংসে প্রকাশ করা দোকানের তথ্য ও অনলাইন পণ্য দেখা যায়; স্টকের সঠিক সংখ্যা ডিফল্টভাবে দেখানো হয় না। পেমেন্ট যাচাইয়ের জন্য জমা দেওয়া TrxID ও প্ল্যানের তথ্য ব্যবহার করা হয়। নিজের পাসওয়ার্ড, webhook লিংক বা যাচাই কোড অন্যের সঙ্গে শেয়ার করবেন না।"],
-  "/terms": ["শর্তাবলি", "৭ দিনের ফ্রি ট্রায়ালের পর মাসিক ৳২০০ বা বার্ষিক ৳২,০০০ প্ল্যান প্রযোজ্য। বিকাশে পেমেন্ট করে TrxID জমা দিলে যাচাই ও অনুমোদনের পর প্ল্যান চালু হয়। ভুল তথ্য, অন্যের অ্যাকাউন্ট ব্যবহার বা সেবার অপব্যবহার করলে অ্যাকাউন্ট সীমিত হতে পারে। নিজের হিসাবের তথ্যের সঠিকতা যাচাই করা ব্যবহারকারীর দায়িত্ব।"],
-  "/support": ["সাপোর্ট", "সাহায্যের জন্য আগে লগইন করে অ্যাপের সাহায্য কেন্দ্র দেখুন। পেমেন্টের সমস্যায় TrxID, প্ল্যানের ধরন ও তারিখ সংরক্ষণ করুন; পাসওয়ার্ড বা যাচাই কোড কাউকে দেবেন না। দোকানের কাস্টমার পেজের যোগাযোগের তথ্য সংশ্লিষ্ট দোকান সেটিংসে বসালে সেখানে দেখা যাবে।"]
-};
-app.get(["/privacy", "/terms", "/support"], (req, res) => {
-  const [title, body] = POLICY_PAGES[req.path];
+function policySupportEmail() {
+  const raw = String(adminStore?.settings?.supportEmail || DEFAULT_ADMIN_SETTINGS.supportEmail || "").trim();
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(raw) ? raw : "";
+}
+function policySections(pathname) {
+  const email = policySupportEmail();
+  const contact = email
+    ? `<p>যোগাযোগ: <a href="mailto:${email}">${email}</a>। পাসওয়ার্ড, যাচাই কোড, webhook লিংক বা পেমেন্ট PIN কখনো ইমেইলে পাঠাবেন না।</p>`
+    : `<p>যোগাযোগের জন্য অ্যাপে লগইন করে সাহায্য কেন্দ্র দেখুন। পাসওয়ার্ড, যাচাই কোড, webhook লিংক বা পেমেন্ট PIN কাউকে দেবেন না।</p>`;
+  if (pathname === "/privacy") return ["প্রাইভেসি পলিসি", `
+    <h2>কোন তথ্য সংরক্ষণ হয়</h2><p>অ্যাকাউন্টের ইমেইল/লগইন মাধ্যম, দোকানের সেটিং, পণ্য, বিক্রি, বাকি, সার্ভিস অর্ডার, bKash/Nagad এজেন্ট হিসাব এবং আপনি আপলোড করা ফাইল আপনার অ্যাকাউন্টের কাজের জন্য সংরক্ষণ করা হয়। নিরাপত্তার জন্য লগইন সফল/ব্যর্থ হওয়ার মতো সীমিত security event-ও রাখা হতে পারে।</p>
+    <h2>কাস্টমার পেজে কী দেখা যায়</h2><p>শুধু নির্দিষ্ট দোকানের লিংকে (?shop=…) সেই দোকান সেটিংসে প্রকাশ করা নাম, ঠিকানা, ফোন/WhatsApp, খোলার সময়, Facebook লিংক ও অনলাইনে প্রকাশিত পণ্য দেখা যায়। শুধু /customer খুললে কোনো নির্দিষ্ট দোকান অনুমান করে তার তথ্য দেখানো হয় না। স্টকের সঠিক সংখ্যা ডিফল্টভাবে লুকানো থাকে; দোকানদার চালু করলেই দেখা যায়।</p>
+    <h2>পেমেন্ট ও তৃতীয় পক্ষ</h2><p>সাবস্ক্রিপশন যাচাইয়ে প্ল্যান, পরিমাণ ও TrxID ব্যবহার হয়। Google লগইন, Firebase, হোস্টিং, ইমেইল পাঠানো বা AI টুল ব্যবহার করলে সংশ্লিষ্ট সেবাদাতা তাদের নিজস্ব নীতিমালা অনুযায়ী প্রয়োজনীয় তথ্য প্রক্রিয়া করতে পারে। ছবি/ডকুমেন্ট টুলে আপলোডের আগে সংবেদনশীল তথ্য যাচাই করুন।</p>
+    <h2>আপনার নিয়ন্ত্রণ</h2><p>সেটিংস থেকে দোকানের প্রকাশিত তথ্য ও অনলাইন পণ্য বন্ধ/বদল করা যায়। অ্যাকাউন্টের হিসাব মোছার অপশন সেটিংসে আছে; মোছার আগে ব্যাকআপ নিন, কারণ মুছে ফেলা হিসাব ফেরত নাও আসতে পারে।</p>${contact}`];
+  if (pathname === "/terms") return ["শর্তাবলি", `
+    <h2>সেবা ও অ্যাকাউন্ট</h2><p>সেরা বিজনেস হাব দোকানের হিসাব, স্টুডিও/সার্ভিস কাজ, বাকি খাতা, মোবাইল ব্যাংকিং এজেন্ট হিসাব ও অনলাইন টুলের সফটওয়্যার। নিজের অ্যাকাউন্ট ও লগইন তথ্য সুরক্ষিত রাখা এবং হিসাবের তথ্যের সঠিকতা যাচাই করা ব্যবহারকারীর দায়িত্ব। অন্যের অ্যাকাউন্ট ব্যবহার, ভুয়া তথ্য বা সেবার অপব্যবহার করলে অ্যাকাউন্ট সীমিত হতে পারে।</p>
+    <h2>ট্রায়াল ও প্ল্যান</h2><p>৭ দিনের ফ্রি ট্রায়ালের পর মাসিক ৳২০০ (৩০ দিন) বা বার্ষিক ৳২,০০০ (৩৬০ দিন, ২ মাস ফ্রি) প্ল্যান প্রযোজ্য। bKash-এ পেমেন্ট করে সঠিক TrxID জমা দিলে যাচাই ও অনুমোদনের পর মেয়াদ যোগ হয়। ভুল TrxID/পরিমাণ হলে অনুমোদন আটকে যেতে পারে।</p>
+    <h2>ডেটা ও সেবার उपलब्धতা</h2><p>গুরুত্বপূর্ণ হিসাবের নিয়মিত ব্যাকআপ রাখুন। ফ্রি হোস্টিং ঘুমিয়ে থাকলে প্রথমবার খুলতে দেরি হতে পারে এবং রক্ষণাবেক্ষণ/নেটওয়ার্ক সমস্যায় সাময়িক বিঘ্ন ঘটতে পারে। আইন বা অফিসিয়াল আবেদনের ক্ষেত্রে সংশ্লিষ্ট অফিসিয়াল ওয়েবসাইটের তথ্যই চূড়ান্ত।</p>${contact}`];
+  return ["সাপোর্ট", `
+    <h2>সাহায্য পাওয়ার উপায়</h2><p>আগে লগইন করে অ্যাপের সাহায্য কেন্দ্রের গাইড দেখুন। সমস্যা থাকলে কোন পেজে, কী চাপার পর, কী বার্তা এসেছে—স্ক্রিনশটসহ লিখুন। সাহায্য কেন্দ্রের নোট ফর্মটি শুধু আপনার ডিভাইসে সংরক্ষণ হয়, সাপোর্টে পাঠায় না।</p>
+    <h2>পেমেন্ট সমস্যা</h2><p>TrxID, প্ল্যানের ধরন (মাসিক/বার্ষিক), পরিমাণ ও তারিখ সংরক্ষণ করুন এবং সেগুলো জানান। পাসওয়ার্ড, যাচাই কোড বা PIN কখনো জানাবেন না।</p>
+    <h2>লগইন সমস্যা</h2><p>Google দিয়ে খোলা অ্যাকাউন্টে একই Google অ্যাকাউন্ট ব্যবহার করুন। ইমেইল/পাসওয়ার্ড অ্যাকাউন্টে পাসওয়ার্ড ভুলে গেলে লগইন পেজের রিকভারি ব্যবহার করুন।</p>${contact}`];
+}
+app.get(["/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/support"], (req, res) => {
+  if (req.path === "/privacy-policy") return res.redirect(301, "/privacy");
+  if (req.path === "/terms-of-service") return res.redirect(301, "/terms");
+  const [title, body] = policySections(req.path);
   res.setHeader("cache-control", "no-cache, must-revalidate");
-  res.type("html").send(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04101f"><title>${title} | সেরা বিজনেস হাব</title><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/design-themes.css?v=4"><script src="/design-themes.js?v=3"></script><style>*{box-sizing:border-box}body{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;margin:0;min-height:100vh;line-height:1.8;color:var(--sera-ink)}header{position:sticky;top:0;z-index:10}.policy-wrap{max-width:900px;margin:auto;padding:28px 20px 48px}.policy-brand{display:flex;align-items:center;gap:10px;color:var(--sera-ink);text-decoration:none;font-weight:800;font-size:20px}.policy-brand img{width:38px;height:38px}.policy-top{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:900px;margin:auto;padding:13px 20px}.policy-card{margin-top:26px;padding:clamp(24px,5vw,44px);background:var(--sera-surface);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow-soft);backdrop-filter:var(--sera-blur)}.policy-card h1{margin:0 0 14px;font-size:clamp(28px,5vw,40px);line-height:1.3}.policy-card p{color:var(--sera-muted);font-size:17px}.policy-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.policy-links a{padding:10px 16px;border:1px solid var(--sera-line);border-radius:999px;background:var(--sera-surface-2);color:var(--sera-ink);text-decoration:none;font-weight:700}.policy-links a[aria-current="page"]{background:var(--sera-accent);color:var(--sera-on-accent);border-color:transparent}</style></head><body><header><div class="policy-top"><a class="policy-brand" href="/"><img src="/app-icon.svg" alt="">সেরা বিজনেস হাব</a><div data-sera-theme-switcher></div></div></header><main class="policy-wrap"><article class="policy-card"><a href="/">← হোম</a><h1>${title}</h1><p>${body}</p><nav class="policy-links" aria-label="নীতিমালা"><a href="/privacy"${req.path==="/privacy"?' aria-current="page"':""}>প্রাইভেসি পলিসি</a><a href="/terms"${req.path==="/terms"?' aria-current="page"':""}>শর্তাবলি</a><a href="/support"${req.path==="/support"?' aria-current="page"':""}>সাপোর্ট</a><a href="/login">লগইন</a></nav></article></main></body></html>`);
+  res.type("html").send(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04101f"><title>${title} | সেরা বিজনেস হাব</title><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/design-themes.css?v=5"><script src="/design-themes.js?v=4"></script><style>*{box-sizing:border-box}body{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;margin:0;min-height:100vh;line-height:1.8;color:var(--sera-ink)}header{position:sticky;top:0;z-index:10}.policy-wrap{max-width:900px;margin:auto;padding:28px 20px 48px}.policy-brand{display:flex;align-items:center;gap:10px;color:var(--sera-ink);text-decoration:none;font-weight:800;font-size:20px}.policy-brand img{width:38px;height:38px}.policy-top{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:900px;margin:auto;padding:13px 20px}.policy-card{margin-top:26px;padding:clamp(24px,5vw,44px);background:var(--sera-surface);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow-soft);backdrop-filter:var(--sera-blur)}.policy-card h1{margin:0 0 14px;font-size:clamp(28px,5vw,40px);line-height:1.3}.policy-card h2{margin:26px 0 6px;font-size:21px}.policy-card p{color:var(--sera-muted);font-size:17px;margin:6px 0}.policy-card a{color:var(--sera-accent);font-weight:700}.policy-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.policy-links a{padding:10px 16px;border:1px solid var(--sera-line);border-radius:999px;background:var(--sera-surface-2);color:var(--sera-ink);text-decoration:none;font-weight:700}.policy-links a[aria-current="page"]{background:var(--sera-accent);color:var(--sera-on-accent);border-color:transparent}</style></head><body><header><div class="policy-top"><a class="policy-brand" href="/"><img src="/app-icon.svg" alt="">সেরা বিজনেস হাব</a><div data-sera-theme-switcher></div></div></header><main class="policy-wrap"><article class="policy-card"><a href="/">← হোম</a><h1>${title}</h1>${body}<nav class="policy-links" aria-label="নীতিমালা"><a href="/privacy"${req.path==="/privacy"?' aria-current="page"':""}>প্রাইভেসি পলিসি</a><a href="/terms"${req.path==="/terms"?' aria-current="page"':""}>শর্তাবলি</a><a href="/support"${req.path==="/support"?' aria-current="page"':""}>সাপোর্ট</a><a href="/login">লগইন</a></nav></article></main></body></html>`);
+});
+app.get("/dashboard", (_req, res) => {
+  res.setHeader("cache-control", "no-store");
+  return res.redirect(302, "/studio/dashboard");
 });
 
 app.get("/manifest.json", (_req, res) => {
@@ -8034,7 +8062,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "130", "boot-loader.js": "5", "design-themes.css": "4", "design-themes.js": "3", "style.css": "111", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "3", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "131", "boot-loader.js": "5", "design-themes.css": "5", "design-themes.js": "4", "style.css": "112", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "3", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
@@ -8057,7 +8085,7 @@ app.use((req, res) => {
     return res.status(404).json({ error: "পাওয়া যায়নি।" });
   }
   res.setHeader("cache-control", "no-store");
-  return res.status(404).type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>পেজ পাওয়া যায়নি | সেরা বিজনেস হাব</title><link rel="stylesheet" href="/design-themes.css?v=4"><script src="/design-themes.js?v=3"></script><style>body{font-family:"Noto Sans Bengali",system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:520px;text-align:center;background:var(--sera-surface);color:var(--sera-ink);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow);padding:36px 28px}a{display:inline-block;margin:8px;padding:12px 20px;border-radius:var(--sera-radius);background:var(--sera-accent);color:var(--sera-on-accent);text-decoration:none;font-weight:800}a.alt{background:var(--sera-surface-2);color:var(--sera-ink);border:1px solid var(--sera-line)}.sera-theme-floating{position:fixed!important;top:16px!important;right:16px!important;bottom:auto!important;left:auto!important;height:fit-content!important;align-self:start}main a{color:var(--sera-on-accent)!important}main a.alt{color:var(--sera-ink)!important}</style></head><body><main><h1>পেজ পাওয়া যায়নি</h1><p>আপনি যে পেজটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।</p><a href="/">হোমে যান</a><a class="alt" href="/login">লগইন করুন</a><a class="alt" href="/tools">টুলস</a></main></body></html>`);
+  return res.status(404).type("html").send(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>পেজ পাওয়া যায়নি | সেরা বিজনেস হাব</title><link rel="stylesheet" href="/design-themes.css?v=5"><script src="/design-themes.js?v=4"></script><style>body{font-family:"Noto Sans Bengali",system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:520px;text-align:center;background:var(--sera-surface);color:var(--sera-ink);border:var(--sera-border-width) solid var(--sera-line);border-radius:var(--sera-radius-lg);box-shadow:var(--sera-shadow);padding:36px 28px}a{display:inline-block;margin:8px;padding:12px 20px;border-radius:var(--sera-radius);background:var(--sera-accent);color:var(--sera-on-accent);text-decoration:none;font-weight:800}a.alt{background:var(--sera-surface-2);color:var(--sera-ink);border:1px solid var(--sera-line)}.sera-theme-floating{position:fixed!important;top:16px!important;right:16px!important;bottom:auto!important;left:auto!important;height:fit-content!important;align-self:start}main a{color:var(--sera-on-accent)!important}main a.alt{color:var(--sera-ink)!important}</style></head><body><main><h1>পেজ পাওয়া যায়নি</h1><p>আপনি যে পেজটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।</p><a href="/">হোমে যান</a><a class="alt" href="/login">লগইন করুন</a><a class="alt" href="/tools">টুলস</a></main></body></html>`);
 });
 
 app.use((err, req, res, _next) => {

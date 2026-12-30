@@ -118,7 +118,7 @@ export function Topbar() {
             <span>ব্যবসা ও বাকি খাতা</span>
           </a>
 
-          <button
+          {session.authenticated && (<button
             type="button"
             onClick={() => setActiveModule("account")}
             className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#263445] bg-[#17212d] px-2.5 py-1.5 text-xs font-medium text-[#f8fafc] transition hover:border-[#10b981]/50 sm:inline-flex"
@@ -127,10 +127,10 @@ export function Topbar() {
             <Coins className="h-3.5 w-3.5 text-[#10b981]" />
             <span className="tabular-nums">{credits}</span>
             <span className="hidden text-[#94a3b8] lg:inline">ক্রেডিট</span>
-          </button>
+          </button>)}
 
-          {/* Notifications */}
-          <div className="relative" ref={notifRef}>
+          {/* Notifications: signed-in only, no guest profile/bell */}
+          {session.authenticated && (<div className="relative" ref={notifRef}>
             <button
               type="button"
               onClick={() => {
@@ -165,9 +165,8 @@ export function Topbar() {
                 </div>
               </div>
             )}
-          </div>
-
-          <button
+          </div>)}
+          {session.authenticated ? (<button
             type="button"
             onClick={() => setActiveModule("account")}
             className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[#263445] bg-[#111827] text-[#cbd5e1] transition hover:border-[#10b981]/50 hover:text-[#f8fafc] sm:flex"
@@ -175,7 +174,9 @@ export function Topbar() {
             title={session.name}
           >
             <User className="h-4 w-4" />
-          </button>
+          </button>) : (
+            <a href="/login?next=%2Ftools" className="hidden h-9 items-center rounded-lg border border-[#263445] bg-[#111827] px-3 text-xs font-semibold text-[#f8fafc] sm:inline-flex">লগইন</a>
+          )}
 
           <button
             type="button"

@@ -8202,3 +8202,11 @@ body:not([data-theme="light"]) .hint,body:not([data-theme="light"]) .page-subtit
 #customer-screen.is-loading::after{content:"দোকানের তথ্য লোড হচ্ছে...";display:block;text-align:center;padding:4rem 1rem;font-weight:700}
 .due-after-preview.is-warning{background:#fff7ed;color:#9a3412;border:1px solid #fdba74;padding:.65rem;border-radius:.65rem;font-weight:700}
 body,.btn,input,select,textarea{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}
+
+/* Live follow-up: sidebar children never shrink/overlap; yearly bars */
+.sidebar>*{flex-shrink:0}
+.sidebar .nav-menu{flex:0 0 auto}
+.sidebar-plan-card{margin-top:max(14px,auto)}
+.chart-bar-sales{fill:#2563eb;opacity:.82}
+.chart-bar-profit{fill:#16a34a;opacity:.82}
+#settings-security-section[aria-busy="true"]{opacity:.72;pointer-events:none}

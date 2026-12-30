@@ -135,7 +135,11 @@ export function WorkspaceShell() {
     // from the URL (single routing table lives in workspaceStore).
     const onPopState = () => syncFromLocation();
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    window.addEventListener("hashchange", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("hashchange", onPopState);
+    };
   }, [hydrateWorkspace, syncFromLocation]);
 
   const renderModule = () => {

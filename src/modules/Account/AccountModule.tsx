@@ -37,11 +37,11 @@ export default function AccountModule() {
           <div>
             <h1 className="text-xl font-bold text-[#f8fafc]">{session.name}</h1>
             <p className="text-xs text-[#94a3b8]">
-              {session.authenticated ? session.email : "অতিথি সেশন — ফ্রি অ্যাক্সেস চালু রয়েছে"}
+              {session.authenticated ? session.email : "লগইন করা নেই — টুল ব্যবহারে লগইন লাগবে"}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <span className="rounded bg-[#10b981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10b981]">
-                ফ্রি অ্যাক্সেস সক্রিয়
+                {session.authenticated ? "অ্যাকাউন্ট সক্রিয়" : "লগইন প্রয়োজন"}
               </span>
               {session.isAdmin && (
                 <button

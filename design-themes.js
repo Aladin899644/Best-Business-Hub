@@ -234,6 +234,14 @@
     document.body.dataset.designStyle = current;
     document.body.dataset.theme = BY_ID[current].base;
     var hosts = document.querySelectorAll("[data-sera-theme-switcher]");
+    // A fallback floating button may mount before React renders the real
+    // header slot; once a real slot exists, remove the duplicate.
+    if (hosts.length > 1) {
+      hosts.forEach(function (host) {
+        if (host.classList.contains("sera-theme-floating")) host.remove();
+      });
+      hosts = document.querySelectorAll("[data-sera-theme-switcher]");
+    }
     hosts.forEach(buildSwitcher);
     if (!hosts.length) {
       // Fallback only where no header slot exists (e.g. a bare tool
