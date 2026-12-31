@@ -1104,7 +1104,7 @@ Object.assign(translations.bn,{
  loginGoogleOption:"Google (Gmail) দিয়ে লগইন",
  orDivider:"অথবা",authTabLogin:"লগইন",authTabRegister:"নতুন অ্যাকাউন্ট",
  authIdentifierPlaceholder:"ইমেইল বা মোবাইল নম্বর",authPasswordPlaceholder:"আপনার পাসওয়ার্ড",
- authNamePlaceholder:"আপনার নাম / দোকানের নাম",authNewPasswordPlaceholder:"নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)",
+ authNamePlaceholder:"আপনার নাম / দোকানের নাম",authNewPasswordPlaceholder:"কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা",
  authLoginSubmit:"লগইন করুন",authRegisterSubmit:"অ্যাকাউন্ট তৈরি ও লগইন",
  authWorkspaceWelcome:"সফলভাবে লগইন হয়েছে",
  entryStep1Kicker:"ধাপ ১ / ৩ · অ্যাকাউন্ট লগইন",
@@ -1223,7 +1223,7 @@ Object.assign(translations.en,{
  loginGoogleOption:"Sign in with Google (Gmail)",
  orDivider:"or",authTabLogin:"Sign In",authTabRegister:"Create Account",
  authIdentifierPlaceholder:"Email or mobile number",authPasswordPlaceholder:"Your password",
- authNamePlaceholder:"Your name / shop name",authNewPasswordPlaceholder:"New password (min 6 chars)",
+ authNamePlaceholder:"Your name / shop name",authNewPasswordPlaceholder:"At least 8 characters, letter + number",
  authLoginSubmit:"Sign In",authRegisterSubmit:"Create Account & Sign In",
  authWorkspaceWelcome:"Signed in successfully",
  authEmailPlaceholder:"Gmail / Email address",
@@ -3355,6 +3355,8 @@ function setAuthTab(tab){
  const isReg=tab==="register";
  $("auth-tab-login")?.classList.toggle("active",!isReg);
  $("auth-tab-register")?.classList.toggle("active",isReg);
+ $("auth-tab-login")?.setAttribute("aria-selected",String(!isReg));
+ $("auth-tab-register")?.setAttribute("aria-selected",String(isReg));
  hideAuthAuxViews("ws");
  if($("ws-login-form"))$("ws-login-form").hidden=isReg;
  if($("ws-register-form"))$("ws-register-form").hidden=!isReg;
@@ -3373,11 +3375,30 @@ function setEntryAuthTab(tab){
  const isReg=tab==="register";
  $("entry-auth-tab-login")?.classList.toggle("active",!isReg);
  $("entry-auth-tab-register")?.classList.toggle("active",isReg);
+ $("entry-auth-tab-login")?.setAttribute("aria-selected",String(!isReg));
+ $("entry-auth-tab-register")?.setAttribute("aria-selected",String(isReg));
  hideAuthAuxViews("entry");
  if($("entry-login-form"))$("entry-login-form").hidden=isReg;
  if($("entry-register-form"))$("entry-register-form").hidden=!isReg;
  setWsAuthError("");
 }
+// Acquisition links use /login?signup=1. That intent must open the
+// new-account form directly instead of landing on the login tab and
+// making a first-time visitor hunt for the register tab. Accept the
+// common truthy spellings, but never treat signup=0/false as signup.
+function signupRequestedFromUrl(search=location.search||""){
+ try{
+  const value=String(new URLSearchParams(search||"").get("signup")||"").trim().toLowerCase();
+  return ["1","true","yes","register"].includes(value);
+ }catch{return false}
+}
+function applySignupEntryTab(){
+ if(!signupRequestedFromUrl())return false;
+ setEntryAuthTab("register");
+ setAuthTab("register");
+ return true;
+}
+applySignupEntryTab();
 loginBtn.addEventListener("click",()=>openAuthModal("login"));
 $("modal-google-login-btn")?.addEventListener("click",()=>{closeAuthModal();triggerGoogleLogin(false)});
 $("auth-modal-close-btn")?.addEventListener("click",closeAuthModal);
@@ -3901,7 +3922,7 @@ function syncEntryUrl(stage,page="dashboard"){
    nextPath=`/${branch}/${target}`;
    // Landing in the app consumes the return route; drop ?next=.
    const params=new URLSearchParams(search);
-   if(params.has("next")){params.delete("next");const qs=params.toString();nextSearch=qs?"?"+qs:"";}
+   if(params.has("next")||params.has("signup")){params.delete("next");params.delete("signup");const qs=params.toString();nextSearch=qs?"?"+qs:"";}
   }else if(stage==="login"||stage==="shop-select"){
    // Preserve the protected deep link through the login screen instead
    // of silently dropping it (auth may still be restoring).
@@ -4272,6 +4293,7 @@ const handleAuthState=user=>{
     loadSubscriptionStatus();
     if(typeof renderDashboardInsights==="function")renderDashboardInsights();
     if(authInitialSettled){
+     applySignupEntryTab();
      setEntryStage("login");
      dismissBootLoader();
     }

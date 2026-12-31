@@ -45,9 +45,9 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v143") && sw.includes("design-themes.css?v=5") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v143");
+ok(sw.includes("sera-business-hub-v144") && sw.includes("design-themes.css?v=5") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v144");
 ok(server.includes('"design-themes.css": "5"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
-ok(index.includes("script.js?v=131") && sw.includes("script.js?v=131"), "dashboard script cache bumped");
+ok(index.includes("script.js?v=132") && sw.includes("script.js?v=132"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
 // Functional: default, legacy migration, persistence, cycle, invalid input.

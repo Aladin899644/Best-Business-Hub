@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v143";
+const CACHE_NAME = "sera-business-hub-v144";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -17,7 +17,7 @@ const APP_SHELL = [
   "./due-ledger-engine.js?v=108",
   "./customer-helpers.js?v=3",
   "./landing.js?v=1",
-  "./script.js?v=131",
+  "./script.js?v=132",
   "./payment-gateway-ui.js?v=110",
   "./jarvis-assistant.js?v=108",
   "./mark58-face.json",

@@ -39,7 +39,7 @@ ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v143"), "sw no duplicate landing precache + version bump");
+ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v144"), "sw no duplicate landing precache + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));
@@ -53,7 +53,7 @@ for (const route of ["/photo-studio","/ocr","/ai-studio","/tools","/studio-hub"]
 const servicesSection = landing.slice(landing.indexOf('<div class="services">'), landing.indexOf('<section id="about">'));
 const serviceHrefs = [...servicesSection.matchAll(/<a class="scard" href="([^"]+)"/g)].map(m => m[1]);
 ok(serviceHrefs.length === 6, "all 6 upper service cards are clickable links");
-ok(JSON.stringify(serviceHrefs) === JSON.stringify(["/studio/due","/photo-studio","/studio/products","/studio/dashboard","/login","/tools"]), "service cards use real existing routes, no in-page scroll links");
+ok(JSON.stringify(serviceHrefs) === JSON.stringify(["/studio/due","/photo-studio","/studio/products","/studio/dashboard","/login?signup=1","/tools"]), "service cards use real existing routes, no in-page scroll links");
 ok(!/href="#(?:features|tools|price)"/.test(servicesSection), "service cards do not scroll to landing sections");
 ok((servicesSection.match(/class="open"/g) || []).length === 6, "every service card shows an open action");
 ok(landing.includes(".scard:hover,.scard:focus-visible") && landing.includes("rgba(0,208,132,.78)"), "service cards premium navy/emerald hover + focus");
