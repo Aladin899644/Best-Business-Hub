@@ -36,11 +36,19 @@ ok(!script.includes("/customer?shop=${encodeURIComponent(targetUid)}"), "share l
 ok(script.includes("p.publicShopId === shopUid || p.ownerUid === shopUid"), "opaque link resolves, legacy link still works");
 ok(server.includes("ownerUid: _o, id: _i") && server.includes("publicShopId: shopIdByOwner.get(_owner)"), "public API strips owner UID");
 ok(rules.includes("'^shop_[a-f0-9]{16,32}$'"), "rules validate publicShopId");
+// Customer online-products intro + FAQ copy follows contact state:
+// no WhatsApp promise when the shop has no WhatsApp/contact number.
+ok(index.includes('id="customer-products-intro"'), "products intro addressable");
+ok(script.includes("পছন্দের পণ্যের নিচে কল বাটনে চাপ দিয়ে দোকানে কল করে অর্ডার করুন"), "call-only products intro");
+ok(script.includes("দোকানের যোগাযোগের নম্বর এখনো দেওয়া হয়নি, তাই এই পেজ থেকে এখন অর্ডার করা যাবে না"), "no-contact products intro makes no WhatsApp promise");
+ok(index.includes('id="customer-faq-banking"') && index.includes('id="customer-faq-price"'), "banking/price FAQ addressable");
+ok(script.includes("চার্জ ও সীমা দোকানে এসে জেনে নিন") && script.includes("দোকানে এসে দাম জেনে নিন"), "no-contact FAQ copy");
+ok(design.includes(".sidebar-shop-status strong,") && design.includes("color:var(--sera-sidebar-ink);opacity:1"), "sidebar shop type uses sidebar ink in all styles");
 // Cache markers consistent everywhere.
 for (const [name, s] of [["index", index], ["sw", sw], ["server", server]]) {
-  ok(s.includes("script.js?v=134") || name === "server", `${name} script marker`);
+  ok(s.includes("script.js?v=135") || name === "server", `${name} script marker`);
 }
-ok(index.includes("style.css?v=114") && index.includes("design-themes.css?v=7"), "index css markers bumped");
-ok(sw.includes("sera-business-hub-v146") && sw.includes("style.css?v=114") && sw.includes("design-themes.css?v=7"), "SW precache markers match");
-ok(server.includes('"script.js": "134"') && server.includes('"style.css": "114"') && server.includes('"design-themes.css": "7"'), "server immutable versions match");
+ok(index.includes("style.css?v=114") && index.includes("design-themes.css?v=8"), "index css markers bumped");
+ok(sw.includes("sera-business-hub-v147") && sw.includes("style.css?v=114") && sw.includes("design-themes.css?v=8"), "SW precache markers match");
+ok(server.includes('"script.js": "135"') && server.includes('"style.css": "114"') && server.includes('"design-themes.css": "8"'), "server immutable versions match");
 console.log(`live-remaining-2026-12-31: ${n} checks passed`);

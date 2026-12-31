@@ -78,7 +78,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="stylesheet" href="style.css?v=114">
-  <link rel="stylesheet" href="design-themes.css?v=7">
+  <link rel="stylesheet" href="design-themes.css?v=8">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -272,7 +272,7 @@
 
     <section class="customer-section" aria-labelledby="customer-products-title">
       <h2 id="customer-products-title">অনলাইন পণ্য</h2>
-      <p class="customer-section-hint">পছন্দের পণ্যে WhatsApp বাটনে চাপ দিলেই অর্ডারের মেসেজ তৈরি হয়ে যাবে।</p>
+      <p class="customer-section-hint" id="customer-products-intro">পছন্দের পণ্যে WhatsApp বাটনে চাপ দিলেই অর্ডারের মেসেজ তৈরি হয়ে যাবে।</p>
       <p id="customer-products-status" class="status-box" role="status" aria-live="polite">পণ্য লোড হচ্ছে...</p>
       <div id="customer-products-grid" class="online-products-grid customer-products-grid"></div>
     </section>
@@ -333,11 +333,11 @@
         </details>
         <details>
           <summary>বিকাশ ও নগদে কী কী সার্ভিস পাওয়া যায়?</summary>
-          <p>ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।</p>
+          <p id="customer-faq-banking">ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।</p>
         </details>
         <details>
           <summary>ছবি প্রিন্ট বা কার্ড প্রিন্টের দাম কত?</summary>
-          <p>সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। WhatsApp-এ ছবি পাঠিয়ে বা কল করে দাম জেনে নিন।</p>
+          <p id="customer-faq-price">সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। WhatsApp-এ ছবি পাঠিয়ে বা কল করে দাম জেনে নিন।</p>
         </details>
         <details>
           <summary>কম্পিউটার সার্ভিসের জন্য কী করতে হবে?</summary>
@@ -2973,6 +2973,6 @@
 <script src="jarvis-assistant.js?v=108" defer></script>
 <script src="payment-gateway-ui.js?v=110" defer></script>
 <script src="customer-helpers.js?v=4"></script>
-<script type="module" src="script.js?v=134"></script>
+<script type="module" src="script.js?v=135"></script>
 </body>
 </html>

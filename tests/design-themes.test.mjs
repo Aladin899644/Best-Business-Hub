@@ -36,7 +36,7 @@ ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && c
 ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
 
 for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
-  ok(html.includes("design-themes.css?v=7"), `${name} loads theme css`);
+  ok(html.includes("design-themes.css?v=8"), `${name} loads theme css`);
   ok(html.includes("design-themes.js?v=4"), `${name} loads theme js before paint`);
 }
 ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
@@ -45,9 +45,9 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v146") && sw.includes("design-themes.css?v=7") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v146");
-ok(server.includes('"design-themes.css": "7"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
-ok(index.includes("script.js?v=134") && sw.includes("script.js?v=134"), "dashboard script cache bumped");
+ok(sw.includes("sera-business-hub-v147") && sw.includes("design-themes.css?v=8") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v147");
+ok(server.includes('"design-themes.css": "8"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
+ok(index.includes("script.js?v=135") && sw.includes("script.js?v=135"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
 // Functional: default, legacy migration, persistence, cycle, invalid input.
@@ -130,6 +130,36 @@ for (const id of EXPECTED) {
   ok(contrast(onAccent, accent) >= 3.5, `${id} accent button contrast`);
 }
 
+// Sidebar shop type ("দোকান: স্টুডিও দোকান") must not keep the base
+// near-white strong colour on light sidebars: label + value + mobile
+// branch use --sera-sidebar-ink, contrast-checked against every
+// sidebar background stop (translucent stops composited over bg/bg-2).
+ok(css.includes(".sidebar .sidebar-shop-status strong,\nhtml[data-design-style] .mobile-app-drawer .mobile-drawer-branch{color:var(--sera-sidebar-ink);opacity:1}"), "shop type label/value/branch use sidebar ink");
+ok(css.includes('html[data-design-style="skeuomorphism"] .sidebar .user-chip{background:rgba(43,26,16,.78)'), "skeuomorphism profile chip dark enough for cream name");
+function parseColor(c) {
+  c = c.trim();
+  if (c.startsWith("#")) { const [r,g,b] = hexRgb(c); return [r,g,b,1]; }
+  const m = c.match(/rgba?\(([^)]+)\)/)[1].split(",").map(Number);
+  return [m[0]/255, m[1]/255, m[2]/255, m[3] ?? 1];
+}
+function lumRgb([r,g,b]) {
+  const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b);
+}
+for (const id of EXPECTED) {
+  const block = css.match(new RegExp(`html\\[data-design-style="${id}"\\] \\{([\\s\\S]*?)\\n\\}`))[1];
+  const tokenRaw = (name) => block.match(new RegExp(`--sera-${name}:\\s*([^;]+);`))[1];
+  const inkHex = id === "skeuomorphism" ? "#fff3d6" : tokenRaw("ink").trim();
+  const stops = tokenRaw("sidebar").match(/#[0-9a-fA-F]{6}|rgba?\([^)]+\)/g).map(parseColor);
+  const bases = [tokenRaw("bg").trim(), tokenRaw("bg-2").trim()].map(parseColor);
+  let worst = Infinity;
+  for (const [r,g,b,a] of stops) for (const [br,bgc,bb] of bases) {
+    const comp = [r*a+br*(1-a), g*a+bgc*(1-a), b*a+bb*(1-a)];
+    const [hi,lo] = [lumRgb(hexRgb(inkHex)), lumRgb(comp)].sort((x,y)=>y-x);
+    worst = Math.min(worst, (hi+0.05)/(lo+0.05));
+  }
+  ok(worst >= 4.5, `${id} sidebar shop-type contrast ${worst.toFixed(2)} >= 4.5`);
+}
 for (const id of ["brutalism", "neumorphism"]) {
   ok(css.includes(`html[data-design-style="${id}"] body .btn.ghost`), `${id} ghost button contrast override`);
   ok(css.includes(`html[data-design-style="${id}"] .hero-banner-subtitle`), `${id} hero subtitle contrast override`);

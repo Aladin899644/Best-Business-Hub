@@ -625,3 +625,13 @@ html[data-design-style] body .search-suggestions .search-suggestion:hover,
 html[data-design-style] body .search-suggestions .search-suggestion.is-active{background:var(--sera-accent);color:var(--sera-on-accent)}
 html[data-design-style] body .search-suggestions .search-suggestion:hover small,
 html[data-design-style] body .search-suggestions .search-suggestion.is-active small{color:var(--sera-on-accent)}
+
+/* Sidebar shop type: the base strong colour is near-white (#e2e8f0),
+   which vanishes on the light Clay/Neu/Brutal sidebars. Label, value
+   and the mobile-drawer branch all use the style's sidebar ink. */
+html[data-design-style] .sidebar .sidebar-shop-status{border-bottom-color:var(--sera-line)}
+html[data-design-style] .sidebar .sidebar-shop-status .sidebar-shop-label,
+html[data-design-style] .sidebar .sidebar-shop-status strong,
+html[data-design-style] .mobile-app-drawer .mobile-drawer-branch{color:var(--sera-sidebar-ink);opacity:1}
+html[data-design-style] .sidebar .sidebar-shop-status .sidebar-shop-label{font-weight:600}
+html[data-design-style="skeuomorphism"] .sidebar .user-chip{background:rgba(43,26,16,.78);border-color:rgba(255,243,214,.35)}

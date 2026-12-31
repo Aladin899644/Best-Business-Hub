@@ -2167,7 +2167,24 @@ function renderCustomerPage(profile, products) {
   const bookingSection = $("customer-booking");
   if (bookingSection) bookingSection.hidden = !waNumber;
   const bookingLink = $("customer-booking-link"); if (bookingLink) bookingLink.hidden = !waNumber;
+  const productsIntro = $("customer-products-intro");
+  if (productsIntro) productsIntro.textContent = waNumber
+    ? "পছন্দের পণ্যে WhatsApp বাটনে চাপ দিলেই অর্ডারের মেসেজ তৈরি হয়ে যাবে।"
+    : (callHref
+      ? "পছন্দের পণ্যের নিচে কল বাটনে চাপ দিয়ে দোকানে কল করে অর্ডার করুন। এই দোকানের WhatsApp নম্বর এখনো দেওয়া হয়নি।"
+      : "দোকানের যোগাযোগের নম্বর এখনো দেওয়া হয়নি, তাই এই পেজ থেকে এখন অর্ডার করা যাবে না।");
   const faqOrder = $("customer-faq-order"), faqService = $("customer-faq-service");
+  const faqBanking = $("customer-faq-banking"), faqPrice = $("customer-faq-price");
+  if (faqBanking) faqBanking.textContent = waNumber
+    ? "ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।"
+    : (callHref
+      ? "ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল করুন।"
+      : "ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা দোকানে এসে জেনে নিন; এই পেজে যোগাযোগের নম্বর দেওয়া হয়নি।");
+  if (faqPrice) faqPrice.textContent = waNumber
+    ? "সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। WhatsApp-এ ছবি পাঠিয়ে বা কল করে দাম জেনে নিন।"
+    : (callHref
+      ? "সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। কল করে দাম জেনে নিন।"
+      : "সাইজ ও পরিমাণ অনুযায়ী দাম বদলায়, তাই নির্দিষ্ট দাম এখানে দেওয়া হয়নি। দোকানে এসে দাম জেনে নিন; এই পেজে যোগাযোগের নম্বর দেওয়া হয়নি।");
   if (faqOrder) faqOrder.textContent = waNumber
     ? "পণ্যের নিচে WhatsApp বাটনে চাপ দিন, অথবা ওপরের অর্ডার/বুকিং ফর্মটি পূরণ করুন। WhatsApp-এ মেসেজ তৈরি হয়ে যাবে — পাঠালেই দোকানে অর্ডার পৌঁছে যাবে। চাইলে সরাসরি কলও করতে পারেন।"
     : (callHref
