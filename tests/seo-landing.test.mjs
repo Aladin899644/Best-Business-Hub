@@ -33,13 +33,13 @@ ok(index.includes('<meta name="robots" content="noindex, nofollow">'), "app shel
 ok(!index.includes("businesshisab.pages.dev"), "index canonical updated");
 
 const server = read("server.js");
-ok(server.includes('res.sendFile(path.join(__dirname, "landing.html"))'), "root serves landing");
+ok(server.includes('sendCachedHtml(req, res, path.join(__dirname, "landing.html")'), "root serves landing");
 ok(server.includes('"x-robots-tag", "noindex, nofollow"'), "private noindex header");
 ok(server.includes('app.get("/manifest.json"'), "manifest.json alias");
 ok(server.includes('app.get("/landing.html"'), "landing duplicate redirect");
 
 const sw = read("service-worker.js");
-ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v149"), "sw no duplicate landing precache + version bump");
+ok(!sw.includes("./landing.html") && sw.includes("sera-business-hub-v150"), "sw no duplicate landing precache + version bump");
 
 // Tool cards: every #tools card is a whole-card link to a real route
 const toolsSection = landing.slice(landing.indexOf('<section id="tools">'), landing.indexOf("</section>", landing.indexOf('<section id="tools">')));
@@ -64,10 +64,10 @@ ok(server.includes("/(?:login|shop-select|customer|studio"), "server serves logi
 
 // Cache: HTML revalidates, versioned assets immutable, SW network-first
 ok(server.includes('app.get("/", (req, res) => {') && server.includes('"no-cache, must-revalidate"'), "landing HTML no-cache revalidate");
-ok(!server.includes("max-age=300, stale-while-revalidate=3600"), "no stale landing cache header");
+ok(server.includes('variant: "landing"') && server.includes('options.cacheControl || "no-cache, must-revalidate"'), "landing HTML revalidates, no stale landing cache");
 ok(server.includes("max-age=31536000, immutable"), "versioned assets immutable");
 ok(sw.includes("networkFirst") && !sw.includes("1200"), "SW navigation network-first, no 1.2s stale race");
-ok(sw.includes('cache: "reload"'), "SW precache bypasses HTTP cache");
+ok(sw.includes('? "default" : "reload"'), "SW precache reloads HTML, reuses immutable versioned cache");
 ok(sw.includes("skipWaiting") && sw.includes("clients.claim"), "SW safe update preserved");
 
 console.log(`seo-landing: ${n} checks passed`);

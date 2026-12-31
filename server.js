@@ -151,6 +151,93 @@ app.use((req, res, next) => {
   };
   next();
 });
+
+/* Performance: precompress the large HTML shells and versioned text
+   assets once per file version (Brotli when accepted, gzip otherwise)
+   instead of streaming + gzipping hundreds of KB on every request.
+   Versioned assets stay immutable for a year; HTML keeps ETag
+   revalidation so deploys are visible immediately. */
+const compressedFileCache = new Map();
+const VERSIONED_TEXT_ASSETS = {
+  "/script.js": ["script.js", "136", "text/javascript; charset=utf-8"],
+  "/style.css": ["style.css", "115", "text/css; charset=utf-8"],
+  "/design-themes.css": ["design-themes.css", "10", "text/css; charset=utf-8"],
+  "/design-themes.js": ["design-themes.js", "4", "text/javascript; charset=utf-8"],
+  "/boot-init.js": ["boot-init.js", "1", "text/javascript; charset=utf-8"],
+  "/boot-loader.js": ["boot-loader.js", "5", "text/javascript; charset=utf-8"],
+  "/customer-helpers.js": ["customer-helpers.js", "4", "text/javascript; charset=utf-8"],
+  "/landing.js": ["landing.js", "2", "text/javascript; charset=utf-8"],
+  "/due-ledger-engine.js": ["due-ledger-engine.js", "108", "text/javascript; charset=utf-8"],
+  "/payment-gateway-ui.js": ["payment-gateway-ui.js", "110", "text/javascript; charset=utf-8"],
+  "/jarvis-assistant.js": ["jarvis-assistant.js", "108", "text/javascript; charset=utf-8"],
+  "/pwa.js": ["pwa.js", "111", "text/javascript; charset=utf-8"],
+  "/vendor/fontawesome/css/all.min.css": ["vendor/fontawesome/css/all.min.css", "640", "text/css; charset=utf-8"]
+};
+function preferredEncoding(req) {
+  const ae = String(req.headers["accept-encoding"] || "");
+  if (/\bbr\b/i.test(ae)) return "br";
+  if (/\bgzip\b/i.test(ae)) return "gzip";
+  return "";
+}
+async function compressedFileVariant(filePath, variant, transform) {
+  const stat = await fs.promises.stat(filePath);
+  const key = `${filePath}|${variant}|${stat.mtimeMs}|${stat.size}`;
+  let entry = compressedFileCache.get(key);
+  if (!entry) {
+    entry = (async () => {
+      let raw = await fs.promises.readFile(filePath);
+      if (transform) raw = Buffer.from(transform(raw.toString("utf8")), "utf8");
+      const [br, gz] = await Promise.all([
+        new Promise((resolve, reject) => zlib.brotliCompress(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }, (e, b) => e ? reject(e) : resolve(b))),
+        new Promise((resolve, reject) => zlib.gzip(raw, { level: 6 }, (e, b) => e ? reject(e) : resolve(b)))
+      ]);
+      return { raw, br, gzip: gz, etagBase: `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}-${variant}"` };
+    })();
+    compressedFileCache.set(key, entry);
+    if (compressedFileCache.size > 40) compressedFileCache.delete(compressedFileCache.keys().next().value);
+    entry.catch(() => compressedFileCache.delete(key));
+  }
+  return entry;
+}
+async function sendCompressedFile(req, res, filePath, { contentType, cacheControl, variant = "raw", transform = null }) {
+  const data = await compressedFileVariant(filePath, variant, transform);
+  const encoding = preferredEncoding(req);
+  const etag = encoding ? `W/${data.etagBase.slice(0, -1)}-${encoding}"` : data.etagBase;
+  res.setHeader("content-type", contentType);
+  res.setHeader("cache-control", cacheControl);
+  res.setHeader("etag", etag);
+  res.setHeader("vary", "Accept-Encoding");
+  const inm = String(req.headers["if-none-match"] || "");
+  if (inm && inm.split(",").map(x => x.trim().replace(/^W\//, "")).includes(etag.replace(/^W\//, ""))) {
+    return res.status(304).end();
+  }
+  const body = encoding ? data[encoding] : data.raw;
+  if (encoding) res.setHeader("content-encoding", encoding);
+  res.setHeader("content-length", String(body.length));
+  if (req.method === "HEAD") return res.status(200).end();
+  return res.status(200).send(body);
+}
+function sendCachedHtml(req, res, filePath, options = {}) {
+  return sendCompressedFile(req, res, filePath, {
+    contentType: "text/html; charset=utf-8",
+    cacheControl: options.cacheControl || "no-cache, must-revalidate",
+    variant: options.variant || "html",
+    transform: options.transform || null
+  }).catch(() => {
+    if (!res.headersSent) res.sendFile(filePath);
+  });
+}
+app.use((req, res, next) => {
+  if ((req.method !== "GET" && req.method !== "HEAD") || req.headers.range) return next();
+  const asset = VERSIONED_TEXT_ASSETS[String(req.path || "").toLowerCase()];
+  if (!asset || String(req.query?.v || "") !== asset[1]) return next();
+  return sendCompressedFile(req, res, path.join(__dirname, asset[0]), {
+    contentType: asset[2],
+    cacheControl: "public, max-age=31536000, immutable",
+    variant: `v${asset[1]}`
+  }).catch(next);
+});
+
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
 const MAX_FILE = 50 * 1024 * 1024;
@@ -1864,7 +1951,7 @@ function purgeExpiredCloudTrash() {
 }
 
 app.get("/api/firebase-config", (_req, res) => {
-  res.setHeader("cache-control", "no-store");
+  res.setHeader("cache-control", "public, max-age=300, stale-while-revalidate=3600");
   res.json(getFirebaseConfig());
 });
 
@@ -6306,7 +6393,7 @@ app.post(
 
 // Public site settings read-only endpoint (no secrets)
 app.get("/api/site-config", (_req, res) => {
-  res.setHeader("cache-control", "no-store");
+  res.setHeader("cache-control", "public, max-age=60, stale-while-revalidate=300");
   res.json({
     settings: adminStore.settings
   });
@@ -7943,8 +8030,7 @@ app.get("/", (req, res) => {
   }
   // HTML must revalidate on every visit so a new landing deploy is
   // visible immediately; ETag still lets unchanged pages answer 304.
-  res.setHeader("cache-control", "no-cache, must-revalidate");
-  res.sendFile(path.join(__dirname, "landing.html"));
+  return sendCachedHtml(req, res, path.join(__dirname, "landing.html"), { variant: "landing" });
 });
 app.get("/landing.html", (_req, res) => res.redirect(301, "/"));
 function policySupportEmail() {
@@ -8048,18 +8134,17 @@ app.get([
     res.setHeader("cache-control", "no-cache, must-revalidate");
     const meta = HUB_ROUTE_META[String(req.path || "").toLowerCase()];
     if (meta) {
-      try {
-        let html = await fs.promises.readFile(HUB_INDEX_FILE, "utf8");
-        const [title, desc] = meta;
-        const url = `https://sera-business-hub.onrender.com${req.path.toLowerCase()}`;
-        html = html
+      const [title, desc] = meta;
+      const url = `https://sera-business-hub.onrender.com${req.path.toLowerCase()}`;
+      return sendCachedHtml(req, res, HUB_INDEX_FILE, {
+        variant: `hub-${req.path.toLowerCase()}`,
+        transform: html => html
           .replace(/<title>[^<]*<\/title>/, `<title>${title} | সেরা বিজনেস হাব</title>`)
           .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${desc}$2`)
-          .replace("</head>", `<link rel="canonical" href="${url}"><meta property="og:url" content="${url}"></head>`);
-        return res.type("html").send(html);
-      } catch {}
+          .replace("</head>", `<link rel="canonical" href="${url}"><meta property="og:url" content="${url}"></head>`)
+      });
     }
-    return res.sendFile(HUB_INDEX_FILE);
+    return sendCachedHtml(req, res, HUB_INDEX_FILE, { variant: "hub" });
   }
   res.setHeader("cache-control", "no-store");
   return res.status(503).send(
@@ -8067,24 +8152,19 @@ app.get([
   );
 });
 
-app.get(/^\/business(?:\/.*)?$/i, (_req, res) => {
-  res.setHeader("cache-control", "no-store");
-  res.sendFile(path.join(__dirname, "index.html"));
+app.get(/^\/business(?:\/.*)?$/i, (req, res) => {
+  return sendCachedHtml(req, res, path.join(__dirname, "index.html"), { cacheControl: "no-store", variant: "index" });
 });
 
-app.get(/^\/customer\/?$/i, async (_req, res) => {
-  res.setHeader("cache-control", "no-cache, must-revalidate");
-  try {
-    let html = await fs.promises.readFile(path.join(__dirname, "index.html"), "utf8");
-    html = html
+app.get(/^\/customer\/?$/i, (req, res) => {
+  return sendCachedHtml(req, res, path.join(__dirname, "index.html"), {
+    variant: "customer",
+    transform: html => html
       .replace('<meta name="robots" content="noindex, nofollow">', '<meta name="robots" content="index, follow">')
       .replace('<meta name="googlebot" content="noindex, nofollow">', '<meta name="googlebot" content="index, follow">')
       .replace('<link rel="canonical" href="https://sera-business-hub.onrender.com/">', '<link rel="canonical" href="https://sera-business-hub.onrender.com/customer">')
-      .replace('<meta property="og:url" content="https://sera-business-hub.onrender.com/">', '<meta property="og:url" content="https://sera-business-hub.onrender.com/customer">');
-    return res.type("html").send(html);
-  } catch {
-    return res.sendFile(path.join(__dirname, "index.html"));
-  }
+      .replace('<meta property="og:url" content="https://sera-business-hub.onrender.com/">', '<meta property="og:url" content="https://sera-business-hub.onrender.com/customer">')
+  });
 });
 
 // Never serve source/config/docs from the static root.
@@ -8105,7 +8185,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "135", "boot-loader.js": "5", "boot-init.js": "1", "design-themes.css": "10", "design-themes.js": "4", "style.css": "115", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "4", "landing.js": "2", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "136", "boot-loader.js": "5", "boot-init.js": "1", "design-themes.css": "10", "design-themes.js": "4", "style.css": "115", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "4", "landing.js": "2", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
@@ -8118,9 +8198,8 @@ app.use(express.static(__dirname, {
   }
 }));
 
-app.get(/^\/(?:login|shop-select|customer|studio(?:\/.*)?|grocery(?:\/.*)?)\/?$/i, (_req, res) => {
-  res.setHeader("cache-control", "no-store");
-  res.sendFile(path.join(__dirname, "index.html"));
+app.get(/^\/(?:login|shop-select|customer|studio(?:\/.*)?|grocery(?:\/.*)?)\/?$/i, (req, res) => {
+  return sendCachedHtml(req, res, path.join(__dirname, "index.html"), { cacheControl: "no-store", variant: "index" });
 });
 
 app.use((req, res) => {

@@ -38,7 +38,7 @@ ok(landing.includes("landing-search-suggestions") && landingJs.includes("search-
 ok((landingJs.match(/"next":"\/tools\?q=/g) || []).length === 34, "34 tool suggestions");
 ok(read("src/modules/Home/HomeModule.tsx").includes('get("q")'), "tools page reads q after login");
 // Versions
-ok(index.includes("script.js?v=135") && sw.includes("sera-business-hub-v149") && landing.includes("landing.js?v=2"), "cache versions bumped");
+ok(index.includes("script.js?v=136") && sw.includes("sera-business-hub-v150") && landing.includes("landing.js?v=2"), "cache versions bumped");
 
 ok(read("firestore.rules").includes("'showExactStock'") && script.includes("showExactStock: Boolean(m.showExactStock)"), "settings showExactStock rules/profile");
 ok(script.includes("if(!isPermission)scheduleDataRetry(gen)"), "permission error does not auto-retry");

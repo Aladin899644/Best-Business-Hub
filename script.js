@@ -72,8 +72,7 @@ async function initFirebaseSdk() {
       Promise.all([
         import(`${FIREBASE_SDK_BASE}/firebase-app.js`),
         import(`${FIREBASE_SDK_BASE}/firebase-auth.js`),
-        import(`${FIREBASE_SDK_BASE}/firebase-firestore.js`),
-        import(`${FIREBASE_SDK_BASE}/firebase-storage.js`)
+        import(`${FIREBASE_SDK_BASE}/firebase-firestore.js`)
       ]),
       sdkTimeout
     ]);
@@ -82,7 +81,7 @@ async function initFirebaseSdk() {
     firebaseConfig = (loadedConfig && loadedConfig.apiKey) ? loadedConfig : { ...PUBLIC_FIREBASE_CONFIG };
 
     if (firebaseConfig.apiKey) {
-      const [appMod, authMod, fsMod, stMod] = await sdkPromise;
+      const [appMod, authMod, fsMod] = await sdkPromise;
 
       signInWithPopup = authMod.signInWithPopup;
       signInWithRedirect = authMod.signInWithRedirect;
@@ -110,17 +109,11 @@ async function initFirebaseSdk() {
       fbWriteBatch = fsMod.writeBatch;
       fbGetDocFromServer = fsMod.getDocFromServer;
 
-      ref = stMod.ref;
-      uploadBytesResumable = stMod.uploadBytesResumable;
-      getDownloadURL = stMod.getDownloadURL;
-      deleteObject = stMod.deleteObject;
-
       app = appMod.initializeApp(firebaseConfig);
       auth = authMod.getAuth(app);
       db = firebaseConfig.firestoreDatabaseId
         ? fsMod.getFirestore(app, firebaseConfig.firestoreDatabaseId)
         : fsMod.getFirestore(app);
-      storage = stMod.getStorage(app);
       provider = new authMod.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       await Promise.race([
@@ -181,6 +174,21 @@ async function ensureFirebaseAuthReady() {
   await initFirebaseSdk().catch(() => false);
   if (!auth) await initFirebaseSdk().catch(() => false);
   return Boolean(auth);
+}
+let firebaseStoragePromise=null;
+async function ensureFirebaseStorage(){
+ if(storage&&ref&&uploadBytesResumable&&getDownloadURL&&deleteObject)return true;
+ if(firebaseStoragePromise)return firebaseStoragePromise;
+ firebaseStoragePromise=(async()=>{
+  await ensureFirebaseAuthReady().catch(()=>false);
+  if(!app)return false;
+  const stMod=await import(`${FIREBASE_SDK_BASE}/firebase-storage.js`);
+  ref=stMod.ref; uploadBytesResumable=stMod.uploadBytesResumable;
+  getDownloadURL=stMod.getDownloadURL; deleteObject=stMod.deleteObject;
+  storage=stMod.getStorage(app);
+  return true;
+ })().catch(()=>{firebaseStoragePromise=null;return false});
+ return firebaseStoragePromise;
 }
 const WS_TOKEN_STORAGE_KEY="sera-ws-session-token";
 try{
@@ -509,6 +517,38 @@ const HELP_GUIDE_CATALOG=[
 ];
 let accountMfaEnabled=false;
 const $=id=>document.getElementById(id);
+/* Performance: heavy feature scripts are not needed to paint login,
+   customer or dashboard. Load them on first use, or during idle time
+   inside the signed-in workspace, instead of blocking every entry. */
+const LAZY_FEATURE_SCRIPTS={due:"due-ledger-engine.js?v=108",payment:"payment-gateway-ui.js?v=110",jarvis:"jarvis-assistant.js?v=108"};
+const lazyFeaturePromises={};
+function ensureFeatureScript(name){
+ if(name==="due"&&window.SeraDueLedger)return Promise.resolve(true);
+ if(name==="payment"&&window.SeraPaymentGateway)return Promise.resolve(true);
+ if(name==="jarvis"&&window.SeraJarvisHud)return Promise.resolve(true);
+ if(lazyFeaturePromises[name])return lazyFeaturePromises[name];
+ const src=LAZY_FEATURE_SCRIPTS[name]; if(!src)return Promise.resolve(false);
+ lazyFeaturePromises[name]=loadScriptOnce(src).then(()=>{
+  if(name==="due"&&typeof renderDue==="function"&&Array.isArray(moduleData?.due)){
+   renderDue(moduleData.due);
+   const total=getDueLedgerTotalOutstanding();
+   if($("total-due-val"))$("total-due-val").textContent="৳"+total;
+   if($("mob-total-due-val"))$("mob-total-due-val").textContent="৳"+total;
+  }
+  if(name==="payment"&&window.SeraPaymentHost)window.SeraPaymentGateway?.init?.(window.SeraPaymentHost);
+  if(name==="jarvis"&&window.SeraJarvisBridge)window.SeraJarvisHud?.init?.(window.SeraJarvisBridge);
+  return true;
+ }).catch(()=>{delete lazyFeaturePromises[name];return false});
+ return lazyFeaturePromises[name];
+}
+function scheduleIdleFeatureScripts(){
+ const path=location.pathname.toLowerCase();
+ if(path.startsWith("/customer")||path.startsWith("/login")||path.startsWith("/shop-select"))return;
+ const run=()=>{ensureFeatureScript("due");ensureFeatureScript("payment");setTimeout(()=>ensureFeatureScript("jarvis"),2500);};
+ if("requestIdleCallback" in window)requestIdleCallback(run,{timeout:4000});
+ else setTimeout(run,1800);
+}
+
 const translations={
  bn:{
   appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
@@ -2476,6 +2516,17 @@ async function openCameraStream(){
   return await navigator.mediaDevices.getUserMedia({audio:false,video:true});
  }
 }
+let zxingLoadPromise=null;
+async function ensureZxing(){
+ if(window.ZXing?.BrowserMultiFormatReader)return true;
+ if(!zxingLoadPromise)zxingLoadPromise=(async()=>{
+  for(const u of ["https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js","https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"]){
+   try{await loadScriptOnce(u);if(window.ZXing?.BrowserMultiFormatReader)return true}catch{}
+  }
+  return false;
+ })();
+ const ok=await zxingLoadPromise; if(!ok)zxingLoadPromise=null; return ok;
+}
 async function startBarcodeScanner(){
  if(!window.isSecureContext){barcodeCameraStatus.textContent=t("cameraSecure");return}
  if(!navigator.mediaDevices?.getUserMedia){barcodeCameraStatus.textContent=t("cameraUnsupported");return}
@@ -2499,7 +2550,7 @@ async function startBarcodeScanner(){
    scanBarcodeFrame();
    return;
   }
-  if(window.ZXing?.BrowserMultiFormatReader){
+  if(await ensureZxing()){
    barcodeStream=await openCameraStream();
    barcodeVideo.srcObject=barcodeStream;barcodeVideo.hidden=false;
    await barcodeVideo.play();
@@ -2538,7 +2589,7 @@ async function scanBarcodeFromFile(file){
     code=detections.find(r=>r.rawValue)?.rawValue||"";
    }catch{}
   }
-  if(!code&&window.ZXing?.BrowserMultiFormatReader){
+  if(!code&&await ensureZxing()){
    try{
     const reader=new window.ZXing.BrowserMultiFormatReader();
     const result=await reader.decodeFromImageElement(img);
@@ -4881,7 +4932,7 @@ function productRow(p){
  const safeImg=safeProductImage(p);
  const safeId=escapeHtml(p.id);
  const photoMeta=escapeHtml([p.category||"",`৳${p.sellPrice??0}`].filter(Boolean).join(" · "));
- tr.innerHTML=`<td class="inv-col-img">${safeImg?`<img src="${escapeHtml(safeImg)}" class="product-img" alt="${escapeHtml(p.name||"")}" data-photo-title="${escapeHtml(p.name||"")}" data-photo-meta="${photoMeta}">`:"<span class='inv-img-placeholder'><i class='fa-solid fa-box-open'></i></span>"}</td>
+ tr.innerHTML=`<td class="inv-col-img">${safeImg?`<img src="${escapeHtml(safeImg)}" class="product-img" alt="${escapeHtml(p.name||"")}" loading="lazy" decoding="async" data-photo-title="${escapeHtml(p.name||"")}" data-photo-meta="${photoMeta}">`:"<span class='inv-img-placeholder'><i class='fa-solid fa-box-open'></i></span>"}</td>
  <td class="inv-col-name"><strong>${escapeHtml(displayProductName(p.name))}</strong></td>
  <td class="inv-col-cat">${escapeHtml(p.category)}</td>
  <td class="inv-col-stock"><span class="inv-stock-pill"><span>${escapeHtml(p.stock)}</span> <span class="inv-stock-unit">${escapeHtml(t("unitCount"))}</span></span></td>
@@ -5037,7 +5088,8 @@ function setSellMethod(method){
  if(dueName)dueName.required=isDue;
  updateSellModalWalletInfo();
 }
-$("sell-gateway-pay-btn")?.addEventListener("click",()=>{
+$("sell-gateway-pay-btn")?.addEventListener("click",async()=>{
+ await ensureFeatureScript("payment");
  if(!activeSellProduct)return;
  const qty=Math.max(1,Math.floor(Number($("sell-qty")?.value)||1));
  const amount=Math.round(((+activeSellProduct.sellPrice||0)*qty)*100)/100;
@@ -7254,7 +7306,7 @@ document.addEventListener("click",async e=>{
   if(button.dataset.coll==="schoolDocuments"&&button.dataset.storagePath){
    const sp=button.dataset.storagePath;
    if(sp.startsWith("idbDocs/")){try{await cloudIdbDeleteBlob(sp.slice(8))}catch{}}
-   else if(!isWorkspaceMode()&&!sp.startsWith("workspaceDocs/")&&storage&&ref&&deleteObject){try{await deleteObject(ref(storage,sp))}catch{}}
+   else if(!isWorkspaceMode()&&!sp.startsWith("workspaceDocs/")&&(await ensureFirebaseStorage())){try{await deleteObject(ref(storage,sp))}catch{}}
   }
   await deleteDoc(doc(db,button.dataset.coll,button.dataset.id));
  }catch(err){alert(t("actionFailed")+err.message)}
@@ -7448,7 +7500,7 @@ $("delete-all-data-btn").addEventListener("click",async e=>{
   const collections=["products","sales","dueLedger","bkashTransactions","nagadTransactions","computerServices","schoolStudents","schoolFormQuestions","schoolDocuments","printOrders"];
   for(const name of collections){
    const snapshot=await getDocs(query(collection(db,name),where("uid","==",currentUser.uid)));
-   if(name==="schoolDocuments"&&!isWorkspaceMode()){
+   if(name==="schoolDocuments"&&!isWorkspaceMode()&&(await ensureFirebaseStorage())){
     for(const item of snapshot.docs){const filePath=item.data().storagePath;if(filePath&&!String(filePath).startsWith("workspaceDocs/"))await deleteObject(ref(storage,filePath))}
    }
    for(let index=0;index<snapshot.docs.length;index+=500){
@@ -7796,7 +7848,9 @@ function showPage(page){
    and no boxed container — the page scrolls naturally. */
 /* height listener registered once below */
  if(page==="cloud")loadCloudStorage();
- if(page==="ai-agent"){initJarvisView();updateJarvisLiveBar();}
+ if(page==="due")ensureFeatureScript("due");
+ if(page==="admin")ensureFeatureScript("payment");
+ if(page==="ai-agent"){ensureFeatureScript("jarvis");initJarvisView();updateJarvisLiveBar();}
  if(page==="settings")loadAccountSecurity();
  if(page==="admin")loadAdminPanel();
  if(page==="help"&&typeof renderHelpCenter==="function")renderHelpCenter();
@@ -8141,7 +8195,7 @@ function activeCloudOwnerUid(){return currentUser?.uid||workspaceUser?.uid||"loc
 function cloudUuid(){return(window.crypto?.randomUUID)?window.crypto.randomUUID():("id_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9))}
 
 async function tryUploadCloudToFirebaseStorage(id,file,ownerUid){
- if(!storage||!ref||!uploadBytesResumable||!getDownloadURL)return null;
+ if(!(await ensureFirebaseStorage()))return null;
  if(!currentUser||typeof currentUser.getIdToken!=="function"||isWorkspaceMode())return null;
  const safeName=String(file.name||"file").replace(/[^\w.-]/g,"_").slice(0,120);
  const storagePath=`cloudDrive/${ownerUid}/${id}_${safeName}`;
@@ -8208,7 +8262,7 @@ async function cloudFallbackRequest(path,opts={}){
   const allFiles=(await cloudIdbAll("files")).filter(f=>f.owner_uid===ownerUid);
   for(const file of allFiles){
    if(file.parent_id&&toDelete.has(file.parent_id)){
-    if(file.storageKind==="firebase"&&file.storagePath&&storage&&ref&&deleteObject){try{await deleteObject(ref(storage,file.storagePath))}catch{}}
+    if(file.storageKind==="firebase"&&file.storagePath&&(await ensureFirebaseStorage())){try{await deleteObject(ref(storage,file.storagePath))}catch{}}
     await cloudIdbDeleteBlob(file.id).catch(()=>{});
     await cloudIdbDelete("files",file.id);
    }
@@ -8251,7 +8305,7 @@ async function cloudFallbackRequest(path,opts={}){
   const id=path.startsWith("delete/")?path.slice(7):path.slice(6);
   const rec=await cloudIdbGet("files",id);
   if(rec&&rec.owner_uid===ownerUid){
-   if(rec.storageKind==="firebase"&&rec.storagePath&&storage&&ref&&deleteObject){try{await deleteObject(ref(storage,rec.storagePath))}catch{}}
+   if(rec.storageKind==="firebase"&&rec.storagePath&&(await ensureFirebaseStorage())){try{await deleteObject(ref(storage,rec.storagePath))}catch{}}
    await cloudIdbDeleteBlob(id).catch(()=>{});
    await cloudIdbDelete("files",id);
   }
@@ -11087,8 +11141,9 @@ $("jarvis-tts-toggle")?.addEventListener("click",()=>{
  else{window.SeraJarvisHud?.stopSpeaking?.();window.speechSynthesis?.cancel()}
 });
 const setJarvisSettingsOpen=()=>{};
-$("jarvis-open-hud-btn")?.addEventListener("click",()=>{
+$("jarvis-open-hud-btn")?.addEventListener("click",async()=>{
  setJarvisSettingsOpen();
+ await ensureFeatureScript("jarvis");
  window.SeraJarvisHud?.openHud?.();
 });
 ["jarvis-camera-btn","jarvis-screen-btn","jarvis-pip-btn"].forEach(id=>{
@@ -12195,6 +12250,7 @@ function selectSubMethod(method){
 }
 
 function openSubPayModal(forceLock=false){
+ ensureFeatureScript("payment");
  const m=$("sub-pay-modal");
  if(!m)return;
  if(!forceLock&&m.dataset.checkoutType!=="product")m.dataset.checkoutType="subscription";
@@ -12458,6 +12514,8 @@ if(typeof window.SeraPaymentGateway?.init==="function"){
 }else{
  window.dispatchEvent(new CustomEvent("sera-payment-host-ready",{detail:window.SeraPaymentHost}));
 }
+
+scheduleIdleFeatureScripts();
 
 /* =========================================================
    DASHBOARD ANALYTICS, LIVE CLOCK, CTRL+K SEARCH & BENTO WIDGETS

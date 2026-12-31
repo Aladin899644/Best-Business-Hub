@@ -100,6 +100,7 @@ function PortalCardVisual({
           src={realPhoto}
           alt={item.title}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setOgFailed(true)}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -109,6 +110,7 @@ function PortalCardVisual({
           src={fallbackBanner}
           alt={item.category}
           loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover opacity-80 transition duration-300 group-hover:scale-[1.03]"
         />
       )}
@@ -138,6 +140,7 @@ function PortalCardVisual({
                 src={logoSrc}
                 alt={item.organization}
                 loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setLogoFailed(true)}
                 className="h-7 w-7 object-contain"

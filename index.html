@@ -73,18 +73,16 @@
   <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" href="app-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="app-icon-192.png">
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="dns-prefetch" href="https://unpkg.com">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" href="script.js?v=136" as="script" crossorigin>
   <link rel="stylesheet" href="style.css?v=115">
   <link rel="stylesheet" href="design-themes.css?v=10">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js" integrity="sha384-vxxMdt1K6XlME6zkLsgFrrHIeC7XIdAo1GW/uhhObjJXnymxiIi/eoMXsKJA13ZJ" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Noto+Sans+Bengali:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body>
 <div id="app-boot-loader" class="app-boot-loader" role="status" aria-live="polite" aria-label="অ্যাপ লোড হচ্ছে">
@@ -2892,7 +2890,7 @@
       <button type="button" id="app-install-modal-close" class="jarvis-copy-btn" aria-label="Close">✕</button>
     </div>
     <div class="install-app-hero">
-      <img src="app-icon-192.png" alt="সেরা বিজনেস হাব" width="52" height="52" class="install-app-icon">
+      <img src="app-icon-192.png" alt="সেরা বিজনেস হাব" width="52" height="52" class="install-app-icon" loading="lazy" decoding="async">
       <div>
         <strong>সেরা বিজনেস হাব (PC ও মোবাইল অ্যাপ)</strong>
         <span class="hint" style="display:block;margin:2px 0 0">আলাদা অ্যাপ উইন্ডো • অফলাইন সাপোর্ট • হোম/ডেস্কটপ আইকন</span>
@@ -2969,10 +2967,7 @@
 <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden></div>
 <script src="pwa.js?v=111" defer></script>
-<script src="due-ledger-engine.js?v=108" defer></script>
-<script src="jarvis-assistant.js?v=108" defer></script>
-<script src="payment-gateway-ui.js?v=110" defer></script>
-<script src="customer-helpers.js?v=4"></script>
-<script type="module" src="script.js?v=135"></script>
+<script src="customer-helpers.js?v=4" defer></script>
+<script type="module" src="script.js?v=136"></script>
 </body>
 </html>

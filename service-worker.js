@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v149";
+const CACHE_NAME = "sera-business-hub-v150";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -11,26 +11,27 @@ const APP_SHELL = [
   "./style.css?v=115",
   "./vendor/fontawesome/css/all.min.css?v=640",
   "./vendor/fontawesome/webfonts/fa-solid-900.woff2",
-  "./vendor/fontawesome/webfonts/fa-regular-400.woff2",
-  "./vendor/fontawesome/webfonts/fa-brands-400.woff2",
-  "./vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
-  "./due-ledger-engine.js?v=108",
   "./customer-helpers.js?v=4",
   "./landing.js?v=2",
-  "./script.js?v=135",
-  "./payment-gateway-ui.js?v=110",
-  "./jarvis-assistant.js?v=108",
-  "./mark58-face.json",
+  "./script.js?v=136",
   "./pwa.js?v=111",
   "./manifest.webmanifest",
   "./app-icon.svg",
-  "./app-icon-192.png",
-  "./app-icon-512.png",
-  "./app-icon-maskable-512.png"
+  "./app-icon-192.png"
 ];
 const APP_SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.origin).pathname));
+// Heavy feature files are runtime-cached on first actual use instead of
+// being downloaded by every landing/login/customer visitor at install.
+const RUNTIME_CACHE_PATHS = new Set([
+  "/due-ledger-engine.js", "/payment-gateway-ui.js", "/jarvis-assistant.js",
+  "/mark58-face.json", "/app-icon-512.png", "/app-icon-maskable-512.png",
+  "/vendor/fontawesome/webfonts/fa-regular-400.woff2",
+  "/vendor/fontawesome/webfonts/fa-brands-400.woff2",
+  "/vendor/fontawesome/webfonts/fa-v4compatibility.woff2"
+]);
 const CACHEABLE_CDN_HOSTS = new Set([
   "cdnjs.cloudflare.com",
+  "cdn.jsdelivr.net",
   "unpkg.com",
   "fonts.googleapis.com",
   "fonts.gstatic.com",
@@ -130,7 +131,7 @@ self.addEventListener("install", event => {
         // or slow asset must not reject the install and strand the old,
         // possibly broken worker in control of every navigation.
         await Promise.allSettled(APP_SHELL.map(async path => {
-          const response = await fetch(new Request(new URL(path, self.location.origin), { cache: "reload" }));
+          const response = await fetch(new Request(new URL(path, self.location.origin), { cache: /[?&]v=/.test(path) ? "default" : "reload" }));
           if (response && (response.ok || response.type === "opaque")) {
             await putCache(cache, path, response);
           }
@@ -295,7 +296,11 @@ self.addEventListener("fetch", event => {
       return;
     }
 
-    if (!APP_SHELL_PATHS.has(url.pathname)) return;
+    if (url.pathname.startsWith("/assets/") && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(url.pathname)) {
+      safeRespond(event, staleWhileRevalidate(event, CACHE_NAME, request), request);
+      return;
+    }
+    if (!APP_SHELL_PATHS.has(url.pathname) && !RUNTIME_CACHE_PATHS.has(url.pathname)) return;
     const versionedAsset = /[?&]v=/.test(url.search) && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(url.pathname);
     if (versionedAsset) {
       // Immutable versioned asset: cache-first with background refresh.
