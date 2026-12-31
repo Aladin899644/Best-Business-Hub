@@ -36,7 +36,7 @@ ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && c
 ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
 
 for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
-  ok(html.includes("design-themes.css?v=8"), `${name} loads theme css`);
+  ok(html.includes("design-themes.css?v=9"), `${name} loads theme css`);
   ok(html.includes("design-themes.js?v=4"), `${name} loads theme js before paint`);
 }
 ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
@@ -45,8 +45,8 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v147") && sw.includes("design-themes.css?v=8") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v147");
-ok(server.includes('"design-themes.css": "8"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
+ok(sw.includes("sera-business-hub-v148") && sw.includes("design-themes.css?v=9") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v148");
+ok(server.includes('"design-themes.css": "9"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
 ok(index.includes("script.js?v=135") && sw.includes("script.js?v=135"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
@@ -160,6 +160,44 @@ for (const id of EXPECTED) {
   }
   ok(worst >= 4.5, `${id} sidebar shop-type contrast ${worst.toFixed(2)} >= 4.5`);
 }
+
+// Dashboard hero subtitle/features: banner surface is style-driven, so
+// copy uses ink/muted (not base near-white) in every style. Contrast is
+// checked against the hero surface composited over both body bases and
+// both body radial washes; Glassmorphism includes its darker hero wash.
+ok(css.includes("html[data-design-style] .hero-banner-subtitle{color:var(--sera-muted);opacity:1}"), "hero subtitle uses muted in all styles");
+ok(css.includes("html[data-design-style] .hero-feature-list{color:var(--sera-ink);opacity:1}"), "hero features use ink in all styles");
+ok(css.includes("html[data-design-style] .hero-feature-list i{color:var(--sera-accent);opacity:1}"), "hero feature checks use accent in all styles");
+ok(css.includes('html[data-design-style="glassmorphism"] .hero-welcome-banner{background:linear-gradient(135deg,rgba(15,35,90,.68),rgba(30,27,75,.68)),var(--sera-surface)}'), "glass hero wash dark enough for copy");
+const composite = (fg, bg) => fg.slice(0, 3).map((v, i) => v * fg[3] + bg[i] * (1 - fg[3]));
+const contrastRgb = (a, b) => {
+  const [hi, lo] = [lumRgb(a), lumRgb(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+for (const id of EXPECTED) {
+  const block = css.match(new RegExp(`html\\[data-design-style="${id}"\\] \\{([\\s\\S]*?)\\n\\}`))[1];
+  const tokenRaw = (name) => block.match(new RegExp(`--sera-${name}:\\s*([^;]+);`))[1];
+  const token = (name) => parseColor(tokenRaw(name));
+  const worst = { ink: Infinity, muted: Infinity, accent: Infinity };
+  for (const baseName of ["bg", "bg-2"]) {
+    let behind = token(baseName).slice(0, 3);
+    behind = composite([...token("accent").slice(0, 3), 0.2], behind);
+    behind = composite([...token("accent-2").slice(0, 3), 0.16], behind);
+    const washes = id === "glassmorphism"
+      ? [[15/255, 35/255, 90/255, 0.68], [30/255, 27/255, 75/255, 0.68]]
+      : [null];
+    for (const wash of washes) {
+      const hero = composite(token("surface"), wash ? composite(wash, behind) : behind);
+      for (const name of Object.keys(worst)) {
+        worst[name] = Math.min(worst[name], contrastRgb(token(name).slice(0, 3), hero));
+      }
+    }
+  }
+  ok(worst.muted >= 4.5, `${id} hero subtitle contrast ${worst.muted.toFixed(2)} >= 4.5`);
+  ok(worst.ink >= 4.5, `${id} hero feature contrast ${worst.ink.toFixed(2)} >= 4.5`);
+  ok(worst.accent >= 3, `${id} hero feature check contrast ${worst.accent.toFixed(2)} >= 3`);
+}
+
 for (const id of ["brutalism", "neumorphism"]) {
   ok(css.includes(`html[data-design-style="${id}"] body .btn.ghost`), `${id} ghost button contrast override`);
   ok(css.includes(`html[data-design-style="${id}"] .hero-banner-subtitle`), `${id} hero subtitle contrast override`);
