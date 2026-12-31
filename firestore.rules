@@ -323,7 +323,7 @@ return data.keys().hasAll(['uid'])
 'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
 'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
 'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-'onlineEnabled', 'onlineDistrict', 'shopType', 'createdAt'
+'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock', 'createdAt'
 ])
 && isReqString(data, 'uid', 1, 128)
 && data.uid == request.auth.uid
@@ -347,6 +347,7 @@ return data.keys().hasAll(['uid'])
 && (!('nagadCommissionRate' in data) || (data.nagadCommissionRate is number && data.nagadCommissionRate >= 0))
 && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
 && isOptString(data, 'onlineDistrict', 64)
+&& (!('showExactStock' in data) || (data.showExactStock is bool))
 && (!('shopType' in data) || (data.shopType in ['studio', 'grocery']))
 && isOptString(data, 'createdAt', 64);
 }
@@ -366,7 +367,7 @@ existing().uid == request.auth.uid
 'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
 'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
 'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-'onlineEnabled', 'onlineDistrict', 'shopType'
+'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock'
 ])
 )
 );
@@ -405,7 +406,7 @@ return data.keys().hasAll(['ownerUid', 'updatedAt'])
 && data.keys().hasOnly([
 'ownerUid', 'businessName', 'businessPhone', 'businessAddress',
 'businessWhatsapp', 'businessHours', 'facebookUrl',
-'onlineEnabled', 'onlineDistrict', 'updatedAt'
+'onlineEnabled', 'onlineDistrict', 'showExactStock', 'updatedAt'
 ])
 && isReqString(data, 'ownerUid', 1, 128)
 && data.ownerUid == request.auth.uid
@@ -417,6 +418,7 @@ return data.keys().hasAll(['ownerUid', 'updatedAt'])
 && isOptString(data, 'facebookUrl', 300)
 && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
 && isOptString(data, 'onlineDistrict', 64)
+&& (!('showExactStock' in data) || (data.showExactStock is bool))
 && isReqString(data, 'updatedAt', 1, 64);
 }
 function isValidHubId(docId) {

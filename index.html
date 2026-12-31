@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <base href="/">
-  <script src="boot-init.js"></script>
+  <script src="boot-init.js?v=1"></script>
   <script src="design-themes.js?v=4"></script>
   <title data-i18n="appTitle">সেরা বিজনেস হাব | অনলাইন বিজনেস ম্যানেজমেন্ট</title>
   <meta name="description" content="সেরা বিজনেস হাব একটি আধুনিক অনলাইন বিজনেস ম্যানেজমেন্ট প্ল্যাটফর্ম। ডিজিটাল হিসাব, বাকি খাতা, ফটো স্টুডিও ও ব্যবসায়িক ব্যবস্থাপনা সহজ করুন।">
@@ -77,8 +77,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=112">
-  <link rel="stylesheet" href="design-themes.css?v=5">
+  <link rel="stylesheet" href="style.css?v=113">
+  <link rel="stylesheet" href="design-themes.css?v=6">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -139,8 +139,8 @@
     </div>
     <form id="entry-login-form" class="auth-form">
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <label class="auth-field-label" for="entry-login-id">ইমেইল ঠিকানা</label><input id="entry-login-id" type="text" maxlength="160" autocomplete="username" placeholder="জিমেইল / ইমেইল ঠিকানা" data-i18n-placeholder="authEmailPlaceholder" required>
-      <label class="auth-field-label" for="entry-login-pass">পাসওয়ার্ড</label><input id="entry-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required>
+      <label class="auth-field-label" for="entry-login-id" data-i18n="authEmailLabel">ইমেইল ঠিকানা</label><input id="entry-login-id" type="text" maxlength="160" autocomplete="username" placeholder="জিমেইল / ইমেইল ঠিকানা" data-i18n-placeholder="authEmailPlaceholder" required>
+      <label class="auth-field-label" for="entry-login-pass" data-i18n="authPasswordLabel">পাসওয়ার্ড</label><input id="entry-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required>
       <button type="submit" id="entry-login-submit" class="btn btn-primary" data-i18n="authLoginSubmit">লগইন করুন</button>
       <div class="auth-recovery-row">
         <button type="button" id="entry-forgot-pass-btn" class="auth-link-btn" data-i18n="authForgotPass">পাসওয়ার্ড ভুলে গেছেন?</button>
@@ -148,9 +148,9 @@
     </form>
     <form id="entry-register-form" class="auth-form" hidden>
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <label class="auth-field-label" for="entry-reg-name">আপনার নাম / দোকানের নাম</label><input id="entry-reg-name" type="text" maxlength="80" autocomplete="name" placeholder="আপনার নাম / দোকানের নাম" data-i18n-placeholder="authNamePlaceholder" required>
-      <label class="auth-field-label" for="entry-reg-id">ইমেইল ঠিকানা</label><input id="entry-reg-id" type="email" maxlength="160" autocomplete="email" placeholder="আপনার Gmail / ইমেইল (যেমন: name@gmail.com)" data-i18n-placeholder="authRegEmailPlaceholder" required>
-      <label class="auth-field-label" for="entry-reg-pass">নতুন পাসওয়ার্ড</label><input id="entry-reg-pass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
+      <label class="auth-field-label" for="entry-reg-name" data-i18n="authNameLabel">আপনার নাম / দোকানের নাম</label><input id="entry-reg-name" type="text" maxlength="80" autocomplete="name" placeholder="আপনার নাম / দোকানের নাম" data-i18n-placeholder="authNamePlaceholder" required>
+      <label class="auth-field-label" for="entry-reg-id" data-i18n="authEmailLabel">ইমেইল ঠিকানা</label><input id="entry-reg-id" type="email" maxlength="160" autocomplete="email" placeholder="আপনার Gmail / ইমেইল (যেমন: name@gmail.com)" data-i18n-placeholder="authRegEmailPlaceholder" required>
+      <label class="auth-field-label" for="entry-reg-pass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><input id="entry-reg-pass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
       <p class="hint auth-alias-note" data-i18n="authAliasBindHint">ইমেইল দিয়ে অ্যাকাউন্ট খুললে সেটিংস থেকে ইমেইল যাচাই করতে হবে; যাচাই না হওয়া পর্যন্ত ইমেইলটি নিশ্চিত ধরা হবে না। Google দিয়ে লগইন করলে Google-এর যাচাই করা ইমেইল ব্যবহৃত হবে।</p><p class="hint">অ্যাকাউন্ট খুললে <a href="/terms">শর্তাবলি</a> ও <a href="/privacy">প্রাইভেসি পলিসি</a> প্রযোজ্য হবে।</p>
       <button type="submit" id="entry-reg-submit" class="btn btn-primary" data-i18n="authRegisterSubmit">অ্যাকাউন্ট তৈরি ও লগইন</button>
     </form>
@@ -166,19 +166,19 @@
       <p class="hint" data-i18n="authRecoveryDesc">আপনার অ্যাকাউন্ট রিকভার করতে ইমেইল দিন অথবা আগে Google দিয়ে খুলে থাকলে সরাসরি 'Google (Gmail) দিয়ে লগইন' ব্যবহার করুন।</p>
       <form id="entry-recover-req-form" class="auth-form">
         <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <label class="auth-field-label" for="entry-recover-email">নিবন্ধিত ইমেইল</label><input id="entry-recover-email" type="email" maxlength="160" autocomplete="email" placeholder="আপনার নিবন্ধিত Gmail / ইমেইল" data-i18n-placeholder="authRegEmailPlaceholder" required>
+        <label class="auth-field-label" for="entry-recover-email" data-i18n="authRegisteredEmailLabel">নিবন্ধিত ইমেইল</label><input id="entry-recover-email" type="email" maxlength="160" autocomplete="email" placeholder="আপনার নিবন্ধিত Gmail / ইমেইল" data-i18n-placeholder="authRegEmailPlaceholder" required>
         <button type="submit" id="entry-recover-req-btn" class="btn btn-secondary" data-i18n="authRecoverySendBtn">রিকভারি কোড তৈরি করুন</button>
       </form>
       <form id="entry-recover-reset-form" class="auth-form" style="margin-top:8px" hidden>
-        <label class="auth-field-label" for="entry-recover-code">রিকভারি কোড</label><input id="entry-recover-code" type="text" maxlength="16" autocomplete="one-time-code" placeholder="রিকভারি কোড" data-i18n-placeholder="authRecoveryCodePh" required>
-        <label class="auth-field-label" for="entry-recover-newpass">নতুন পাসওয়ার্ড</label><input id="entry-recover-newpass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
+        <label class="auth-field-label" for="entry-recover-code" data-i18n="authRecoveryCodeLabel">রিকভারি কোড</label><input id="entry-recover-code" type="text" maxlength="16" autocomplete="one-time-code" placeholder="রিকভারি কোড" data-i18n-placeholder="authRecoveryCodePh" required>
+        <label class="auth-field-label" for="entry-recover-newpass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><input id="entry-recover-newpass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
         <button type="submit" id="entry-recover-reset-btn" class="btn btn-primary" data-i18n="authRecoveryResetBtn">পাসওয়ার্ড পরিবর্তন ও লগইন</button>
       </form>
       <button type="button" id="entry-recover-close-btn" class="auth-link-btn" style="margin-top:6px" data-i18n="authBackToLogin">← লগইন ফর্মে ফিরুন</button>
     </div>
-    <div class="auth-divider"><span>কাস্টমারদের জন্য</span></div>
+    <div class="auth-divider"><span data-i18n="entryCustomerDivider">কাস্টমারদের জন্য</span></div>
     <a id="entry-customer-page-btn" class="btn btn-secondary entry-google-btn" href="/customer" style="text-decoration:none">
-      <i class="fa-solid fa-store"></i> <span>দোকানের কাস্টমার পেজ দেখুন</span>
+      <i class="fa-solid fa-store"></i> <span data-i18n="entryCustomerPageBtn">দোকানের কাস্টমার পেজ দেখুন</span>
     </a>
     <p id="entry-auth-error" class="status-box" role="status" aria-live="polite" hidden></p>
     <button type="button" id="entry-auth-help-btn" class="entry-help-link" hidden data-i18n="viewAuthFix">সমাধান দেখুন</button>
@@ -260,7 +260,7 @@
       <div class="customer-hero-actions">
         <a id="customer-call-btn" class="btn btn-primary customer-cta" href="#" hidden><i class="fa-solid fa-phone"></i> কল করুন</a>
         <a id="customer-whatsapp-btn" class="btn customer-cta customer-cta-whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden><i class="fa-brands fa-whatsapp"></i> WhatsApp-এ অর্ডার করুন</a>
-        <a class="btn btn-secondary customer-cta" href="#customer-booking"><i class="fa-solid fa-calendar-check"></i> অর্ডার / বুকিং</a>
+        <a id="customer-booking-link" class="btn btn-secondary customer-cta" href="#customer-booking"><i class="fa-solid fa-calendar-check"></i> অর্ডার / বুকিং</a>
       </div>
       <p class="customer-hero-note" id="customer-contact-note" hidden>দোকানের যোগাযোগের নম্বর এখনো দেওয়া হয়নি।</p>
     </div>
@@ -333,7 +333,7 @@
         </details>
         <details>
           <summary>বিকাশ ও নগদে কী কী সার্ভিস পাওয়া যায়?</summary>
-          <p>Cash In, Cash Out, Send Money, Payment ও Bill Pay — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।</p>
+          <p>ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ — এই সার্ভিসগুলো দোকানে পাওয়া যায়। চার্জ ও সীমা জানতে কল বা WhatsApp করুন।</p>
         </details>
         <details>
           <summary>ছবি প্রিন্ট বা কার্ড প্রিন্টের দাম কত?</summary>
@@ -733,20 +733,20 @@
 
     <section id="page-computer" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-indigo" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="7" y="8" width="22" height="15" rx="3" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="2"/><path d="M4 26h28" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="15.5" r="3" stroke="#e0e7ff" stroke-width="2"/></svg></span><div class="page-head-copy"><h1 data-i18n="computer">কম্পিউটার সার্ভিস</h1><p class="page-subtitle" data-i18n="serviceDetails">উইন্ডোজ, প্রিন্টিং, অনলাইন আবেদন ও রিপেয়ার হিসাব</p></div></div></div>
-      <div class="card"><form id="computer-form" class="inline-form"><label class="field-label" for="cs-name">সার্ভিসের ধরন</label><select id="cs-name" required><option value="" selected disabled></option><option value="Windows Installation" data-i18n="windowsInstall">উইন্ডোজ ইন্সটল</option><option value="Software Installation" data-i18n="softwareInstall">সফটওয়্যার ইন্সটল</option><option value="Computer Repair" data-i18n="computerRepair">কম্পিউটার মেরামত</option><option value="Hardware Upgrade" data-i18n="hardwareUpgrade">হার্ডওয়্যার / RAM / SSD আপগ্রেড</option><option value="Virus Removal" data-i18n="virusRemoval">ভাইরাস পরিষ্কার</option><option value="Printer Setup" data-i18n="printerSetup">প্রিন্টার সেটআপ</option><option value="Network Setup" data-i18n="networkSetup">নেটওয়ার্ক / ইন্টারনেট সেটআপ</option><option value="Data Recovery" data-i18n="dataRecovery">ডাটা রিকভারি</option><option value="Typing and Printing" data-i18n="typingPrinting">টাইপিং / প্রিন্টিং</option><option value="Online Application" data-i18n="onlineApplication">অনলাইন আবেদন</option><option value="Other" data-i18n="otherComputerService">অন্যান্য</option><option value="Document Printing" data-i18n="documentPrint">ডকুমেন্ট প্রিন্ট</option><option value="Document Photocopy" data-i18n="documentPhotocopy">ডকুমেন্ট ফটোকপি</option><option value="ID Card Photocopy" data-i18n="idCardPhotocopy">আইডি কার্ড ফটোকপি</option><option value="Photo Printing - All Sizes" data-i18n="photoAllSizes">ছবি প্রিন্ট — সব সাইজ</option><option value="Passport Size Photo" data-i18n="passportPhoto">পাসপোর্ট সাইজ ছবি</option><option value="3R Size Photo" data-i18n="photo3R">৩R সাইজ ছবি</option><option value="All Print" data-i18n="allPrint">সব ধরনের প্রিন্ট</option></select><label class="field-label" for="cs-color">রঙের ধরন</label><select id="cs-color"><option value="color" data-i18n="colorPrint">কালার</option><option value="bw" data-i18n="blackWhitePrint">সাদা-কালো</option><option value="non" data-i18n="nonPrint">নন</option></select><label class="field-label" for="cs-qty">পৃষ্ঠা/পরিমাণ</label><input id="cs-qty" type="number" min="1" step="1" value="1" placeholder="পৃষ্ঠা সংখ্যা" data-i18n-placeholder="pageCount" required><label class="field-label" for="cs-details">বিবরণ</label><input id="cs-details" placeholder="সার্ভিসের বিবরণ" data-i18n-placeholder="serviceDetails"><label class="field-label" for="cs-price">মূল্য (৳)</label><input id="cs-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><label class="field-label" for="cs-advance">অগ্রিম (৳)</label><input id="cs-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><label class="field-label" for="cs-status">অবস্থা</label><select id="cs-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="cs-payment">পেমেন্ট মাধ্যম</label><select id="cs-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><form id="computer-form" class="inline-form"><label class="field-label" for="cs-name">সার্ভিসের ধরন</label><select id="cs-name" required><option value="" selected disabled></option><option value="Windows Installation" data-i18n="windowsInstall">উইন্ডোজ ইন্সটল</option><option value="Software Installation" data-i18n="softwareInstall">সফটওয়্যার ইন্সটল</option><option value="Computer Repair" data-i18n="computerRepair">কম্পিউটার মেরামত</option><option value="Hardware Upgrade" data-i18n="hardwareUpgrade">হার্ডওয়্যার / RAM / SSD আপগ্রেড</option><option value="Virus Removal" data-i18n="virusRemoval">ভাইরাস পরিষ্কার</option><option value="Printer Setup" data-i18n="printerSetup">প্রিন্টার সেটআপ</option><option value="Network Setup" data-i18n="networkSetup">নেটওয়ার্ক / ইন্টারনেট সেটআপ</option><option value="Data Recovery" data-i18n="dataRecovery">ডাটা রিকভারি</option><option value="Typing and Printing" data-i18n="typingPrinting">টাইপিং / প্রিন্টিং</option><option value="Online Application" data-i18n="onlineApplication">অনলাইন আবেদন</option><option value="Other" data-i18n="otherComputerService">অন্যান্য</option><option value="Document Printing" data-i18n="documentPrint">ডকুমেন্ট প্রিন্ট</option><option value="Document Photocopy" data-i18n="documentPhotocopy">ডকুমেন্ট ফটোকপি</option><option value="ID Card Photocopy" data-i18n="idCardPhotocopy">আইডি কার্ড ফটোকপি</option><option value="Photo Printing - All Sizes" data-i18n="photoAllSizes">ছবি প্রিন্ট — সব সাইজ</option><option value="Passport Size Photo" data-i18n="passportPhoto">পাসপোর্ট সাইজ ছবি</option><option value="3R Size Photo" data-i18n="photo3R">৩R সাইজ ছবি</option><option value="All Print" data-i18n="allPrint">সব ধরনের প্রিন্ট</option></select><label class="field-label" for="cs-color">রঙের ধরন</label><select id="cs-color"><option value="color" data-i18n="colorPrint">কালার</option><option value="bw" data-i18n="blackWhitePrint">সাদা-কালো</option><option value="non" data-i18n="nonPrint">নন</option></select><label class="field-label" for="cs-qty">পৃষ্ঠা/পরিমাণ</label><input id="cs-qty" type="number" min="1" step="1" value="1" placeholder="পৃষ্ঠা সংখ্যা" data-i18n-placeholder="pageCount" required><label class="field-label" for="cs-details">বিবরণ</label><input id="cs-details" placeholder="সার্ভিসের বিবরণ" data-i18n-placeholder="serviceDetails"><label class="field-label" for="cs-price">মূল্য (৳)</label><input id="cs-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><label class="field-label" for="cs-advance">অগ্রিম (৳)</label><input id="cs-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম টাকা" data-i18n-placeholder="advanceAmount"><label class="field-label" for="cs-status">অবস্থা</label><select id="cs-status" aria-label="অর্ডারের অবস্থা"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="cs-payment">পেমেন্ট মাধ্যম</label><select id="cs-payment" aria-label="পেমেন্ট মাধ্যম"><option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><div id="computer-list" class="responsive-list"></div></div>
     </section>
 
     <section id="page-school" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-teal" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><path d="M18 7L4 14l14 7 14-7-14-7z" fill="#fff" fill-opacity=".24" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M10 18v7c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5v-7" stroke="#ccfbf1" stroke-width="2" stroke-linecap="round"/><path d="M31 15v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span><div class="page-head-copy"><h1 data-i18n="school">স্কুল কলেজ</h1><p class="page-subtitle" data-i18n="studentInfo">শিক্ষার্থীর তথ্য ও প্রশ্ন ব্যবস্থাপনা</p></div></div><button class="btn btn-primary" id="school-add-btn"><i class="fa-solid fa-user-plus ui-btn-sym"></i><span data-i18n="addInfo">তথ্য যোগ করুন</span></button></div>
-      <div class="card"><h3><i class="fa-solid fa-user-graduate ui-sym is-teal"></i><span data-i18n="studentInfo">শিক্ষার্থীর তথ্য</span></h3><form id="school-form" class="inline-form"><label class="field-label" for="school-name">স্কুল/কলেজের নাম</label><input id="school-name" placeholder="স্কুল / কলেজের নাম" data-i18n-placeholder="schoolName" required><label class="field-label" for="student-name">শিক্ষার্থীর নাম</label><input id="student-name" placeholder="শিক্ষার্থীর নাম" data-i18n-placeholder="studentName" required><label class="field-label" for="student-phone">মোবাইল নম্বর</label><input id="student-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><label class="field-label" for="student-class">শ্রেণি/ক্লাস</label><input id="student-class" placeholder="শ্রেণি/ক্লাস" data-i18n-placeholder="class"><label class="field-label" for="student-fee">ফি (৳)</label><input id="student-fee" type="number" min="0" step="0.01" placeholder="ফি" data-i18n-placeholder="fee"><label class="field-label" for="student-advance">অগ্রিম (৳)</label><input id="student-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><label class="field-label" for="student-status">অবস্থা</label><select id="student-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="school-payment">পেমেন্ট মাধ্যম</label><select id="school-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><div id="school-custom-fields" class="inline-form"></div><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><h3><i class="fa-solid fa-user-graduate ui-sym is-teal"></i><span data-i18n="studentInfo">শিক্ষার্থীর তথ্য</span></h3><form id="school-form" class="inline-form"><label class="field-label" for="school-name">স্কুল/কলেজের নাম</label><input id="school-name" placeholder="স্কুল / কলেজের নাম" data-i18n-placeholder="schoolName" required><label class="field-label" for="student-name">শিক্ষার্থীর নাম</label><input id="student-name" placeholder="শিক্ষার্থীর নাম" data-i18n-placeholder="studentName" required><label class="field-label" for="student-phone">মোবাইল নম্বর</label><input id="student-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><label class="field-label" for="student-class">শ্রেণি/ক্লাস</label><input id="student-class" placeholder="শ্রেণি/ক্লাস" data-i18n-placeholder="class"><label class="field-label" for="student-fee">ফি (৳)</label><input id="student-fee" type="number" min="0" step="0.01" placeholder="ফি" data-i18n-placeholder="fee"><label class="field-label" for="student-advance">অগ্রিম (৳)</label><input id="student-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম টাকা" data-i18n-placeholder="advanceAmount"><label class="field-label" for="student-status">অবস্থা</label><select id="student-status" aria-label="অর্ডারের অবস্থা"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="school-payment">পেমেন্ট মাধ্যম</label><select id="school-payment" aria-label="পেমেন্ট মাধ্যম"><option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><div id="school-custom-fields" class="inline-form"></div><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><h3><i class="fa-solid fa-circle-question ui-sym is-indigo"></i><span data-i18n="customQuestions">নিজের প্রশ্ন যোগ করুন</span></h3><form id="school-question-form" class="inline-form"><input id="school-question-input" placeholder="প্রশ্নের নাম" data-i18n-placeholder="questionName" required><button class="btn btn-primary"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="addQuestion">প্রশ্ন যোগ করুন</span></button></form><div id="school-questions-list" class="responsive-list"></div></div>
       <div class="card"><div id="school-list" class="responsive-list"></div></div>
     </section>
 
     <section id="page-print" class="page">
       <div class="page-head is-module-banner"><div class="page-head-main"><span class="module-emblem is-amber" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="9" y="6" width="18" height="8" rx="2" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2"/><rect x="5" y="13" width="26" height="12" rx="3.5" fill="#fff" fill-opacity=".18" stroke="#fff" stroke-width="2"/><rect x="10" y="21" width="16" height="9" rx="1.5" fill="#fff" stroke="#fff" stroke-width="1.5"/><circle cx="25" cy="17.5" r="1.5" fill="#fef3c7"/></svg></span><div class="page-head-copy"><h1 data-i18n="print">কার্ড/ফটো প্রিন্ট</h1><p class="page-subtitle" data-i18n="orderType">পাসপোর্ট ছবি, ভিজিটিং কার্ড ও অর্ডার ম্যানেজমেন্ট</p></div></div><button class="btn btn-primary" id="print-add-btn"><i class="fa-solid fa-plus ui-btn-sym"></i><span data-i18n="addOrder">অর্ডার যোগ করুন</span></button></div>
-      <div class="card"><form id="print-form" class="inline-form"><label class="field-label" for="print-name">কাস্টমারের নাম</label><input id="print-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName" required><label class="field-label" for="print-phone">মোবাইল নম্বর</label><input id="print-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><label class="field-label" for="print-type">অর্ডারের ধরন</label><input id="print-type" placeholder="অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)" data-i18n-placeholder="orderType"><label class="field-label" for="print-qty">পরিমাণ</label><input id="print-qty" type="number" min="1" step="1" placeholder="পরিমাণ" data-i18n-placeholder="quantity" value="1"><label class="field-label" for="print-price">মূল্য (৳)</label><input id="print-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><label class="field-label" for="print-advance">অগ্রিম (৳)</label><input id="print-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম (Advance)" data-i18n-placeholder="advanceAmount"><label class="field-label" for="print-status">অবস্থা</label><select id="print-status" aria-label="Order status"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="print-payment">পেমেন্ট মাধ্যম</label><select id="print-payment" aria-label="Payment method"><option value="cash" data-i18n="payCash">নগদ (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
+      <div class="card"><form id="print-form" class="inline-form"><label class="field-label" for="print-name">কাস্টমারের নাম</label><input id="print-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName" required><label class="field-label" for="print-phone">মোবাইল নম্বর</label><input id="print-phone" placeholder="মোবাইল নম্বর" data-i18n-placeholder="mobile"><label class="field-label" for="print-type">অর্ডারের ধরন</label><input id="print-type" placeholder="অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)" data-i18n-placeholder="orderType"><label class="field-label" for="print-qty">পরিমাণ</label><input id="print-qty" type="number" min="1" step="1" placeholder="পরিমাণ" data-i18n-placeholder="quantity" value="1"><label class="field-label" for="print-price">মূল্য (৳)</label><input id="print-price" type="number" min="0" step="0.01" placeholder="মূল্য" data-i18n-placeholder="price" required><label class="field-label" for="print-advance">অগ্রিম (৳)</label><input id="print-advance" type="number" min="0" step="0.01" value="0" placeholder="অগ্রিম টাকা" data-i18n-placeholder="advanceAmount"><label class="field-label" for="print-status">অবস্থা</label><select id="print-status" aria-label="অর্ডারের অবস্থা"><option value="pending" data-i18n="statusPending">অপেক্ষমাণ</option><option value="done" data-i18n="statusDone">সম্পন্ন</option><option value="delivered" data-i18n="statusDelivered">ডেলিভারি হয়েছে</option></select><label class="field-label" for="print-payment">পেমেন্ট মাধ্যম</label><select id="print-payment" aria-label="পেমেন্ট মাধ্যম"><option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option><option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option><option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option><option value="due" data-i18n="payDue">বাকি (Due)</option></select><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="save">সেভ</span></button></form></div>
       <div class="card"><div id="print-list" class="responsive-list"></div></div>
     </section>
 
@@ -786,7 +786,7 @@
         <div class="agent-autosync-grid">
           <div class="agent-sms-box">
             <div class="agent-sms-head">
-              <label for="bkash-sms-paste" data-i18n="walletSmsImportLabel">বিকাশ SMS পেস্ট করে অটো যোগ (Cash In / Out / Payment / Send Money / Bill Pay)</label>
+              <label for="bkash-sms-paste" data-i18n="walletSmsImportLabel">বিকাশ SMS পেস্ট করে অটো যোগ (ক্যাশ ইন/আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ)</label>
               <label class="agent-auto-switch"><input id="bkash-auto-paste-toggle" type="checkbox" checked><span data-i18n="walletAutoPasteOn">অটো-ইমপোর্ট চালু</span></label>
             </div>
             <textarea id="bkash-sms-paste" rows="3" placeholder="বিকাশ SMS বা শর্টকাট (যেমন: ci 017XXXXXXXX 1000) পেস্ট করুন..." data-i18n-placeholder="walletBkashSmsPh"></textarea>
@@ -823,7 +823,7 @@
       <div class="card agent-card">
         <h3><i class="fa-solid fa-receipt ui-sym is-bkash"></i><span data-i18n="saveCustomerTransaction">কাস্টমারের নম্বর / লেনদেন সংরক্ষণ</span></h3>
         <p class="hint" data-i18n="bkashInfo">ম্যানুয়ালি লেনদেন লিখতে নিচের ফর্ম ব্যবহার করুন অথবা উপরে SMS / Webhook দিয়ে অটো যোগ করুন।</p>
-        <form id="bkash-form" class="inline-form"><input id="bkash-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName"><input id="bkash-phone" placeholder="বিকাশ নম্বর" data-i18n-placeholder="bkashNumber" required><select id="bkash-type"><option value="cash-in">Cash In</option><option value="cash-out">Cash Out</option><option value="payment">Payment</option><option value="send-money">Send Money</option><option value="bill-pay">Bill Pay</option><option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option></select><input id="bkash-amount" type="number" placeholder="টাকার পরিমাণ" data-i18n-placeholder="amount" required><input id="bkash-note" placeholder="নোট" data-i18n-placeholder="note"><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="saveTransaction">লেনদেন সেভ</span></button></form>
+        <form id="bkash-form" class="inline-form"><input id="bkash-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName"><input id="bkash-phone" placeholder="বিকাশ নম্বর" data-i18n-placeholder="bkashNumber" required><select id="bkash-type"><option value="cash-in">ক্যাশ ইন (Cash In)</option><option value="cash-out">ক্যাশ আউট (Cash Out)</option><option value="payment">পেমেন্ট (Payment)</option><option value="send-money">টাকা পাঠানো (Send Money)</option><option value="bill-pay">বিল পরিশোধ (Bill Pay)</option><option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option></select><input id="bkash-amount" type="number" placeholder="টাকার পরিমাণ" data-i18n-placeholder="amount" required><input id="bkash-note" placeholder="নোট" data-i18n-placeholder="note"><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="saveTransaction">লেনদেন সেভ</span></button></form>
         <div id="bkash-form-live-preview" class="agent-form-preview" hidden></div>
       </div>
       <div id="bkash-summary-strip" class="agent-kpi-strip is-bkash"></div>
@@ -834,11 +834,11 @@
             <input id="bkash-search" class="agent-search-input" type="search" placeholder="নাম, নম্বর বা নোট খুঁজুন..." data-i18n-placeholder="walletSearchPlaceholder">
             <select id="bkash-type-filter" class="due-pay-method" aria-label="Transaction type filter">
               <option value="all" data-i18n="walletFilterAllTypes">সব ধরন</option>
-              <option value="cash-in">Cash In</option>
-              <option value="cash-out">Cash Out</option>
-              <option value="payment">Payment</option>
-              <option value="send-money">Send Money</option>
-              <option value="bill-pay">Bill Pay</option>
+              <option value="cash-in">ক্যাশ ইন (Cash In)</option>
+              <option value="cash-out">ক্যাশ আউট (Cash Out)</option>
+              <option value="payment">পেমেন্ট (Payment)</option>
+              <option value="send-money">টাকা পাঠানো (Send Money)</option>
+              <option value="bill-pay">বিল পরিশোধ (Bill Pay)</option>
               <option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option>
             </select>
             <select id="bkash-period-filter" class="due-pay-method" aria-label="Time period filter">
@@ -890,7 +890,7 @@
         <div class="agent-autosync-grid">
           <div class="agent-sms-box">
             <div class="agent-sms-head">
-              <label for="nagad-sms-paste" data-i18n="walletNagadSmsImportLabel">নগদ SMS পেস্ট করে অটো যোগ (Cash In / Out / Payment / Send Money / Bill Pay)</label>
+              <label for="nagad-sms-paste" data-i18n="walletNagadSmsImportLabel">নগদ SMS পেস্ট করে অটো যোগ (ক্যাশ ইন/আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ)</label>
               <label class="agent-auto-switch"><input id="nagad-auto-paste-toggle" type="checkbox" checked><span data-i18n="walletAutoPasteOn">অটো-ইমপোর্ট চালু</span></label>
             </div>
             <textarea id="nagad-sms-paste" rows="3" placeholder="নগদ SMS বা শর্টকাট (যেমন: ci 017XXXXXXXX 1000) পেস্ট করুন..." data-i18n-placeholder="walletNagadSmsPh"></textarea>
@@ -927,7 +927,7 @@
       <div class="card agent-card">
         <h3><i class="fa-solid fa-receipt ui-sym is-nagad"></i><span data-i18n="saveCustomerTransaction">কাস্টমারের নম্বর / লেনদেন সংরক্ষণ</span></h3>
         <p class="hint" data-i18n="nagadInfo">ম্যানুয়ালি লেনদেন লিখতে নিচের ফর্ম ব্যবহার করুন অথবা উপরে SMS / Webhook দিয়ে অটো যোগ করুন।</p>
-        <form id="nagad-form" class="inline-form"><input id="nagad-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName"><input id="nagad-phone" placeholder="নগদ নম্বর" data-i18n-placeholder="nagadNumber" required><select id="nagad-type"><option value="cash-in">Cash In</option><option value="cash-out">Cash Out</option><option value="payment">Payment</option><option value="send-money">Send Money</option><option value="bill-pay">Bill Pay</option><option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option></select><input id="nagad-amount" type="number" placeholder="টাকার পরিমাণ" data-i18n-placeholder="amount" required><input id="nagad-note" placeholder="নোট" data-i18n-placeholder="note"><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="saveTransaction">লেনদেন সেভ</span></button></form>
+        <form id="nagad-form" class="inline-form"><input id="nagad-name" placeholder="কাস্টমারের নাম" data-i18n-placeholder="customerName"><input id="nagad-phone" placeholder="নগদ নম্বর" data-i18n-placeholder="nagadNumber" required><select id="nagad-type"><option value="cash-in">ক্যাশ ইন (Cash In)</option><option value="cash-out">ক্যাশ আউট (Cash Out)</option><option value="payment">পেমেন্ট (Payment)</option><option value="send-money">টাকা পাঠানো (Send Money)</option><option value="bill-pay">বিল পরিশোধ (Bill Pay)</option><option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option></select><input id="nagad-amount" type="number" placeholder="টাকার পরিমাণ" data-i18n-placeholder="amount" required><input id="nagad-note" placeholder="নোট" data-i18n-placeholder="note"><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk ui-btn-sym"></i><span data-i18n="saveTransaction">লেনদেন সেভ</span></button></form>
         <div id="nagad-form-live-preview" class="agent-form-preview" hidden></div>
       </div>
       <div id="nagad-summary-strip" class="agent-kpi-strip is-nagad"></div>
@@ -938,11 +938,11 @@
             <input id="nagad-search" class="agent-search-input" type="search" placeholder="নাম, নম্বর বা নোট খুঁজুন..." data-i18n-placeholder="walletSearchPlaceholder">
             <select id="nagad-type-filter" class="due-pay-method" aria-label="Transaction type filter">
               <option value="all" data-i18n="walletFilterAllTypes">সব ধরন</option>
-              <option value="cash-in">Cash In</option>
-              <option value="cash-out">Cash Out</option>
-              <option value="payment">Payment</option>
-              <option value="send-money">Send Money</option>
-              <option value="bill-pay">Bill Pay</option>
+              <option value="cash-in">ক্যাশ ইন (Cash In)</option>
+              <option value="cash-out">ক্যাশ আউট (Cash Out)</option>
+              <option value="payment">পেমেন্ট (Payment)</option>
+              <option value="send-money">টাকা পাঠানো (Send Money)</option>
+              <option value="bill-pay">বিল পরিশোধ (Bill Pay)</option>
               <option value="float" data-i18n="walletBalanceLoad">ব্যালেন্স অ্যাড / লোড</option>
             </select>
             <select id="nagad-period-filter" class="due-pay-method" aria-label="Time period filter">
@@ -983,10 +983,10 @@
             <option value="due" data-i18n="dueEntryTypeDue">বাকি দিন (+)</option>
             <option value="paid" data-i18n="dueEntryTypePayment">টাকা জমা নিন (-)</option>
           </select>
-          <label class="field-label" for="due-payment">পেমেন্ট মাধ্যম</label><select id="due-payment" aria-label="Payment method">
-            <option value="cash" data-i18n="payCash">নগদ (Cash)</option>
+          <label class="field-label" for="due-payment">পেমেন্ট মাধ্যম</label><select id="due-payment" aria-label="পেমেন্ট মাধ্যম">
+            <option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option>
             <option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option>
-            <option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option>
+            <option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option>
           </select>
           <label class="field-label" for="due-date-input">তারিখ ও সময়</label><input id="due-date-input" type="datetime-local" aria-label="Date and time">
           <label class="field-label" for="due-note">নোট</label><input id="due-note" placeholder="নোট / পণ্যের বিবরণ" data-i18n-placeholder="note">
@@ -1307,9 +1307,9 @@
                 <form id="jarvis-form" class="m58-cmd-form">
                   <input id="jarvis-file-input" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css" hidden>
                   <button type="button" id="jarvis-attach-btn" class="m58-icon-mini" title="Attach file"><i class="fa-solid fa-paperclip"></i></button>
-                  <input id="jarvis-input" type="text" maxlength="4000" autocomplete="off" placeholder="Send a command to J.A.R.V.I.S...">
+                  <input id="jarvis-input" type="text" maxlength="4000" autocomplete="off" placeholder="জারভিসকে নির্দেশ লিখুন...">
                   <button type="button" id="jarvis-mic-btn" class="m58-icon-mini" title="Voice input"><i class="fa-solid fa-microphone"></i></button>
-                  <button type="submit" id="jarvis-send-btn" class="m58-btn-send">SEND</button>
+                  <button type="submit" id="jarvis-send-btn" class="m58-btn-send">পাঠান</button>
                 </form>
 
                 <div class="m58-cmd-controls">
@@ -2092,7 +2092,8 @@
         <hr>
         <div class="settings-security-box" id="settings-security-section">
           <h3><i class="fa-solid fa-shield-halved ui-sym is-teal"></i><span data-i18n="secTitle">অ্যাকাউন্ট নিরাপত্তা ও ১-টু-১ Gmail বাইন্ডিং</span></h3>
-          <div class="settings-sec-grid">
+          <p class="hint">নিরাপত্তার জন্য অ্যাকাউন্টের তথ্য লুকানো আছে। <button type="button" id="sec-account-reveal-btn" class="small-btn btn-secondary" aria-expanded="false">তথ্য দেখুন</button></p>
+          <div class="settings-sec-grid" id="settings-account-grid">
             <div class="settings-sec-row"><span data-i18n="secAliasEmailLabel">যুক্ত ইমেইল অ্যালিয়াস</span><strong id="sec-alias-email">-</strong></div>
             <div class="settings-sec-row"><span data-i18n="secAliasUidLabel">একক অ্যাকাউন্ট ID</span><code id="sec-alias-uid">-</code></div>
             <div class="settings-sec-row"><span data-i18n="secAliasStatusLabel">মালিকানা যাচাই</span><span id="sec-alias-verified" class="admin-alias-badge">-</span></div>
@@ -2427,9 +2428,9 @@
       </div>
       <label data-i18n="paymentMethod">পেমেন্ট মেথড নির্বাচন করুন:</label>
       <div class="sell-method-grid" id="sell-method-grid">
-        <button type="button" class="sell-method-btn active" data-method="cash"><i class="fa-solid fa-money-bill-wave"></i> <span data-i18n="payCash">নগদ (Cash)</span></button>
+        <button type="button" class="sell-method-btn active" data-method="cash"><i class="fa-solid fa-money-bill-wave"></i> <span data-i18n="payCash">হাতে নগদ টাকা (Cash)</span></button>
         <button type="button" class="sell-method-btn is-bkash" data-method="bkash"><i class="fa-solid fa-paper-plane"></i> <span data-i18n="payBkash">বিকাশ (bKash)</span></button>
-        <button type="button" class="sell-method-btn is-nagad" data-method="nagad"><i class="fa-solid fa-mobile-screen"></i> <span data-i18n="payNagad">নগদ (Nagad)</span></button>
+        <button type="button" class="sell-method-btn is-nagad" data-method="nagad"><i class="fa-solid fa-mobile-screen"></i> <span data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</span></button>
         <button type="button" class="sell-method-btn is-due" data-method="due"><i class="fa-solid fa-book"></i> <span data-i18n="payDue">বাকি (Due)</span></button>
       </div>
       <div id="sell-wallet-box" class="sell-wallet-box" hidden>
@@ -2511,9 +2512,9 @@
       <div id="due-pay-after-preview" class="due-after-preview" hidden></div>
       <label for="due-pay-method" data-i18n="paymentMethod">পেমেন্ট মাধ্যম</label>
       <select id="due-pay-method" class="language-select">
-        <option value="cash" data-i18n="payCash">নগদ (Cash)</option>
+        <option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option>
         <option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option>
-        <option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option>
+        <option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option>
       </select>
       <label for="due-pay-date" data-i18n="dueDateTimeLabel">জমার তারিখ ও সময়</label>
       <input id="due-pay-date" type="datetime-local">
@@ -2562,9 +2563,9 @@
       <label for="due-edit-method" data-i18n="paymentMethod">পেমেন্ট মাধ্যম</label>
       <select id="due-edit-method" class="language-select">
         <option value="due" data-i18n="payDue">বাকি (Due)</option>
-        <option value="cash" data-i18n="payCash">নগদ (Cash)</option>
+        <option value="cash" data-i18n="payCash">হাতে নগদ টাকা (Cash)</option>
         <option value="bkash" data-i18n="payBkash">বিকাশ (bKash)</option>
-        <option value="nagad" data-i18n="payNagad">নগদ (Nagad)</option>
+        <option value="nagad" data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</option>
       </select>
       <label for="due-edit-date" data-i18n="dueDateTimeLabel">তারিখ ও সময়</label>
       <input id="due-edit-date" type="datetime-local">
@@ -2708,7 +2709,7 @@
       </button>
       <button type="button" id="sub-method-nagad" class="sell-method-btn is-nagad" data-sub-method="nagad">
         <svg class="pg-brand-svg" viewBox="0 0 28 24" width="22" height="19" aria-hidden="true"><circle cx="14" cy="12" r="10" fill="#F6921E"/><path fill="#fff" d="M10.2 15.8c0-3.2 2.4-6.3 6.2-7.5-1.1 2.5-.6 5 1.1 7.1-2.2-.8-4.6-.4-7.3.4z"/></svg>
-        <span data-i18n="payNagad">নগদ (Nagad)</span>
+        <span data-i18n="payNagad">নগদ অ্যাকাউন্ট (Nagad)</span>
       </button>
     </div>
 
@@ -2748,7 +2749,7 @@
           <span id="sub-receiver-label"></span>
           <button type="button" id="sub-copy-receiver-btn" class="jarvis-copy-btn" data-i18n="copyNumber" hidden>কপি</button>
         </div>
-        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের বিকাশ নম্বরে Send Money করুন, তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন অনুমোদন দিলে বেছে নেওয়া প্যাকেজের মেয়াদে প্রিমিয়াম চালু হবে।</span>
+        <span class="hint" style="margin:0" data-i18n="subPayInstruction">উপরের বিকাশ নম্বরে টাকা পাঠান (Send Money), তারপর আপনার বিকাশ নম্বর ও TrxID জমা দিন। অ্যাডমিন অনুমোদন দিলে বেছে নেওয়া প্যাকেজের মেয়াদে প্রিমিয়াম চালু হবে।</span>
       </div>
       <form id="sub-pay-form" class="auth-form">
         <label class="admin-field-label"><span data-i18n="subSelectWeeks">প্যাকেজ মেয়াদ</span>
@@ -2971,7 +2972,7 @@
 <script src="due-ledger-engine.js?v=108" defer></script>
 <script src="jarvis-assistant.js?v=108" defer></script>
 <script src="payment-gateway-ui.js?v=110" defer></script>
-<script src="customer-helpers.js?v=3"></script>
-<script type="module" src="script.js?v=132"></script>
+<script src="customer-helpers.js?v=4"></script>
+<script type="module" src="script.js?v=133"></script>
 </body>
 </html>

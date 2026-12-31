@@ -63,7 +63,7 @@ ok(hubRoutes.includes("myQrCreateDedupe") && hubRoutes.includes("clientRequestId
 ok(read("src/modules/AIPhotoStudio/MyQrModal.tsx").includes("crid"), "myqr dedupe client");
 
 // SW offline shell + SPA routes, boot dead-click feedback
-ok(sw.includes("customer-helpers.js?v=3"), "SW shell includes customer-helpers");
+ok(sw.includes("customer-helpers.js?v=4"), "SW shell includes customer-helpers");
 ok(sw.includes("photo-studio|joint-photo|ai-studio|nid-scanner|ocr"), "SW SPA routes expanded");
 ok(boot.includes("boot-loading-note") && script.includes("__seraAppReady"), "boot click feedback until ready");
 
@@ -73,8 +73,8 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 
 // Cache versions bumped together
 const index = read("index.html");
-ok(index.includes("script.js?v=132"), "index script v132");
-ok(sw.includes('sera-business-hub-v144') && sw.includes("script.js?v=132"), "SW v144 + script v132");
+ok(index.includes("script.js?v=133"), "index script v133");
+ok(sw.includes('sera-business-hub-v145') && sw.includes("script.js?v=133"), "SW v145 + script v133");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);

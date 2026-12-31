@@ -8210,3 +8210,24 @@ body,.btn,input,select,textarea{font-family:"Noto Sans Bengali","Hind Siliguri",
 .chart-bar-sales{fill:#2563eb;opacity:.82}
 .chart-bar-profit{fill:#16a34a;opacity:.82}
 #settings-security-section[aria-busy="true"]{opacity:.72;pointer-events:none}
+
+/* Remaining-fixes 2026-12-31: visible fields, no blank customer paint,
+   neutral product placeholders, sidebar text cannot overlap/clip. */
+#customer-screen.is-loading .customer-hero,
+#customer-screen.is-loading .customer-section,
+#customer-screen.is-loading .customer-footer{visibility:visible;opacity:.72}
+#customer-screen.is-loading::after{content:"দোকানের তথ্য লোড হচ্ছে...";position:sticky;top:12px;z-index:5;width:max-content;max-width:92vw;margin:10px auto;padding:10px 16px;border-radius:999px;background:var(--surface,#fff);box-shadow:0 8px 28px rgba(15,23,42,.16);text-align:center;font-weight:800}
+.online-product-placeholder{display:grid;place-items:center;align-content:center;gap:8px;min-height:150px;background:linear-gradient(135deg,rgba(16,185,129,.14),rgba(14,165,233,.12));color:#64748b;text-align:center}
+.online-product-placeholder i{font-size:34px}
+.online-product-placeholder span{font-size:13px;font-weight:700}
+.inline-form .form-field{display:grid;gap:6px;min-width:0;align-content:start}
+.inline-form .form-field>label,.inline-form .form-field>.field-label{font-weight:700}
+.inline-form input,.inline-form select,.inline-form textarea,.customer-booking-form input,.customer-booking-form select,.customer-booking-form textarea{min-height:44px;border:1.5px solid #94a3b8;background:var(--surface,#fff);color:inherit;border-radius:10px;padding:10px 12px;box-sizing:border-box}
+.inline-form input:focus,.inline-form select:focus,.inline-form textarea:focus{outline:3px solid rgba(16,185,129,.28);border-color:#059669}
+.data-table th{text-transform:none;letter-spacing:normal}
+.sidebar,.sidebar *{min-width:0}
+.sidebar .brand-copy,.sidebar .user-chip,.sidebar .shop-status,.sidebar .nav-item span{overflow-wrap:anywhere}
+.sidebar .nav-item{white-space:normal;line-height:1.35}
+@media(max-width:760px){.inline-form{grid-template-columns:1fr!important}.online-product-placeholder{min-height:120px}}
+.sidebar{height:100dvh;scrollbar-width:thin}
+@media(max-height:860px) and (min-width:761px){.sidebar .nav-item{min-height:38px;padding-top:6px;padding-bottom:6px}.sidebar .brand{margin-bottom:8px}}

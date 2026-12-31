@@ -883,7 +883,7 @@ Object.assign(translations.en,{
  jarvisListenBtn:"Listen",jarvisStageOpenUrl:"Open Link"
 });
 Object.assign(translations.bn,{
- paymentMethod:"পেমেন্ট মেথড",payCash:"নগদ",payBkash:"বিকাশ",payNagad:"নগদ",payDue:"বাকি",
+ paymentMethod:"পেমেন্ট মাধ্যম",payCash:"হাতে নগদ টাকা (Cash)",payBkash:"বিকাশ (bKash)",payNagad:"নগদ অ্যাকাউন্ট (Nagad)",payDue:"বাকি",
  cashSales:"নগদ বিক্রি",bkashSales:"বিকাশ পেমেন্ট",nagadSales:"নগদ পেমেন্ট",
  sellModalTitle:"বিক্রি ও পেমেন্ট মেথড",confirmSale:"বিক্রি সম্পন্ন করুন",
  customerWalletPhone:"কাস্টমারের বিকাশ/নগদ নম্বর (ঐচ্ছিক)",trxIdPlaceholder:"Transaction ID / TrxID (ঐচ্ছিক)",
@@ -894,7 +894,7 @@ Object.assign(translations.bn,{
  pdfPaymentMethod:"পেমেন্ট",markPaid:"পরিশোধ",dueNameRequired:"বাকি বিক্রির জন্য কাস্টমারের নাম লিখুন।",invalidSellQty:"সঠিক পরিমাণ লিখুন (স্টকের বেশি নয়)।",
  mobTabHome:"হোম",mobTabProducts:"পণ্য",mobTabJarvis:"JARVIS",mobTabDue:"বাকি",mobTabMenu:"মেনু",mobAllMenusTitle:"সব মেনু ও টুলস",
  mobTabHisab:"হিসাব",mobTabScan:"স্ক্যান",mobTabJarvisAi:"Jarvis AI",
- mobProfitShort:"লাভ",mobCashLabel:"নগদ",mobBkashLabel:"বিকাশ",mobNagadLabel:"নগদ",
+ mobProfitShort:"লাভ",mobCashLabel:"হাতে নগদ",mobBkashLabel:"বিকাশ",mobNagadLabel:"নগদ অ্যাকাউন্ট",
  mobElectronicsShort:"ইলেকট্রনিক্স",mobMoreLabel:"আরও",unitCount:"টি",themeLabel:"থিম",invalidAmount:"সঠিক টাকার পরিমাণ লিখুন।",
  quickDueBtn:"বাকি দিন",quickDueModalTitle:"দ্রুত বাকি দিন (পণ্য / অন্যান্য)",
  quickDueModeProduct:"পণ্য বাকি",quickDueModeOther:"অন্য বাকি",
@@ -951,7 +951,7 @@ Object.assign(translations.bn,{
  dueReceiptNo:"রসিদ নং"
 });
 Object.assign(translations.en,{
- paymentMethod:"Payment Method",payCash:"Cash",payBkash:"bKash",payNagad:"Nagad",payDue:"Due",
+ paymentMethod:"Payment Method",payCash:"Cash in hand",payBkash:"bKash account",payNagad:"Nagad account",payDue:"Due",
  cashSales:"Cash Sales",bkashSales:"bKash Payments",nagadSales:"Nagad Payments",
  sellModalTitle:"Sell & Payment Method",confirmSale:"Confirm Sale",
  customerWalletPhone:"Customer bKash/Nagad number (optional)",trxIdPlaceholder:"Transaction ID / TrxID (optional)",
@@ -962,7 +962,7 @@ Object.assign(translations.en,{
  pdfPaymentMethod:"Payment",markPaid:"Mark Paid",dueNameRequired:"Enter customer name for due sale.",invalidSellQty:"Enter a valid quantity within available stock.",
  mobTabHome:"Home",mobTabProducts:"Products",mobTabJarvis:"JARVIS",mobTabDue:"Due",mobTabMenu:"Menu",mobAllMenusTitle:"All Menus & Tools",
  mobTabHisab:"Ledger",mobTabScan:"Scan",mobTabJarvisAi:"Jarvis AI",
- mobProfitShort:"Profit",mobCashLabel:"Cash",mobBkashLabel:"bKash",mobNagadLabel:"Nagad",
+ mobProfitShort:"Profit",mobCashLabel:"Cash in hand",mobBkashLabel:"bKash",mobNagadLabel:"Nagad account",
  mobElectronicsShort:"Electronics",mobMoreLabel:"More",unitCount:"pcs",themeLabel:"Theme",invalidAmount:"Please enter a valid amount.",
  quickDueBtn:"Give Due",quickDueModalTitle:"Quick Due (Product / Other)",
  quickDueModeProduct:"Product Due",quickDueModeOther:"Other Due",
@@ -1131,7 +1131,7 @@ Object.assign(translations.bn,{
  adminGmailOnlyBlocked:"অ্যাডমিন প্যানেল শুধুমাত্র অনুমোদিত অ্যাডমিন Gmail দিয়ে লগইন করলে দেখা যাবে।",
  shopModeSwitchedStudio:"স্টুডিও দোকান স্থায়ীভাবে নির্বাচিত হয়েছে — সব অপশন সক্রিয়।",
  shopModeSwitchedGrocery:"মুদির দোকান স্থায়ীভাবে নির্বাচিত হয়েছে।",
- authEmailPlaceholder:"জিমেইল / ইমেইল ঠিকানা",
+ authEmailLabel:"ইমেইল ঠিকানা",authPasswordLabel:"পাসওয়ার্ড",authNameLabel:"আপনার নাম / দোকানের নাম",authNewPasswordLabel:"নতুন পাসওয়ার্ড",authRegisteredEmailLabel:"নিবন্ধিত ইমেইল",authRecoveryCodeLabel:"রিকভারি কোড",authTermsHint:"অ্যাকাউন্ট খুললে শর্তাবলি ও প্রাইভেসি পলিসি প্রযোজ্য হবে।",entryCustomerDivider:"কাস্টমারদের জন্য",entryCustomerPageBtn:"দোকানের কাস্টমার পেজ দেখুন",authEmailPlaceholder:"জিমেইল / ইমেইল ঠিকানা",
  authRegEmailPlaceholder:"আপনার Gmail / ইমেইল (যেমন: name@gmail.com)",
  authAliasBindHint:"ইমেইল দিয়ে অ্যাকাউন্ট খুললে সেটিংস থেকে ইমেইল যাচাই করতে হবে; যাচাই না হওয়া পর্যন্ত ইমেইলটি নিশ্চিত ধরা হবে না। Google দিয়ে লগইন করলে Google-এর যাচাই করা ইমেইল ব্যবহৃত হবে।",
  authValidEmailRequired:"সঠিক Gmail বা ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)।",
@@ -1226,7 +1226,7 @@ Object.assign(translations.en,{
  authNamePlaceholder:"Your name / shop name",authNewPasswordPlaceholder:"At least 8 characters, letter + number",
  authLoginSubmit:"Sign In",authRegisterSubmit:"Create Account & Sign In",
  authWorkspaceWelcome:"Signed in successfully",
- authEmailPlaceholder:"Gmail / Email address",
+ authEmailLabel:"Email address",authPasswordLabel:"Password",authNameLabel:"Your name / shop name",authNewPasswordLabel:"New password",authRegisteredEmailLabel:"Registered email",authRecoveryCodeLabel:"Recovery code",authTermsHint:"Creating an account means the Terms and Privacy Policy apply.",entryCustomerDivider:"For customers",entryCustomerPageBtn:"View the shop customer page",authEmailPlaceholder:"Gmail / Email address",
  authRegEmailPlaceholder:"Your Gmail / Email (e.g. name@gmail.com)",
  authAliasBindHint:"Email sign-up requires email verification in Settings; until verified, the address is not treated as confirmed. Google sign-in uses Google-verified email.",
  authValidEmailRequired:"Please enter a valid Gmail or email address (e.g. name@gmail.com).",
@@ -1272,8 +1272,8 @@ Object.assign(translations.en,{
 });
 Object.assign(translations.bn,{
  bkashAllHeading:"বিকাশ সব লেনদেন",nagadAllHeading:"নগদ সব লেনদেন",
- walletTotalLabel:"মোট লেনদেন",walletCashIn:"Cash In",walletCashOut:"Cash Out",
- walletPayment:"Payment / বিক্রি",walletSendMoney:"Send Money",
+ walletTotalLabel:"মোট লেনদেন",walletCashIn:"ক্যাশ ইন (Cash In)",walletCashOut:"ক্যাশ আউট (Cash Out)",
+ walletPayment:"পেমেন্ট / বিক্রি",walletSendMoney:"টাকা পাঠানো (Send Money)",
  walletSearchPlaceholder:"নাম, নম্বর বা নোট খুঁজুন...",
  walletFilterAllTypes:"সব ধরন",walletPeriodAll:"সব সময়",walletPeriodToday:"আজ",walletPeriodMonth:"এই মাস",
  walletSourceLabel:"উৎস",walletSrcAgent:"এজেন্ট এন্ট্রি",walletSrcSale:"পণ্য বিক্রি",
@@ -1295,7 +1295,7 @@ Object.assign(translations.en,{
 Object.assign(translations.bn,{
  walletAutoHisabTitle:"অটোমেটিক বিকাশ হিসাব",walletNagadAutoHisabTitle:"অটোমেটিক নগদ হিসাব",
  walletOpeningLabel:"শুরুর ব্যালেন্স (৳)",walletCommRateLabel:"কমিশন (প্রতি ৳১০০০-এ)",
- walletBalanceLoad:"ব্যালেন্স অ্যাড / লোড",walletBillPay:"Bill Pay",walletExportCsv:"CSV ডাউনলোড",
+ walletBalanceLoad:"ব্যালেন্স অ্যাড / লোড",walletBillPay:"বিল পরিশোধ (Bill Pay)",walletExportCsv:"CSV ডাউনলোড",
  walletSrcSchool:"স্কুল / কলেজ ফি",walletSrcDocument:"Word ডকুমেন্ট প্রিন্ট",
  walletCurrentBalance:"বর্তমান ওয়ালেট ব্যালেন্স",walletMoneyIn:"মোট জমা (+) ও খরচ (-)",
  walletNetCash:"হাতে নগদ হিসাব (Cash Box)",walletAutoCommission:"অটো কমিশন ও আজ/মাস",
@@ -1304,14 +1304,14 @@ Object.assign(translations.bn,{
  walletDashBalance:"অটো ব্যালেন্স",walletHisabSaved:"হিসাব ও কমিশন সেটিং সেভ হয়েছে।",
  walletOpeningPrefix:"শুরুর",walletCommissionWord:"কমিশন",
  walletVerifyTitle:"এজেন্ট নম্বর ভেরিফিকেশন ও অটো-সিঙ্ক",
- walletBkashAutoHint:"ভেরিফাই করা বিকাশ নম্বরের ফোনে আসা Cash In, Cash Out, Payment, Send Money ও Bill Pay SMS অটো-ইমপোর্ট বা Webhook দিয়ে সরাসরি এই হিসাবে যোগ হবে। (অফিসিয়াল bKash API ছাড়া শুধু নম্বর দিয়ে সরাসরি SIM ব্যালেন্স টানা যায় না।)",
- walletNagadAutoHint:"ভেরিফাই করা নগদ নম্বরের ফোনে আসা Cash In, Cash Out, Payment, Send Money ও Bill Pay SMS অটো-ইমপোর্ট বা Webhook দিয়ে সরাসরি এই হিসাবে যোগ হবে। (অফিসিয়াল Nagad API ছাড়া শুধু নম্বর দিয়ে সরাসরি SIM ব্যালেন্স টানা যায় না।)",
+ walletBkashAutoHint:"ভেরিফাই করা বিকাশ নম্বরের ফোনে আসা ক্যাশ ইন, ক্যাশ আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ SMS অটো-ইমপোর্ট বা Webhook দিয়ে সরাসরি এই হিসাবে যোগ হবে। (অফিসিয়াল bKash API ছাড়া শুধু নম্বর দিয়ে সরাসরি SIM ব্যালেন্স টানা যায় না।)",
+ walletNagadAutoHint:"ভেরিফাই করা নগদ নম্বরের ফোনে আসা ক্যাশ ইন, ক্যাশ আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ SMS অটো-ইমপোর্ট বা Webhook দিয়ে সরাসরি এই হিসাবে যোগ হবে। (অফিসিয়াল Nagad API ছাড়া শুধু নম্বর দিয়ে সরাসরি SIM ব্যালেন্স টানা যায় না।)",
  walletAgentPhonePh:"এজেন্ট/ব্যক্তিগত বিকাশ নম্বর (01XXXXXXXXX)",
  walletAgentNagadPhonePh:"এজেন্ট/ব্যক্তিগত নগদ নম্বর (01XXXXXXXXX)",
  walletSaveNumberBtn:"নম্বর সেভ",walletSendOtpBtn:"OTP ভেরিফাই করুন",
  walletOtpPh:"৬ ডিজিটের OTP কোড লিখুন",walletVerifyOtpBtn:"OTP যাচাই করুন",
- walletSmsImportLabel:"বিকাশ SMS পেস্ট করে অটো যোগ (Cash In / Out / Payment / Send Money / Bill Pay)",
- walletNagadSmsImportLabel:"নগদ SMS পেস্ট করে অটো যোগ (Cash In / Out / Payment / Send Money / Bill Pay)",
+ walletSmsImportLabel:"বিকাশ SMS পেস্ট করে অটো যোগ (ক্যাশ ইন/আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ)",
+ walletNagadSmsImportLabel:"নগদ SMS পেস্ট করে অটো যোগ (ক্যাশ ইন/আউট, পেমেন্ট, টাকা পাঠানো ও বিল পরিশোধ)",
  walletBkashSmsPh:"বিকাশ থেকে আসা ১ বা একাধিক SMS এখানে পেস্ট করুন...",
  walletNagadSmsPh:"নগদ থেকে আসা ১ বা একাধিক SMS এখানে পেস্ট করুন...",
  walletImportSmsBtn:"SMS থেকে অটো যোগ করুন",
@@ -1584,7 +1584,7 @@ Object.assign(translations.bn,{
  subExpiredLabel:"মেয়াদ শেষ — রিনিউ করুন",
  searchPlaceholderFull:"পণ্য, লেনদেন, বা কিছু খুঁজুন...",
  secureConnection:"সুরক্ষিত সংযোগ",
- dataBackupBtn:"ডাটা ব্যাকআপ",advanceAmount:"অগ্রিম (Advance)",orderStatus:"অর্ডারের অবস্থা",statusPending:"অপেক্ষমাণ",statusDone:"সম্পন্ন",statusDelivered:"ডেলিভারি হয়েছে",printReceipt:"রসিদ প্রিন্ট",
+ dataBackupBtn:"ডাটা ব্যাকআপ",advanceAmount:"অগ্রিম টাকা",orderStatus:"অর্ডারের অবস্থা",statusPending:"অপেক্ষমাণ",statusDone:"সম্পন্ন",statusDelivered:"ডেলিভারি হয়েছে",printReceipt:"রসিদ প্রিন্ট",
  downloadPdfShort:"PDF ডাউনলোড",
  heroBannerSubtitle:"আপনার ব্যবসার হিসাব এখন আরও সহজ, আরও নিরাপদ!",
  heroFeatReliable:"নিরাপদ ও নির্ভরযোগ্য",
@@ -1757,26 +1757,32 @@ function findInventoryProduct(code){
  const normalized=normalizeBarcode(code);
  return productsData.find(product=>product.barcode&&normalizeBarcode(product.barcode)===normalized);
 }
+function displayProductName(name){return CH?.displayProductName?CH.displayProductName(name):String(name||"");}
+function safeProductImage(product){const raw=CH?.safeProductImageUrl?CH.safeProductImageUrl(product?.img||""):(product?.img||"");return sanitizeImageUrl(raw);}
+function productImagePlaceholder(product){
+ const ph=document.createElement("div");ph.className="online-product-image online-product-placeholder";ph.setAttribute("role","img");ph.setAttribute("aria-label",displayProductName(product?.name||"পণ্য"));
+ const icon=document.createElement("i");icon.className="fa-solid fa-box-open";icon.setAttribute("aria-hidden","true");
+ const label=document.createElement("span");label.textContent=product?.category||"পণ্যের ছবি নেই";ph.append(icon,label);return ph;
+}
+function appendProductImage(card,product){
+ const safe=safeProductImage(product);
+ if(!safe){card.appendChild(productImagePlaceholder(product));return;}
+ const image=document.createElement("img");image.className="online-product-image";image.src=safe;image.alt=displayProductName(product.name||"");image.loading="lazy";image.decoding="async";
+ image.dataset.photoTitle=displayProductName(product.name||"");image.dataset.photoMeta=[product.category,"৳"+(Number.isFinite(Number(product.sellPrice))?Number(product.sellPrice):0)].filter(Boolean).join(" · ");
+ image.addEventListener("error",()=>image.replaceWith(productImagePlaceholder(product)),{once:true});card.appendChild(image);
+}
 function renderOnlineProducts(products){
  const container=$("online-products-list");
  container.replaceChildren();
  products.forEach(product=>{
   const card=document.createElement("article");
   card.className="online-product-card";
-  const safeOnlineImg=sanitizeImageUrl(product.img);
-  if(safeOnlineImg){
-   const image=document.createElement("img");
-   image.className="online-product-image";
-   image.src=safeOnlineImg;
-   image.alt=product.name||"";
-   image.dataset.photoTitle=product.name||"";
-   image.dataset.photoMeta=[product.category,"৳"+(Number.isFinite(Number(product.sellPrice))?Number(product.sellPrice):0)].filter(Boolean).join(" · ");
-   card.appendChild(image);
-  }
+  const safeOnlineImg=safeProductImage(product);
+  appendProductImage(card,product);
   const info=document.createElement("div");
   info.className="online-product-info";
   const name=document.createElement("h3");
-  name.textContent=product.name||"";
+  name.textContent=displayProductName(product.name||"");
   info.appendChild(name);
   if(product.category){
    const category=document.createElement("p");
@@ -1870,17 +1876,23 @@ async function loadOnlineProducts(district){
  if(typeof triggerPageLoadBar==="function")triggerPageLoadBar(540);
  try{
   const withTimeout=(promise,ms)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(language==="en"?"Timed out":"সময় শেষ")),ms))]);
-  const wsDocs=await withTimeout(fetchWorkspaceDocs("onlineProducts","?district="+encodeURIComponent(district)),12000).catch(()=>[]);
-  let fbDocs=[];
-  if(db&&fbGetDocs&&fbCollection){
+  const wsPromise=withTimeout(fetchWorkspaceDocs("onlineProducts","?district="+encodeURIComponent(district)),6000).catch(()=>[]);
+  const fbPromise=(async()=>{
+   if(!(db&&fbGetDocs&&fbCollection))return [];
    try{
     const target=district==="all"
      ?fbCollection(db,"onlineProducts")
      :(fbQuery&&fbWhere?fbQuery(fbCollection(db,"onlineProducts"),fbWhere("district","==",district)):fbCollection(db,"onlineProducts"));
-    const snapshot=await Promise.race([fbGetDocs(target),new Promise((_,reject)=>setTimeout(()=>reject(new Error("timeout")),12000))]);
-    fbDocs=snapshot.docs.map(item=>({id:item.id,...item.data()}));
-   }catch{}
-  }
+    const snapshot=await withTimeout(fbGetDocs(target),6000);
+    return snapshot.docs.map(item=>({id:item.id,...item.data()}));
+   }catch{return []}
+  })();
+  // Paint whichever source answers first; merge when both settle.
+  Promise.race([wsPromise,fbPromise]).then(first=>{
+   if(request!==onlineCatalogRequest||!Array.isArray(first)||!first.length)return;
+   renderOnlineProducts(first.filter(p=>district==="all"||p.district===district));
+  }).catch(()=>{});
+  const [wsDocs,fbDocs]=await Promise.all([wsPromise,fbPromise]);
   if(request!==onlineCatalogRequest)return;
   const merged=new Map();
   [...fbDocs,...wsDocs].forEach(p=>{if(p&&p.id)merged.set(p.id,p)});
@@ -1892,7 +1904,7 @@ async function loadOnlineProducts(district){
  }catch(error){
   if(request!==onlineCatalogRequest)return;
   status.innerHTML="";
-  const msg=document.createElement("span");msg.textContent=t("onlineLoadError")+error.message;
+  const msg=document.createElement("span");msg.textContent=t("onlineLoadError")+friendlyDataError(error);
   const retry=document.createElement("button");retry.type="button";retry.className="small-btn";retry.textContent=language==="en"?"Retry":"আবার চেষ্টা করুন";
   retry.addEventListener("click",()=>loadOnlineProducts(district));
   status.append(msg,document.createTextNode(" "),retry);
@@ -1910,8 +1922,8 @@ const CUSTOMER_SERVICES = [
   { icon: "fa-laptop", title: "কম্পিউটার সার্ভিস", desc: "উইন্ডোজ সেটআপ, সফটওয়্যার, মেরামত ও হার্ডওয়্যার আপগ্রেড।" },
   { icon: "fa-graduation-cap", title: "স্কুল/কলেজ ফর্ম ও ডকুমেন্ট", desc: "ভর্তি ফর্ম, আবেদন ও শিক্ষার্থীদের ডকুমেন্টের কাজ।" },
   { icon: "fa-print", title: "কার্ড / ফটো প্রিন্ট", desc: "কার্ড, ফটো ও ডকুমেন্ট প্রিন্টের অর্ডার।" },
-  { icon: "fa-money-bill-transfer", title: "বিকাশ এজেন্ট সার্ভিস", desc: "Cash In, Cash Out, Send Money, Payment ও Bill Pay।" },
-  { icon: "fa-mobile-screen", title: "নগদ এজেন্ট সার্ভিস", desc: "Cash In, Cash Out, Send Money, Payment ও Bill Pay।" },
+  { icon: "fa-money-bill-transfer", title: "বিকাশ এজেন্ট সার্ভিস", desc: "ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ।" },
+  { icon: "fa-mobile-screen", title: "নগদ এজেন্ট সার্ভিস", desc: "ক্যাশ ইন, ক্যাশ আউট, টাকা পাঠানো, পেমেন্ট ও বিল পরিশোধ।" },
   { icon: "fa-tv", title: "ইলেকট্রনিক্স / পণ্য", desc: "ইলেকট্রনিক্স ও দোকানের পণ্য — অনলাইন তালিকায় দাম দেখুন।" }
 ];
 function isCustomerMode() {
@@ -1945,7 +1957,8 @@ function profileFromSettingsInputs() {
     businessHours: $("business-hours")?.value?.trim() || "",
     facebookUrl: $("business-facebook")?.value?.trim() || "",
     onlineEnabled: Boolean(onlineEnabled),
-    onlineDistrict: onlineDistrict || ""
+    onlineDistrict: onlineDistrict || "",
+    showExactStock: Boolean($("business-show-exact-stock")?.checked)
   };
 }
 function publicShopProfileData(merged, uid) {
@@ -1960,6 +1973,7 @@ function publicShopProfileData(merged, uid) {
     facebookUrl: CH ? CH.sanitizeFacebookUrl(m.facebookUrl || "") : "",
     onlineEnabled: Boolean(m.onlineEnabled),
     onlineDistrict: String(m.onlineDistrict || "").slice(0, 64),
+    showExactStock: Boolean(m.showExactStock),
     updatedAt: new Date().toISOString()
   };
 }
@@ -2006,7 +2020,7 @@ function renderCustomerServices(profile) {
     desc.textContent = service.desc;
     const price = document.createElement("p");
     price.className = "customer-service-price";
-    price.textContent = "দাম জানতে কল/WhatsApp করুন";
+    price.textContent = waNumber ? "দাম জানতে WhatsApp করুন" : (CH&&CH.telLink(profile?.businessPhone||"") ? "দাম জানতে কল করুন" : "যোগাযোগের নম্বর দেওয়া নেই");
     card.append(icon, title, desc, price);
     if (CH && waNumber) {
       const btn = document.createElement("a");
@@ -2017,19 +2031,12 @@ function renderCustomerServices(profile) {
       btn.style.textDecoration = "none";
       btn.innerHTML = '<i class="fa-brands fa-whatsapp"></i> WhatsApp-এ জিজ্ঞেস করুন';
       card.appendChild(btn);
-    } else {
-      const btn = document.createElement("button");
-      btn.type = "button";
+    } else if (CH && CH.telLink(profile?.businessPhone || "")) {
+      const btn = document.createElement("a");
       btn.className = "btn btn-secondary small-btn";
-      btn.textContent = "অর্ডার / বুকিং করুন";
-      btn.addEventListener("click", () => {
-        const select = $("customer-booking-service");
-        if (select) {
-          const match = [...select.options].find(o => o.value === service.title);
-          if (match) select.value = service.title;
-        }
-        document.getElementById("customer-booking")?.scrollIntoView({ behavior: "smooth" });
-      });
+      btn.href = CH.telLink(profile.businessPhone);
+      btn.style.textDecoration = "none";
+      btn.innerHTML = '<i class="fa-solid fa-phone"></i> কল করুন';
       card.appendChild(btn);
     }
     grid.appendChild(card);
@@ -2045,19 +2052,11 @@ function renderCustomerProducts(products, profile) {
   (products || []).forEach(product => {
     const card = document.createElement("article");
     card.className = "online-product-card";
-    const safeImg = sanitizeImageUrl(product.img);
-    if (safeImg) {
-      const image = document.createElement("img");
-      image.className = "online-product-image";
-      image.src = safeImg;
-      image.alt = product.name || "";
-      image.loading = "lazy";
-      card.appendChild(image);
-    }
+    appendProductImage(card, product);
     const info = document.createElement("div");
     info.className = "online-product-info";
     const name = document.createElement("h3");
-    name.textContent = product.name || "";
+    name.textContent = displayProductName(product.name || "");
     info.appendChild(name);
     if (product.category) {
       const category = document.createElement("p");
@@ -2111,7 +2110,7 @@ function renderCustomerProducts(products, profile) {
   status.textContent = products?.length
     ? `${products.length.toLocaleString("bn-BD")}টি পণ্য পাওয়া গেছে।`
     : (profile?.ownerUid
-      ? "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি। সার্ভিসের জন্য কল বা WhatsApp করুন।"
+      ? (waNumber||callHref ? "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি। সার্ভিসের জন্য কল বা WhatsApp করুন।" : "এখনো কোনো অনলাইন পণ্য প্রকাশিত হয়নি এবং দোকানের যোগাযোগের নম্বর দেওয়া নেই।")
       : "নির্দিষ্ট দোকানের কাস্টমার পেজ দেখতে দোকানদারের দেওয়া লিংকটি ব্যবহার করুন।");
 }
 function renderCustomerPage(profile, products) {
@@ -2147,6 +2146,9 @@ function renderCustomerPage(profile, products) {
   }
   const note = $("customer-contact-note");
   if (note) note.hidden = Boolean(callHref || waNumber);
+  const bookingSection = $("customer-booking");
+  if (bookingSection) bookingSection.hidden = !waNumber;
+  const bookingLink = $("customer-booking-link"); if (bookingLink) bookingLink.hidden = !waNumber;
   renderCustomerServices(customerProfile);
   renderCustomerProducts(customerProductsCache, customerProfile);
   const infoSection = $("customer-shop-info");
@@ -2211,15 +2213,19 @@ async function loadCustomerPage() {
     return;
   }
   const screen=$("customer-screen"); if(screen)screen.classList.add("is-loading");
+  renderCustomerPage({}, []);
   const status = $("customer-products-status");
   if (status) status.textContent = "দোকানের তথ্য লোড হচ্ছে...";
-  try { await firebaseInitPromise; } catch {}
+  const grid=$("customer-products-grid"); if(grid&&typeof renderSkeletonCards==="function")renderSkeletonCards(grid,4,true);
+  try { await Promise.race([firebaseInitPromise,new Promise(r=>setTimeout(r,2500))]); } catch {}
   const shopUid = customerShopUidParam();
   let profile = null;
   if (currentUser && (!shopUid || shopUid === currentUser.uid)) {
     profile = profileFromSettingsInputs();
     if (!profile.businessName && !profile.businessPhone && !profile.businessWhatsapp) profile = null;
   }
+  const shopUidForProducts=customerShopUidParam();
+  const productsPromise=shopUidForProducts?fetchCustomerProducts(shopUidForProducts).catch(()=>[]):null;
   if (!profile) {
     const profiles = await fetchPublicShopProfiles();
     if (shopUid) profile = profiles.find(p => p.ownerUid === shopUid) || null;
@@ -2233,7 +2239,7 @@ async function loadCustomerPage() {
   }
   if (!profile && currentUser) profile = profileFromSettingsInputs();
   const ownerUid = profile?.ownerUid || shopUid || "";
-  const products = ownerUid ? await fetchCustomerProducts(ownerUid) : [];
+  const products = ownerUid ? await (productsPromise&&ownerUid===shopUidForProducts?productsPromise:fetchCustomerProducts(ownerUid)) : [];
   renderCustomerPage(profile || {}, products);
   if(screen)screen.classList.remove("is-loading");
 }
@@ -2574,7 +2580,7 @@ window.addEventListener("sera-design-style",event=>{
  if(next&&next!==theme){theme=next;applyTheme();}
 });
 function applyLanguage(){
- document.documentElement.lang=language;
+ document.documentElement.lang=language;document.documentElement.dataset.language=language;delete document.documentElement.dataset.languagePending;
  document.title=t("appTitle");
  document.querySelectorAll("[data-i18n]").forEach(node=>{const key=node.dataset.i18n;if(translations[language][key])node.textContent=t(key)});
  document.querySelectorAll("[data-i18n-placeholder]").forEach(node=>{node.placeholder=t(node.dataset.i18nPlaceholder)});
@@ -4250,7 +4256,7 @@ const handleAuthState=user=>{
     onlineSettingsReady=googleAliasSyncReady.then(()=>loadSettings()).catch(error=>{
      console.error("Could not load online settings:",error);
      settingsStatusKey="";
-     if($("settings-status"))$("settings-status").textContent=t("onlineSettingsLoadError")+error.message;
+     if($("settings-status"))$("settings-status").textContent=t("onlineSettingsLoadError")+friendlyDataError(error);
      onlineEnabled=false;onlineDistrict="all";
     });
     initialDataReady=new Promise(r=>{resolveInitialData=r;});
@@ -4689,7 +4695,7 @@ form.addEventListener("submit",async e=>{
    await updateDoc(doc(db,"products",editingProductId),updateFields);
    if(onlineEnabled||forceOnlineSyncOnEdit){
     try{await publishOnlineProduct({...orig,...updateFields,id:editingProductId},{forcePublish:forceOnlineSyncOnEdit})}
-    catch(error){alert(t("onlinePublishError")+error.message)}
+    catch(error){alert(t("onlinePublishError")+friendlyDataError(error))}
    }
    closeProductModal();
    if(activePageId==="online-products")loadOnlineProducts("all");
@@ -4700,7 +4706,7 @@ form.addEventListener("submit",async e=>{
    const added=await addDoc(collection(db,"products"),product);
    if(shouldPublishOnline){
     try{await publishOnlineProduct({id:added.id,...product},{forcePublish:publishOnlineFromModal})}
-    catch(error){alert(t("onlinePublishError")+error.message)}
+    catch(error){alert(t("onlinePublishError")+friendlyDataError(error))}
    }
    closeProductModal();
    if(activePageId==="online-products")loadOnlineProducts("all");
@@ -4770,17 +4776,22 @@ function scheduleDataRetry(gen){
   loadUserData(gen); loadAllModules(gen);
  },delay);
 }
+function friendlyDataError(error){
+ const raw=String(error?.message||error||"");
+ if(/missing or insufficient permissions|permission-denied|PERMISSION_DENIED/i.test(raw))return language==="en"?"This account does not have permission to read that data yet. Sign in with the shop owner account, verify the email if asked, then tap Retry.":"এই অ্যাকাউন্টে ওই তথ্য পড়ার অনুমতি এখনো নেই। দোকানের মালিক অ্যাকাউন্টে লগইন করুন, দরকার হলে ইমেইল যাচাই করুন, তারপর আবার চেষ্টা করুন।";
+ if(/offline|network|failed to fetch/i.test(raw))return language==="en"?"Internet connection problem. Check the connection and tap Retry.":"ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ দেখে আবার চেষ্টা করুন।";
+ return language==="en"?"Could not load the data. Please tap Retry.":"তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।";
+}
 function handleDataSubscriptionError(coll,error,gen){
  if(gen!==dataLoadGeneration||!currentUser)return;
  console.warn("Data subscription failed:",coll,error?.code||error?.message||error);
  dataCollectionsOk.delete(coll);
- if(!dataRetryToastShown){dataRetryToastShown=true;showToast(t("dataLoadRetry"),"warning",4200);}
+ const isPermission=/missing or insufficient permissions|permission-denied/i.test(String(error?.message||""));
+ if(!isPermission&&!dataRetryToastShown){dataRetryToastShown=true;showToast(t("dataLoadRetry"),"warning",4200);}
  if(coll==="products"&&tableBody&&!productsData.length){
-  tableBody.innerHTML=`<tr><td colspan="7" class="center">${t("dataLoadRetry")}</td></tr>`;
+  tableBody.innerHTML=`<tr><td colspan="7" class="center"><div class="empty-state"><p>${escapeHtml(friendlyDataError(error))}</p><button type="button" class="small-btn btn-primary" data-retry-dashboard-products>আবার চেষ্টা করুন</button></div></td></tr>`;
  }
- const fallbackKey=gen+":"+coll;
- if(!dataFallbackTried.has(fallbackKey)){
-  dataFallbackTried.add(fallbackKey);
+ {
   fetchMirrorDocs(coll).then(docs=>{
    if(gen!==dataLoadGeneration||!currentUser)return;
    if(docs.length||!(coll==="products"?productsData.length:coll==="sales"?salesData.length:(moduleData[coll]||[]).length)){
@@ -4789,8 +4800,13 @@ function handleDataSubscriptionError(coll,error,gen){
    if(docs.length)noteInitialSnapshot(coll);
   }).catch(()=>{});
  }
- scheduleDataRetry(gen);
+ if(!isPermission)scheduleDataRetry(gen);
 }
+document.addEventListener("click",event=>{
+ if(!event.target.closest?.("[data-retry-dashboard-products]"))return;
+ dataRetryAttempt=0;dataFallbackTried.clear();dataRetryToastShown=false;
+ if(currentUser)loadUserData();
+});
 function loadUserData(gen=dataLoadGeneration){
  const uid=currentUser?.uid; if(!uid)return;
  const qp=query(collection(db,"products"),where("uid","==",uid));
@@ -4818,11 +4834,11 @@ function renderDashboardTable(list){
 function productRow(p){
  const tr=document.createElement("tr");
  tr.className="inv-product-row";
- const safeImg=sanitizeImageUrl(p.img);
+ const safeImg=safeProductImage(p);
  const safeId=escapeHtml(p.id);
  const photoMeta=escapeHtml([p.category||"",`৳${p.sellPrice??0}`].filter(Boolean).join(" · "));
  tr.innerHTML=`<td class="inv-col-img">${safeImg?`<img src="${escapeHtml(safeImg)}" class="product-img" alt="${escapeHtml(p.name||"")}" data-photo-title="${escapeHtml(p.name||"")}" data-photo-meta="${photoMeta}">`:"<span class='inv-img-placeholder'><i class='fa-solid fa-box-open'></i></span>"}</td>
- <td class="inv-col-name"><strong>${escapeHtml(p.name)}</strong></td>
+ <td class="inv-col-name"><strong>${escapeHtml(displayProductName(p.name))}</strong></td>
  <td class="inv-col-cat">${escapeHtml(p.category)}</td>
  <td class="inv-col-stock"><span class="inv-stock-pill"><span>${escapeHtml(p.stock)}</span> <span class="inv-stock-unit">${escapeHtml(t("unitCount"))}</span></span></td>
  <td class="inv-col-buy">৳${escapeHtml(p.buyPrice)}</td>
@@ -5656,7 +5672,7 @@ function walletTypeLabel(type){
  if(k==="send-money")return t("walletSendMoney");
  if(k==="bill-pay")return t("walletBillPay");
  if(k==="float")return t("walletBalanceLoad");
- return"Payment";
+ return t("walletPayment");
 }
 function getWalletOpening(m){return m==="nagad"?(Number(walletAccountingSettings.nagadOpening)||0):(Number(walletAccountingSettings.bkashOpening)||0)}
 function getWalletCommRate(m){
@@ -7360,10 +7376,10 @@ $("settings-form").addEventListener("submit",async e=>{
     if(previous.onlineEnabled)await syncOnlineListings(currentUser.uid,true,previous.onlineDistrict||"all");
     onlineEnabled=previous.onlineEnabled;onlineDistrict=previous.onlineDistrict||"all";
     $("online-publish-enabled").checked=onlineEnabled;$("online-publish-district").value=onlineDistrict;$("online-publish-district").disabled=!onlineEnabled;
-    settingsStatusKey="";$("settings-status").textContent=t("onlinePublishError")+error.message;
+    settingsStatusKey="";$("settings-status").textContent=t("onlinePublishError")+friendlyDataError(error);
    }catch(rollbackError){
     console.error("Could not restore online listings after a failed settings save:",rollbackError);
-    settingsStatusKey="";$("settings-status").textContent=t("onlinePublishError")+error.message+" "+t("onlineSettingsError")+rollbackError.message;
+    settingsStatusKey="";$("settings-status").textContent=t("onlinePublishError")+friendlyDataError(error);
    }
    return;
   }
@@ -7372,8 +7388,8 @@ $("settings-form").addEventListener("submit",async e=>{
   $("settings-status").textContent=t("settingsSaved")+" "+t(enabled?"onlineProductsPublished":"onlineProductsUnpublished");
   showToast(t("settingsSaved"),"success");
  }catch(error){
-  settingsStatusKey="";$("settings-status").textContent=t("onlineSettingsError")+error.message;
-  alert(t("onlineSettingsError")+error.message);
+  settingsStatusKey="";$("settings-status").textContent=t("onlineSettingsError")+friendlyDataError(error);
+  alert(t("onlineSettingsError")+friendlyDataError(error));
  }
 });
 $("delete-all-data-btn").addEventListener("click",async e=>{
@@ -7653,6 +7669,8 @@ function pulseNavTap(el){
  setTimeout(()=>el.classList.remove("is-tapped"),400);
 }
 document.querySelectorAll(".nav-item").forEach(item=>item.addEventListener("click",e=>{if(!item.dataset.page)return;e.preventDefault();pulseNavTap(item);showPage(item.dataset.page)}));
+function preloadStudioHub(){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
+document.addEventListener("pointerover",event=>{if(event.target.closest?.('[data-page="studio-hub"]'))preloadStudioHub();},{passive:true});
 function showPage(page){
  if(!page)return;
  if(page==="admin"&&!isAdminMenuVisible()){
@@ -7671,7 +7689,7 @@ function showPage(page){
  const targetPageEl=$("page-"+page);
  if(!targetPageEl)return;
  if(page===activePageId&&targetPageEl.classList.contains("active")){
-  if(page==="studio-hub"&&currentEntryStage==="app"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
+  if(page==="studio-hub"&&currentEntryStage==="app")preloadStudioHub();
   if(currentEntryStage==="app")syncEntryUrl("app",page);
   if(window.scrollY>40)window.scrollTo({top:0,behavior:"smooth"});
   return;
@@ -7724,7 +7742,7 @@ function showPage(page){
  if(page==="online-products"){const df=$("online-district-filter");if(df){if(!df.value)df.value="all";loadOnlineProducts(df.value);}}
  if(page==="bkash"||page==="nagad")syncWalletWebhookLink({forceSync:false});
  if(page==="product-photos"&&lastScannedBarcode)showProductPhotoSearch(lastScannedBarcode);
- if(page==="studio-hub"&&currentEntryStage==="app"){const f=$("studio-hub-frame");if(f&&!f.getAttribute("src")&&f.dataset.src)f.setAttribute("src",f.dataset.src);}
+ if(page==="studio-hub"&&currentEntryStage==="app")preloadStudioHub();
 /* Studio tools sit directly on the page: the hub reports its content
    height and the frame grows to fit, so there is no inner scrolling
    and no boxed container — the page scrolls naturally. */
@@ -11294,6 +11312,13 @@ function renderAdminBackups(data){
   ?`<table class="data-table"><thead><tr><th>Snapshot ID</th><th>Trigger</th><th>${t("adminSizeCol")}</th><th>${t("date")}</th><th>${t("adminActionCol")}</th></tr></thead><tbody>${snaps.map(s=>`<tr><td><code>${escapeHtml(s.id)}</code></td><td>${escapeHtml(s.reason||"manual")}</td><td>${formatCloudBytes(s.sizeBytes||0)} (${s.fileCount||0} stores)</td><td>${formatDate(s.createdAt)}</td><td><button type="button" class="small-btn btn-secondary admin-backup-download-btn" data-backup-id="${escapeHtml(s.id)}">${escapeHtml(t("adminBackupDownloadBtn"))}</button> <button type="button" class="small-btn danger admin-backup-restore-btn" data-backup-id="${escapeHtml(s.id)}">${escapeHtml(t("adminBackupRestoreBtn"))}</button></td></tr>`).join("")}</tbody></table>`
   :`<p class="hint" style="margin:0">${escapeHtml(t("adminNoBackups"))}</p>`;
 }
+$("sec-account-reveal-btn")?.addEventListener("click",event=>{
+ const box=$("settings-security-section"),btn=event.currentTarget;
+ const reveal=box?.dataset.accountRevealed!=="1";
+ if(box)box.dataset.accountRevealed=reveal?"1":"0";
+ btn.textContent=reveal?"তথ্য লুকান":"তথ্য দেখুন";btn.setAttribute("aria-expanded",reveal?"true":"false");
+ loadAccountSecurity();
+});
 let accountSecurityLoadPromise=null;
 async function loadAccountSecurity(){
  if(accountSecurityLoadPromise)return accountSecurityLoadPromise;
@@ -11306,6 +11331,8 @@ async function loadAccountSecurityOnce(){
  const mfaStat=$("sec-mfa-status"),mfaSetupBtn=$("sec-mfa-setup-btn"),mfaDisableBtn=$("sec-mfa-disable-btn");
  if(!emailEl)return;
  const secBox=$("settings-security-section");if(secBox)secBox.setAttribute("aria-busy","true");
+ if(emailEl.textContent.trim()==="-"&&currentUser.email)emailEl.textContent=currentUser.email.slice(0,2)+"•••@"+(currentUser.email.split("@")[1]||"");
+ if(uidEl&&uidEl.textContent.trim()==="-"&&currentUser.uid)uidEl.textContent=String(currentUser.uid).slice(0,4)+"••••"+String(currentUser.uid).slice(-4);
  try{
   const [secRes,evRes]=await Promise.all([
    fetch("/api/auth/account-security",{headers:await subAuthHeaders()}),
@@ -11313,8 +11340,14 @@ async function loadAccountSecurityOnce(){
   ]);
   const data=await secRes.json().catch(()=>null);
   if(!secRes.ok||!data)return;
-  emailEl.textContent=data.displayEmail||data.canonicalEmail||currentUser.email||"-";
-  if(uidEl)uidEl.textContent=data.primaryUserId||currentUser.uid||"-";
+  const fullEmail=data.displayEmail||data.canonicalEmail||currentUser.email||"-";
+  const fullUid=data.primaryUserId||currentUser.uid||"-";
+  emailEl.dataset.fullValue=fullEmail;if(uidEl)uidEl.dataset.fullValue=fullUid;
+  const revealed=$("settings-security-section")?.dataset.accountRevealed==="1";
+  const maskEmail=v=>{const [a,b]=String(v).split("@");return b?`${a.slice(0,2)}•••@${b}`:"•••";};
+  const maskUid=v=>String(v).length>8?`${String(v).slice(0,4)}••••${String(v).slice(-4)}`:"••••";
+  emailEl.textContent=revealed?fullEmail:maskEmail(fullEmail);
+  if(uidEl)uidEl.textContent=revealed?fullUid:maskUid(fullUid);
   if(verEl){
    verEl.textContent=data.emailVerified?t("secVerifiedBadge"):t("secUnverifiedBadge");
    verEl.className="admin-alias-badge"+(data.emailVerified?" is-verified":"");
@@ -12263,6 +12296,19 @@ $("sub-pay-form")?.addEventListener("submit",async e=>{
  }
 });
 
+function enhanceInlineFormFields(){
+ document.querySelectorAll(".inline-form").forEach(form=>{
+  [...form.children].forEach(child=>{
+   if(child.tagName!=="LABEL"||child.querySelector("input,select,textarea"))return;
+   const control=child.nextElementSibling;
+   if(!control||!/^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName))return;
+   const wrap=document.createElement("div");wrap.className="form-field";
+   form.insertBefore(wrap,child);wrap.append(child,control);
+   if(control.id&&!child.htmlFor)child.htmlFor=control.id;
+  });
+ });
+}
+enhanceInlineFormFields();
 loadPublicSiteConfig();
 initFirebaseSdk();
 

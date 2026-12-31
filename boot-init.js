@@ -1,4 +1,10 @@
 (function () {
+  try {
+    var lang = localStorage.getItem("sera-language") === "en" ? "en" : "bn";
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.language = lang;
+    document.documentElement.dataset.languagePending = "1";
+  } catch (e) {}
   var extRe = /(?:chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\//i;
   window.addEventListener("error", function (ev) {
     var src = String((ev && ev.filename) || "");

@@ -163,7 +163,7 @@ export default function HomeModule() {
   const favoriteToolIds = useWorkspaceStore((s) => s.favoriteToolIds);
   const toggleFavoriteTool = useWorkspaceStore((s) => s.toggleFavoriteTool);
 
-  const [toolQuery, setToolQuery] = useState("");
+  const [toolQuery, setToolQuery] = useState(() => { try { return new URLSearchParams(window.location.search).get("q") || ""; } catch { return ""; } });
   const [toolCategory, setToolCategory] = useState<"সকল" | ToolCategory>("সকল");
   const [showAllTools, setShowAllTools] = useState(false);
 

@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:50;background:rgba(4,16,31,.92);backdrop-fi
 .brand{display:flex;align-items:center;gap:11px;color:#fff;text-decoration:none;font-weight:800;font-size:23px;white-space:nowrap}
 .brand img{width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(0,208,132,.45))}
 .search{flex:1;max-width:560px;margin:auto;display:flex;align-items:center;gap:10px;background:#081a2e;border:1px solid #1b3c5c;border-radius:999px;padding:10px 18px;color:var(--mut);text-decoration:none;font-size:15px;transition:.25s}
-.search:hover{border-color:var(--em);color:#fff}.search svg{flex:none}.landing-search-input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font:inherit}.search button{background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
+.search:hover{border-color:var(--em);color:#fff}.search svg{flex:none}.landing-search-input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font:inherit}.search{position:relative}.search button{background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}.search-suggestions{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:80;display:grid;gap:2px;padding:6px;background:#0b2138;border:1px solid #1b3c5c;border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.35)}.search-suggestions[hidden]{display:none}.search-suggestion{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border-radius:10px;color:#fff;text-align:left;font-size:15px}.search-suggestion small{color:#9fc7e8}.search-suggestion:hover,.search-suggestion.is-active{background:#12365a}
 .topact{display:flex;align-items:center;gap:12px;margin-left:auto}
 .wallet{display:flex;align-items:center;gap:8px;border:1.5px solid var(--em);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:7px 8px 7px 16px;background:rgba(0,208,132,.08)}
 .wallet b{color:var(--em)}.wallet i{font-style:normal;background:var(--em);color:#03251a;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:19px;line-height:1}
@@ -106,11 +106,11 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mut);margin-t
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 :focus-visible{outline:3px solid var(--em);outline-offset:2px}
 @media(max-width:1020px){.svc{grid-template-columns:repeat(3,1fr)}.hero-grid{grid-template-columns:1fr}.preview{max-width:640px;margin:auto;width:100%}}
-@media(max-width:760px){.search{display:none}.top{gap:8px}.topact{gap:7px}.iconbtn{width:38px;height:38px}.wallet i{display:none}.wallet{padding:7px 11px}.topact .iconbtn:first-of-type{display:none}.laptop{transform:none}.preview{padding-bottom:20px}.stat{padding:10px 8px}.stat small{font-size:12px}.brand{font-size:19px}.brand img{width:36px;height:36px}.wallet{padding-left:12px;font-size:14px}nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:10px}nav a{white-space:nowrap;font-size:15px}.hero{padding:38px 0 18px}.hero p{font-size:17px}.svc{grid-template-columns:repeat(2,1fr);gap:12px}.scard{min-height:202px;padding:22px 12px 17px}.scard .ico{width:58px;height:58px;font-size:31px}.scard h3{font-size:18px}.phone{width:104px;right:6px;transform:none}.scr-grid{grid-template-columns:1fr}.side{display:none}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:15px}section{padding:40px 0}}
+@media(max-width:760px){.top{flex-wrap:wrap}.search{display:flex;order:3;flex-basis:100%;max-width:none;margin:4px 0 0}.top{gap:8px}.topact{gap:7px}.iconbtn{width:38px;height:38px}.wallet i{display:none}.wallet{padding:7px 11px}.topact .iconbtn:first-of-type{display:none}.laptop{transform:none}.preview{padding-bottom:20px}.stat{padding:10px 8px}.stat small{font-size:12px}.brand{font-size:19px}.brand img{width:36px;height:36px}.wallet{padding-left:12px;font-size:14px}nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:10px}nav a{white-space:nowrap;font-size:15px}.hero{padding:38px 0 18px}.hero p{font-size:17px}.svc{grid-template-columns:repeat(2,1fr);gap:12px}.scard{min-height:202px;padding:22px 12px 17px}.scard .ico{width:58px;height:58px;font-size:31px}.scard h3{font-size:18px}.phone{width:104px;right:6px;transform:none}.scr-grid{grid-template-columns:1fr}.side{display:none}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:15px}section{padding:40px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 <script src="/auth-redirect.js?v=1"></script>
-<link rel="stylesheet" href="/design-themes.css?v=5">
+<link rel="stylesheet" href="/design-themes.css?v=6">
 <script src="/design-themes.js?v=4"></script>
 </head>
 <body>
@@ -118,7 +118,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <header><div class="wrap">
 <div class="top">
 <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="42" height="42">সেরা বিজনেস হাব</a>
-<form class="search" action="/login" method="get" role="search"><input type="hidden" name="next" value="/tools"><input class="landing-search-input" name="q" type="search" aria-label="টুল খুঁজুন" placeholder="কী খুঁজছেন? যেমন: বাকি খাতা, ফটো স্টুডিও…"><button type="submit" aria-label="খুঁজুন">⌕</button></form>
+<form class="search" action="/login" method="get" role="search"><input type="hidden" name="next" value="/tools"><input class="landing-search-input" name="q" type="search" autocomplete="off" role="combobox" aria-label="টুল খুঁজুন" aria-expanded="false" aria-controls="landing-search-suggestions" aria-autocomplete="list" placeholder="কী খুঁজছেন? যেমন: বাকি খাতা, ফটো স্টুডিও…"><button type="submit" aria-label="খুঁজুন">⌕</button><div id="landing-search-suggestions" class="search-suggestions" role="listbox" aria-label="টুলের পরামর্শ" hidden></div></form>
 <div class="topact">
 <div data-sera-theme-switcher></div>
 <a class="wallet" href="#price" aria-label="দাম দেখুন">মাসে <b>৳২০০</b> · বছরে <b>৳২,০০০</b><i aria-hidden="true">+</i></a>
@@ -218,6 +218,6 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <span>© সেরা বিজনেস হাব (Sera Business Hub)</span>
 <span><a href="/login">লগইন</a> · <a href="/customer">কাস্টমার পেজ</a> · <a href="/support">সাপোর্ট</a> · <a href="/privacy">প্রাইভেসি পলিসি</a> · <a href="/terms">শর্তাবলি</a> · <a href="#faq">জিজ্ঞাসা</a></span>
 </div></footer>
-<script src="/landing.js?v=1"></script>
+<script src="/landing.js?v=2"></script>
 </body>
 </html>

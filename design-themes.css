@@ -608,3 +608,9 @@ html[data-design-style] #faq summary,
 html[data-design-style] .customer-faq summary { color: var(--sera-ink) !important; }
 html[data-design-style] #faq details p,
 html[data-design-style] .customer-faq details p { color: var(--sera-muted) !important; opacity: 1; }
+
+/* Remaining-fixes: authoritative input colours in every design style. */
+html[data-design-style] body input,html[data-design-style] body select,html[data-design-style] body textarea{background:var(--sera-input);color:var(--sera-ink);border-color:var(--sera-line)}
+html[data-design-style] body input::placeholder,html[data-design-style] body textarea::placeholder{color:var(--sera-muted);opacity:1}
+html[data-design-style] body select option{background:var(--sera-surface);color:var(--sera-ink)}
+html[data-design-style] body input:-webkit-autofill{-webkit-text-fill-color:var(--sera-ink);box-shadow:0 0 0 1000px var(--sera-input) inset}

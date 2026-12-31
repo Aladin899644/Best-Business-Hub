@@ -157,6 +157,46 @@
     return { ok: Object.keys(errors).length === 0, errors: errors, values: values };
   }
 
+  /* Display-only typo correction for stored product names. Never mutate
+     the owner's saved data: "১২ ওয়ার্ড বাতি" is a 12-watt bulb. */
+  function displayProductName(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/(\d+)\s*ওয়ার্ড\s*(বাতি|বাল্ব|লাইট)/g, "$1 ওয়াট $2")
+      .replace(/ওয়ার্ড\s*(বাতি|বাল্ব|লাইট)/g, "ওয়াট $1");
+  }
+
+  /* Reject obviously generic/random stock imagery for shop products.
+     Uploaded/owned images (data:, blob:, same-site paths, Firebase or
+     workspace storage) pass through; random-photo services and files
+     whose names say nature/road/scenery do not, so the UI can show a
+     neutral category placeholder instead of a misleading photo. */
+  function safeProductImageUrl(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    if (/^(data:image\/|blob:|\/)/i.test(s)) return s;
+    var lower = s.toLowerCase();
+    if (/(picsum\.photos|source\.unsplash|images\.unsplash\.com\/photo-|loremflickr|placehold\.co|via\.placeholder|dummyimage)/.test(lower)) return "";
+    var filePart = lower.split(/[?#]/)[0];
+    if (/(nature|landscape|scenery|mountain|forest|river|road|street|beach|sunset|travel)/.test(filePart)) return "";
+    return s;
+  }
+
+  function customerOrderState(profile, products) {
+    var p = profile || {};
+    var wa = whatsAppNumber(p.businessWhatsapp || p.businessPhone || "");
+    var phone = normalizeBdMobile(p.businessPhone || p.businessWhatsapp || "");
+    var count = Array.isArray(products) ? products.length : 0;
+    return {
+      hasWhatsApp: Boolean(wa),
+      hasPhone: Boolean(phone),
+      hasContact: Boolean(wa || phone),
+      productCount: count,
+      canOrder: Boolean(wa),
+      showBookingForm: Boolean(wa),
+      showProducts: count > 0
+    };
+  }
+
   var api = {
     toEnglishDigits: toEnglishDigits,
     normalizeBdMobile: normalizeBdMobile,
@@ -171,7 +211,10 @@
     sanitizeFacebookUrl: sanitizeFacebookUrl,
     mapSearchLink: mapSearchLink,
     sanitizeBusinessHours: sanitizeBusinessHours,
-    validateShopSettings: validateShopSettings
+    validateShopSettings: validateShopSettings,
+    displayProductName: displayProductName,
+    safeProductImageUrl: safeProductImageUrl,
+    customerOrderState: customerOrderState
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
