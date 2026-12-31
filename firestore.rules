@@ -323,7 +323,7 @@ return data.keys().hasAll(['uid'])
 'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
 'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
 'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock', 'createdAt'
+'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock', 'publicShopId', 'createdAt'
 ])
 && isReqString(data, 'uid', 1, 128)
 && data.uid == request.auth.uid
@@ -348,6 +348,7 @@ return data.keys().hasAll(['uid'])
 && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
 && isOptString(data, 'onlineDistrict', 64)
 && (!('showExactStock' in data) || (data.showExactStock is bool))
+&& (!('publicShopId' in data) || (data.publicShopId is string && data.publicShopId.matches('^shop_[a-f0-9]{16,32}$')))
 && (!('shopType' in data) || (data.shopType in ['studio', 'grocery']))
 && isOptString(data, 'createdAt', 64);
 }
@@ -367,7 +368,7 @@ existing().uid == request.auth.uid
 'businessBkash', 'businessBkashType', 'businessBkashVerified', 'businessBkashVerifiedAt',
 'businessNagad', 'businessNagadType', 'businessNagadVerified', 'businessNagadVerifiedAt',
 'bkashOpeningBalance', 'bkashCommissionRate', 'nagadOpeningBalance', 'nagadCommissionRate',
-'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock'
+'onlineEnabled', 'onlineDistrict', 'shopType', 'showExactStock', 'publicShopId'
 ])
 )
 );
@@ -406,7 +407,7 @@ return data.keys().hasAll(['ownerUid', 'updatedAt'])
 && data.keys().hasOnly([
 'ownerUid', 'businessName', 'businessPhone', 'businessAddress',
 'businessWhatsapp', 'businessHours', 'facebookUrl',
-'onlineEnabled', 'onlineDistrict', 'showExactStock', 'updatedAt'
+'onlineEnabled', 'onlineDistrict', 'showExactStock', 'publicShopId', 'updatedAt'
 ])
 && isReqString(data, 'ownerUid', 1, 128)
 && data.ownerUid == request.auth.uid
@@ -419,6 +420,7 @@ return data.keys().hasAll(['ownerUid', 'updatedAt'])
 && (!('onlineEnabled' in data) || (data.onlineEnabled is bool))
 && isOptString(data, 'onlineDistrict', 64)
 && (!('showExactStock' in data) || (data.showExactStock is bool))
+&& (!('publicShopId' in data) || (data.publicShopId is string && data.publicShopId.matches('^shop_[a-f0-9]{16,32}$')))
 && isReqString(data, 'updatedAt', 1, 64);
 }
 function isValidHubId(docId) {

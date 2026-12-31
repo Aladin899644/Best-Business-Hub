@@ -614,3 +614,14 @@ html[data-design-style] body input,html[data-design-style] body select,html[data
 html[data-design-style] body input::placeholder,html[data-design-style] body textarea::placeholder{color:var(--sera-muted);opacity:1}
 html[data-design-style] body select option{background:var(--sera-surface);color:var(--sera-ink)}
 html[data-design-style] body input:-webkit-autofill{-webkit-text-fill-color:var(--sera-ink);box-shadow:0 0 0 1000px var(--sera-input) inset}
+
+/* Live-remaining: search suggestions use the style surface/ink pair with
+   enough specificity to beat `.search button{color:inherit}` (dark text
+   on the dark suggestion box in light styles). */
+html[data-design-style] body .search-suggestions{background:var(--sera-surface);border-color:var(--sera-line);color:var(--sera-ink)}
+html[data-design-style] body .search-suggestions .search-suggestion{background:transparent;color:var(--sera-ink);font-size:15px}
+html[data-design-style] body .search-suggestions .search-suggestion small{color:var(--sera-muted)}
+html[data-design-style] body .search-suggestions .search-suggestion:hover,
+html[data-design-style] body .search-suggestions .search-suggestion.is-active{background:var(--sera-accent);color:var(--sera-on-accent)}
+html[data-design-style] body .search-suggestions .search-suggestion:hover small,
+html[data-design-style] body .search-suggestions .search-suggestion.is-active small{color:var(--sera-on-accent)}

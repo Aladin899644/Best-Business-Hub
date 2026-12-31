@@ -1958,7 +1958,8 @@ function profileFromSettingsInputs() {
     facebookUrl: $("business-facebook")?.value?.trim() || "",
     onlineEnabled: Boolean(onlineEnabled),
     onlineDistrict: onlineDistrict || "",
-    showExactStock: Boolean($("business-show-exact-stock")?.checked)
+    showExactStock: Boolean($("business-show-exact-stock")?.checked),
+    publicShopId: ensurePublicShopId()
   };
 }
 function publicShopProfileData(merged, uid) {
@@ -1974,6 +1975,7 @@ function publicShopProfileData(merged, uid) {
     onlineEnabled: Boolean(m.onlineEnabled),
     onlineDistrict: String(m.onlineDistrict || "").slice(0, 64),
     showExactStock: Boolean(m.showExactStock),
+    publicShopId: ensurePublicShopId(m.publicShopId),
     updatedAt: new Date().toISOString()
   };
 }
@@ -1993,13 +1995,29 @@ async function mirrorPublicShopProfile(merged) {
     window.__seraPublicProfileMirrorError = String(err?.message || err || "");
   }
 }
+let currentPublicShopId = "";
+function isPublicShopId(v) { return /^shop_[a-f0-9]{16,32}$/.test(String(v || "")); }
+function ensurePublicShopId(existing) {
+  if (isPublicShopId(existing)) { currentPublicShopId = existing; return existing; }
+  if (isPublicShopId(currentPublicShopId)) return currentPublicShopId;
+  try {
+    const saved = currentUser?.uid ? localStorage.getItem("sera-public-shop-id:" + currentUser.uid) : "";
+    if (isPublicShopId(saved)) { currentPublicShopId = saved; return saved; }
+  } catch {}
+  const bytes = new Uint8Array(10);
+  (window.crypto || crypto).getRandomValues(bytes);
+  currentPublicShopId = "shop_" + [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+  try { if (currentUser?.uid) localStorage.setItem("sera-public-shop-id:" + currentUser.uid, currentPublicShopId); } catch {}
+  return currentPublicShopId;
+}
 function updateCustomerPageLink(uid) {
   const input = $("customer-page-link"), openBtn = $("customer-page-open-btn");
-  const targetUid = uid || currentUser?.uid || "";
-  const link = targetUid
-    ? `${location.origin}/customer?shop=${encodeURIComponent(targetUid)}`
+  const signedIn = Boolean(uid || currentUser?.uid);
+  // Share link carries an opaque public shop id, never the account UID.
+  const link = signedIn
+    ? `${location.origin}/customer?shop=${encodeURIComponent(ensurePublicShopId())}`
     : `${location.origin}/customer`;
-  if (input) input.value = targetUid ? link : "";
+  if (input) input.value = signedIn ? link : "";
   if (openBtn) openBtn.href = link;
 }
 function renderCustomerServices(profile) {
@@ -2149,6 +2167,17 @@ function renderCustomerPage(profile, products) {
   const bookingSection = $("customer-booking");
   if (bookingSection) bookingSection.hidden = !waNumber;
   const bookingLink = $("customer-booking-link"); if (bookingLink) bookingLink.hidden = !waNumber;
+  const faqOrder = $("customer-faq-order"), faqService = $("customer-faq-service");
+  if (faqOrder) faqOrder.textContent = waNumber
+    ? "পণ্যের নিচে WhatsApp বাটনে চাপ দিন, অথবা ওপরের অর্ডার/বুকিং ফর্মটি পূরণ করুন। WhatsApp-এ মেসেজ তৈরি হয়ে যাবে — পাঠালেই দোকানে অর্ডার পৌঁছে যাবে। চাইলে সরাসরি কলও করতে পারেন।"
+    : (callHref
+      ? "অর্ডার করতে ওপরের কল বাটনে চাপ দিয়ে দোকানে কল করুন। এই দোকানের WhatsApp নম্বর এখনো দেওয়া হয়নি, তাই অনলাইন অর্ডার ফর্ম চালু নেই।"
+      : "এই দোকানের যোগাযোগের নম্বর এখনো দেওয়া হয়নি, তাই এখন অনলাইনে অর্ডার করা যাবে না। দোকানদার নম্বর যোগ করলে এখান থেকে অর্ডার করা যাবে।");
+  if (faqService) faqService.textContent = waNumber
+    ? "অর্ডার/বুকিং ফর্মে কম্পিউটার সার্ভিস বেছে নিয়ে সমস্যাটি লিখে পাঠান, অথবা সরাসরি দোকানে নিয়ে আসুন। কাজ শুরুর আগে দাম জানিয়ে দেওয়া হবে।"
+    : (callHref
+      ? "কল করে সমস্যাটি জানান, অথবা সরাসরি দোকানে নিয়ে আসুন। কাজ শুরুর আগে দাম জানিয়ে দেওয়া হবে।"
+      : "সরাসরি দোকানে নিয়ে আসুন। এই পেজে যোগাযোগের নম্বর এখনো দেওয়া হয়নি। কাজ শুরুর আগে দাম জানিয়ে দেওয়া হবে।");
   renderCustomerServices(customerProfile);
   renderCustomerProducts(customerProductsCache, customerProfile);
   const infoSection = $("customer-shop-info");
@@ -2185,9 +2214,9 @@ async function fetchPublicShopProfiles() {
       snapshot.docs.forEach(item => profiles.push({ ownerUid: item.id, ...item.data() }));
     } catch {}
   }
-  const byUid = new Map();
-  profiles.forEach(p => { if (p.ownerUid) byUid.set(p.ownerUid, p); });
-  return [...byUid.values()];
+  const byKey = new Map();
+  profiles.forEach(p => { const k = p.publicShopId || p.ownerUid; if (k) byKey.set(k, p); });
+  return [...byKey.values()];
 }
 async function fetchCustomerProducts(ownerUid) {
   const merged = new Map();
@@ -2202,7 +2231,7 @@ async function fetchCustomerProducts(ownerUid) {
     } catch {}
   }
   let products = [...merged.values()];
-  if (ownerUid) products = products.filter(p => p.ownerUid === ownerUid);
+  if (ownerUid) products = products.filter(p => p.ownerUid === ownerUid || p.publicShopId === ownerUid);
   return products;
 }
 async function loadCustomerPage() {
@@ -2224,11 +2253,9 @@ async function loadCustomerPage() {
     profile = profileFromSettingsInputs();
     if (!profile.businessName && !profile.businessPhone && !profile.businessWhatsapp) profile = null;
   }
-  const shopUidForProducts=customerShopUidParam();
-  const productsPromise=shopUidForProducts?fetchCustomerProducts(shopUidForProducts).catch(()=>[]):null;
   if (!profile) {
     const profiles = await fetchPublicShopProfiles();
-    if (shopUid) profile = profiles.find(p => p.ownerUid === shopUid) || null;
+    if (shopUid) profile = profiles.find(p => p.publicShopId === shopUid || p.ownerUid === shopUid) || null;
     else if (currentUser) profile = profiles.find(p => p.ownerUid === currentUser.uid) || null;
     else {
       // Bare /customer must not guess a tenant: a sole/enabled shop is
@@ -2239,7 +2266,7 @@ async function loadCustomerPage() {
   }
   if (!profile && currentUser) profile = profileFromSettingsInputs();
   const ownerUid = profile?.ownerUid || shopUid || "";
-  const products = ownerUid ? await (productsPromise&&ownerUid===shopUidForProducts?productsPromise:fetchCustomerProducts(ownerUid)) : [];
+  const products = ownerUid ? await fetchCustomerProducts(ownerUid) : [];
   renderCustomerPage(profile || {}, products);
   if(screen)screen.classList.remove("is-loading");
 }
@@ -4490,7 +4517,7 @@ async function saveBusinessSettings(data){
  const snapshot=await getDocs(settingsQuery);
  const existingData=snapshot.empty?null:snapshot.docs[0].data();
  const lockedShop=existingData&&["studio","grocery"].includes(existingData.shopType)?existingData.shopType:"";
- const value={...data,uid:currentUser.uid};
+ const value={...data,uid:currentUser.uid,publicShopId:ensurePublicShopId(existingData?.publicShopId||data.publicShopId)};
  if(lockedShop)value.shopType=lockedShop;
  if(snapshot.empty)await addDoc(collection(db,"businessSettings"),{...value,createdAt:new Date().toISOString()});
  else await updateDoc(snapshot.docs[0].ref,value);
@@ -5518,7 +5545,7 @@ $("nagad-form").addEventListener("submit",e=>{
 function syncDueFormMethodVisibility(){
  const isPayment=$("due-status")?.value==="paid";
  const paySel=$("due-payment");
- if(paySel){paySel.hidden=!isPayment;paySel.disabled=!isPayment;}
+ if(paySel){paySel.hidden=false;paySel.disabled=!isPayment;paySel.title=isPayment?"":"টাকা জমা (পেমেন্ট) বাছলে এই ঘর চালু হবে";paySel.closest(".form-field")?.classList.toggle("is-disabled",!isPayment);}
 }
 $("due-status")?.addEventListener("change",syncDueFormMethodVisibility);
 $("due-phone")?.addEventListener("input",e=>{
@@ -7310,7 +7337,10 @@ function renderStatusSelectHtml(coll,id,currentStatus){
 function isPageBasedComputerService(name){return /Printing|Photocopy|Typing and Printing|All Print/.test(name)}
 function updateComputerPrice(){
  const pageBased=isPageBasedComputerService($("cs-name").value),colorSelect=$("cs-color"),quantityInput=$("cs-qty"),priceInput=$("cs-price");
- colorSelect.hidden=!pageBased;quantityInput.hidden=!pageBased;priceInput.readOnly=pageBased;
+ colorSelect.hidden=false;quantityInput.hidden=false;
+ colorSelect.disabled=!pageBased;quantityInput.disabled=!pageBased;quantityInput.required=pageBased;
+ [colorSelect,quantityInput].forEach(el=>{el.title=pageBased?"":"প্রিন্ট/ফটোকপি সার্ভিস বাছলে এই ঘর চালু হবে";el.closest(".form-field")?.classList.toggle("is-disabled",!pageBased);});
+ priceInput.readOnly=pageBased;
  priceInput.placeholder=t(pageBased?"totalPrice":"price");
  if(pageBased){
   const qty=Number(quantityInput.value),rate=colorSelect.value==="color"?10:5;
@@ -7467,6 +7497,7 @@ async function loadSettings(){
    nagadCommRate:Number.isFinite(Number(x.nagadCommissionRate))?Math.max(0,Number(x.nagadCommissionRate)):4.1
   };
   onlineEnabled=Boolean(x.onlineEnabled);onlineDistrict=fullBangladeshDistricts.some(d=>d.value===x.onlineDistrict)?x.onlineDistrict:"all";
+  if(isPublicShopId(x.publicShopId))currentPublicShopId=x.publicShopId;
   dbShopTypeLoaded=["studio","grocery"].includes(x.shopType)?x.shopType:"";
   if(dbShopTypeLoaded&&currentUser?.uid)setSavedShopType(currentUser.uid,dbShopTypeLoaded);
  }else{
@@ -11381,8 +11412,11 @@ async function loadAccountSecurityOnce(){
     const key=[ev.type,ev.details,ev.ip,Math.floor((Number(ev.createdAt)||0)/60000)].join("|");
     if(seenEv.has(key))return false;seenEv.add(key);return true;
    });
+   const evLabel=type=>({LOGIN_SUCCESS:"সফল লগইন",FAILED_LOGIN:"ব্যর্থ লগইন চেষ্টা",FAILED_LOGIN_ALERT:"বারবার ব্যর্থ লগইন",ADMIN_LOGIN:"অ্যাডমিন লগইন",IP_UNBLOCKED:"IP ব্লক তোলা হয়েছে",ALL_SESSIONS_REVOKED:"সব সেশন বাতিল"}[type]||"নিরাপত্তা ঘটনা");
+   const evDetails=d=>String(d||"").replace(/^Signed in via (.+)$/,"লগইন মাধ্যম: $1").replace(/^Unblocked IP .+$/,"IP ব্লক তোলা হয়েছে").replace(/^Revoked (\d+) active sessions$/,"$1টি সক্রিয় সেশন বাতিল করা হয়েছে");
+   const maskIp=v=>{const s=String(v||"");const m=s.match(/^(\d+)\.(\d+)\./);return m?`${m[1]}.${m[2]}.•••.•••`:(s?"•••":"");};
    actList.innerHTML=evs.length
-    ?evs.slice(0,10).map(ev=>`<div class="sec-activity-row"><div><span class="security-severity-badge is-${escapeHtml(ev.severity||"info")}">${escapeHtml(ev.type)}</span> <span>${escapeHtml(ev.details||"")}</span></div><span class="hint">${escapeHtml(ev.ip||"")} · ${formatDate(ev.createdAt)}</span></div>`).join("")
+    ?evs.slice(0,10).map(ev=>`<div class="sec-activity-row"><div><span class="security-severity-badge is-${escapeHtml(ev.severity||"info")}">${escapeHtml(evLabel(ev.type))}</span> <span>${escapeHtml(evDetails(ev.details))}</span></div><span class="hint">${escapeHtml(ev.ipMasked||maskIp(ev.ip))} · ${formatDate(ev.createdAt)}</span></div>`).join("")
     :`<p class="hint" style="margin:4px 0 0">${escapeHtml(t("secActivityEmpty"))}</p>`;
   }
  }catch{}finally{if(secBox)secBox.removeAttribute("aria-busy");}

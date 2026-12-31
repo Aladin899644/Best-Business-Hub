@@ -36,7 +36,7 @@ ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && c
 ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
 
 for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
-  ok(html.includes("design-themes.css?v=6"), `${name} loads theme css`);
+  ok(html.includes("design-themes.css?v=7"), `${name} loads theme css`);
   ok(html.includes("design-themes.js?v=4"), `${name} loads theme js before paint`);
 }
 ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
@@ -45,9 +45,9 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v145") && sw.includes("design-themes.css?v=6") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v145");
-ok(server.includes('"design-themes.css": "6"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
-ok(index.includes("script.js?v=133") && sw.includes("script.js?v=133"), "dashboard script cache bumped");
+ok(sw.includes("sera-business-hub-v146") && sw.includes("design-themes.css?v=7") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v146");
+ok(server.includes('"design-themes.css": "7"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
+ok(index.includes("script.js?v=134") && sw.includes("script.js?v=134"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
 // Functional: default, legacy migration, persistence, cycle, invalid input.
