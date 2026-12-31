@@ -48,7 +48,7 @@ ok(design.includes(".sidebar-shop-status strong,") && design.includes("color:var
 for (const [name, s] of [["index", index], ["sw", sw], ["server", server]]) {
   ok(s.includes("script.js?v=135") || name === "server", `${name} script marker`);
 }
-ok(index.includes("style.css?v=114") && index.includes("design-themes.css?v=9"), "index css markers bumped");
-ok(sw.includes("sera-business-hub-v148") && sw.includes("style.css?v=114") && sw.includes("design-themes.css?v=9"), "SW precache markers match");
-ok(server.includes('"script.js": "135"') && server.includes('"style.css": "114"') && server.includes('"design-themes.css": "9"'), "server immutable versions match");
+ok(index.includes("style.css?v=115") && index.includes("design-themes.css?v=10"), "index css markers bumped");
+ok(sw.includes("sera-business-hub-v149") && sw.includes("style.css?v=115") && sw.includes("design-themes.css?v=10"), "SW precache markers match");
+ok(server.includes('"script.js": "135"') && server.includes('"style.css": "115"') && server.includes('"design-themes.css": "10"'), "server immutable versions match");
 console.log(`live-remaining-2026-12-31: ${n} checks passed`);

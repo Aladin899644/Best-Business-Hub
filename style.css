@@ -4941,7 +4941,7 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .quick-
 }
 .hero-banner-title {
   margin: 0;
-  color: #ffffff;
+  color: var(--sera-ink, #ffffff);
   font-size: clamp(22px, 2.2vw, 30px);
   font-weight: 800;
   letter-spacing: -0.4px;
@@ -4949,7 +4949,7 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .quick-
 }
 .hero-banner-subtitle {
   margin: 6px 0 0;
-  color: rgba(239, 246, 255, .94);
+  color: var(--sera-muted, rgba(239, 246, 255, .94));
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.45;
@@ -4962,7 +4962,7 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .quick-
   list-style: none;
   font-size: 12.5px;
   font-weight: 600;
-  color: #f0f9ff;
+  color: var(--sera-ink, #f0f9ff);
 }
 .hero-feature-list li {
   display: flex;
@@ -4971,7 +4971,7 @@ body:is([data-theme="dark"], [data-theme="night"], [data-theme="glass"]) .quick-
   white-space: nowrap;
 }
 .hero-feature-list i {
-  color: #4ade80;
+  color: var(--sera-accent, #4ade80);
   font-size: 13px;
 }
 .hero-clock-card {

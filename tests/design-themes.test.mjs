@@ -8,6 +8,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 
 const js = read("design-themes.js");
 const css = read("design-themes.css");
+const baseCss = read("style.css");
 const landing = read("landing.html");
 const index = read("index.html");
 const hub = read("hub.html");
@@ -36,7 +37,7 @@ ok(css.includes(":focus-visible") && css.includes("prefers-reduced-motion") && c
 ok(css.includes("@media print") && css.includes(".sera-theme-switcher"), "switcher hidden in print");
 
 for (const [name, html] of [["landing", landing], ["dashboard", index], ["hub", hub]]) {
-  ok(html.includes("design-themes.css?v=9"), `${name} loads theme css`);
+  ok(html.includes("design-themes.css?v=10"), `${name} loads theme css`);
   ok(html.includes("design-themes.js?v=4"), `${name} loads theme js before paint`);
 }
 ok(landing.includes("data-sera-theme-switcher"), "landing header switcher slot");
@@ -45,8 +46,8 @@ ok(topbar.includes("data-sera-theme-switcher"), "standalone tools topbar switche
 ok(script.includes("DESIGN_STYLE_ORDER") && script.includes("sera-design-style"), "dashboard logic syncs all 8 styles");
 ok(script.includes("normalizeDesignStyle(args.theme)"), "Jarvis appearance accepts new styles and legacy aliases");
 ok(boot.includes("SeraDesignTheme") && boot.includes("dataset.designStyle"), "boot loader applies saved style, no flash");
-ok(sw.includes("sera-business-hub-v148") && sw.includes("design-themes.css?v=9") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v148");
-ok(server.includes('"design-themes.css": "9"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
+ok(sw.includes("sera-business-hub-v149") && sw.includes("design-themes.css?v=10") && sw.includes("design-themes.js?v=4"), "SW precaches theme assets at v149");
+ok(server.includes('"design-themes.css": "10"') && server.includes('"design-themes.js": "4"'), "server immutable cache knows theme assets");
 ok(index.includes("script.js?v=135") && sw.includes("script.js?v=135"), "dashboard script cache bumped");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot loader cache bumped");
 
@@ -165,10 +166,12 @@ for (const id of EXPECTED) {
 // copy uses ink/muted (not base near-white) in every style. Contrast is
 // checked against the hero surface composited over both body bases and
 // both body radial washes; Glassmorphism includes its darker hero wash.
-ok(css.includes("html[data-design-style] .hero-banner-subtitle{color:var(--sera-muted);opacity:1}"), "hero subtitle uses muted in all styles");
-ok(css.includes("html[data-design-style] .hero-feature-list{color:var(--sera-ink);opacity:1}"), "hero features use ink in all styles");
-ok(css.includes("html[data-design-style] .hero-feature-list i{color:var(--sera-accent);opacity:1}"), "hero feature checks use accent in all styles");
+ok(css.includes("html[data-design-style] body .hero-welcome-banner .hero-banner-subtitle{color:var(--sera-muted)!important;opacity:1!important}"), "hero subtitle uses muted in all styles");
+ok(css.includes("html[data-design-style] body .hero-welcome-banner .hero-feature-list{color:var(--sera-ink)!important;opacity:1!important}"), "hero features use ink in all styles");
+ok(css.includes("html[data-design-style] body .hero-welcome-banner .hero-feature-list i{color:var(--sera-accent)!important;opacity:1!important}"), "hero feature checks use accent in all styles");
 ok(css.includes('html[data-design-style="glassmorphism"] .hero-welcome-banner{background:linear-gradient(135deg,rgba(15,35,90,.68),rgba(30,27,75,.68)),var(--sera-surface)}'), "glass hero wash dark enough for copy");
+ok(baseCss.includes("color: var(--sera-muted, rgba(239, 246, 255, .94))"), "base hero subtitle follows theme even if theme css is stale");
+ok(baseCss.includes("color: var(--sera-ink, #f0f9ff)"), "base hero features follow theme even if theme css is stale");
 const composite = (fg, bg) => fg.slice(0, 3).map((v, i) => v * fg[3] + bg[i] * (1 - fg[3]));
 const contrastRgb = (a, b) => {
   const [hi, lo] = [lumRgb(a), lumRgb(b)].sort((x, y) => y - x);

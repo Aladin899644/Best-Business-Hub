@@ -641,9 +641,9 @@ html[data-design-style="skeuomorphism"] .sidebar .user-chip{background:rgba(43,2
    (invisible on Clay/Skeuo light surfaces). Use each style's ink/muted
    pair; Glassmorphism gets a darker hero wash so white/muted copy and
    the accent checks stay readable over its translucent surface. */
-html[data-design-style] .hero-welcome-banner{color:var(--sera-ink)}
-html[data-design-style] .hero-banner-title{color:var(--sera-ink);opacity:1}
-html[data-design-style] .hero-banner-subtitle{color:var(--sera-muted);opacity:1}
-html[data-design-style] .hero-feature-list{color:var(--sera-ink);opacity:1}
-html[data-design-style] .hero-feature-list i{color:var(--sera-accent);opacity:1}
+html[data-design-style] body .hero-welcome-banner{color:var(--sera-ink)!important}
+html[data-design-style] body .hero-welcome-banner .hero-banner-title{color:var(--sera-ink)!important;opacity:1!important}
+html[data-design-style] body .hero-welcome-banner .hero-banner-subtitle{color:var(--sera-muted)!important;opacity:1!important}
+html[data-design-style] body .hero-welcome-banner .hero-feature-list{color:var(--sera-ink)!important;opacity:1!important}
+html[data-design-style] body .hero-welcome-banner .hero-feature-list i{color:var(--sera-accent)!important;opacity:1!important}
 html[data-design-style="glassmorphism"] .hero-welcome-banner{background:linear-gradient(135deg,rgba(15,35,90,.68),rgba(30,27,75,.68)),var(--sera-surface)}

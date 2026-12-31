@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v148";
+const CACHE_NAME = "sera-business-hub-v149";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -6,9 +6,9 @@ const APP_SHELL = [
   "./index.html",
   "./boot-init.js?v=1",
   "./boot-loader.js?v=5",
-  "./design-themes.css?v=9",
+  "./design-themes.css?v=10",
   "./design-themes.js?v=4",
-  "./style.css?v=114",
+  "./style.css?v=115",
   "./vendor/fontawesome/css/all.min.css?v=640",
   "./vendor/fontawesome/webfonts/fa-solid-900.woff2",
   "./vendor/fontawesome/webfonts/fa-regular-400.woff2",
