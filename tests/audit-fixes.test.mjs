@@ -74,7 +74,7 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 // Cache versions bumped together
 const index = read("index.html");
 ok(index.includes("script.js?v=131"), "index script v131");
-ok(sw.includes('sera-business-hub-v142') && sw.includes("script.js?v=131"), "SW v142 + script v131");
+ok(sw.includes('sera-business-hub-v143') && sw.includes("script.js?v=131"), "SW v143 + script v131");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);
@@ -110,5 +110,5 @@ assert.ok(server.includes('issueWorkspaceSession(req, res, {'), 'google sync iss
 assert.ok(script.includes('HUB_RETURN_ROUTES') && script.includes('location.replace(hubRet)'), 'login returns to exact tool');
 assert.ok(read('landing.html').includes('/auth-redirect.js?v=1'), 'landing signed-in redirect script');
 assert.ok(read('auth-redirect.js').includes('/login?next=%2Fstudio%2Fdashboard'), 'firebase hint routes via verified login to dashboard');
-assert.ok(sw.includes('resp.status >= 300'), 'SW passes auth redirects through');
+assert.ok(sw.includes('response.status >= 300'), 'SW passes auth redirects through');
 console.log('audit-fixes auth-guard batch passed');

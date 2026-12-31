@@ -1,4 +1,4 @@
-const CACHE_NAME = "sera-business-hub-v142";
+const CACHE_NAME = "sera-business-hub-v143";
 const CDN_CACHE_NAME = "sera-business-hub-cdn-v4";
 const MEDIAPIPE_CACHE_NAME = "sera-business-hub-mediapipe-v1";
 const APP_SHELL = [
@@ -16,6 +16,7 @@ const APP_SHELL = [
   "./vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
   "./due-ledger-engine.js?v=108",
   "./customer-helpers.js?v=3",
+  "./landing.js?v=1",
   "./script.js?v=131",
   "./payment-gateway-ui.js?v=110",
   "./jarvis-assistant.js?v=108",
@@ -35,144 +36,298 @@ const CACHEABLE_CDN_HOSTS = new Set([
   "fonts.gstatic.com",
   "www.gstatic.com"
 ]);
+const NAVIGATION_TIMEOUT_MS = 15000;
+
+// ---------------------------------------------------------------------------
+// Never-reject helpers.
+//
+// A rejected respondWith()/install/activate promise is what Chrome turns
+// into the bare "This site can't be reached / ERR_FAILED" page. That was
+// reachable here through several paths: addAll-style precaching rejecting the whole
+// install when one precache asset failed (leaving a stale worker in charge
+// forever), caches.open()/cache.match() rejecting inside the fetch handler,
+// and a final fetch(request) rejecting after a slow cold start. Every path
+// below therefore resolves: cache failures are treated as "no cache",
+// network failures fall back to the last good copy, and with neither, the
+// browser gets a branded retry page instead of a rejected navigation.
+// ---------------------------------------------------------------------------
+const settle = promise => Promise.resolve(promise).catch(() => null);
+
+async function openCache(name) {
+  try {
+    return await caches.open(name);
+  } catch {
+    return null;
+  }
+}
+
+async function matchCache(cache, request, options) {
+  if (!cache) return null;
+  try {
+    return (await cache.match(request, options)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function putCache(cache, request, response) {
+  if (!cache || !response) return Promise.resolve();
+  try {
+    return settle(cache.put(request, response.clone()));
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+function offlineResponse(request) {
+  const wantsHtml = request && (request.mode === "navigate" || request.destination === "document" ||
+    String(request.headers?.get?.("accept") || "").includes("text/html"));
+  if (wantsHtml) {
+    return new Response(
+      "<!doctype html><html lang=\"bn\"><head><meta charset=\"utf-8\">" +
+      "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+      "<title>সেরা বিজনেস হাব</title><style>body{font-family:system-ui,sans-serif;" +
+      "display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;" +
+      "box-sizing:border-box;background:#04101f;color:#fff;text-align:center}" +
+      "a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:999px;" +
+      "background:#00d084;color:#04101f;font-weight:800;text-decoration:none}</style></head>" +
+      "<body><main><h1>সেরা বিজনেস হাব</h1>" +
+      "<p>সার্ভার জাগতে একটু সময় লাগছে অথবা ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।</p>" +
+      "<a href=\"/\">আবার চেষ্টা করুন</a></main></body></html>",
+      { status: 503, statusText: "Offline", headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
+    );
+  }
+  return new Response("Offline", {
+    status: 503,
+    statusText: "Offline",
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+  });
+}
+
+function safeRespond(event, promise, request) {
+  try {
+    event.respondWith(Promise.resolve(promise).catch(() => offlineResponse(request)));
+  } catch {
+    // respondWith itself must never surface as a failed navigation.
+  }
+}
+
+function extendLifetime(event, promise) {
+  try {
+    event.waitUntil(settle(promise));
+  } catch {
+    // The response is already on its way; background refresh is optional.
+  }
+}
 
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      // Bypass HTTP cache while precaching so a new worker never
-      // re-caches the previous deploy's HTML shell.
-      .then(cache => cache.addAll(APP_SHELL.map(path => new Request(path, { cache: "reload" }))))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    try {
+      const cache = await openCache(CACHE_NAME);
+      if (cache) {
+        // Precache each asset independently (bypassing HTTP cache so a new
+        // worker never re-caches the previous deploy's shell). One failed
+        // or slow asset must not reject the install and strand the old,
+        // possibly broken worker in control of every navigation.
+        await Promise.allSettled(APP_SHELL.map(async path => {
+          const response = await fetch(new Request(new URL(path, self.location.origin), { cache: "reload" }));
+          if (response && (response.ok || response.type === "opaque")) {
+            await putCache(cache, path, response);
+          }
+        }));
+      }
+    } catch {
+      // Installation still succeeds; missing shell entries are fetched
+      // network-first on demand.
+    } finally {
+      await settle(self.skipWaiting());
+    }
+  })());
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil(
-    Promise.all([
-      caches.keys().then(names =>
-        Promise.all(
+  event.waitUntil((async () => {
+    await Promise.allSettled([
+      (async () => {
+        const names = await settle(caches.keys());
+        if (!Array.isArray(names)) return;
+        await Promise.allSettled(
           names
             .filter(name => name.startsWith("sera-business-hub-") && name !== CACHE_NAME && name !== CDN_CACHE_NAME && name !== MEDIAPIPE_CACHE_NAME)
             .map(name => caches.delete(name))
-        )
-      ),
-      self.registration?.navigationPreload ? self.registration.navigationPreload.enable().catch(() => {}) : Promise.resolve()
-    ]).then(() => self.clients.claim())
-  );
+        );
+      })(),
+      self.registration?.navigationPreload
+        ? settle(self.registration.navigationPreload.enable())
+        : Promise.resolve()
+    ]);
+    await settle(self.clients.claim());
+  })());
 });
 
-async function staleWhileRevalidate(cacheName, request, fallbackRequest = null) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  const networkPromise = fetch(request)
-    .then(response => {
-      if (response && (response.ok || response.type === "opaque")) {
-        cache.put(request, response.clone()).catch(() => {});
-      }
-      return response;
-    })
-    .catch(() => null);
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") {
+    settle(self.skipWaiting());
+  }
+});
+
+async function staleWhileRevalidate(event, cacheName, request, fallbackRequest = null) {
+  const cache = await openCache(cacheName);
+  const cached = await matchCache(cache, request);
+  const networkPromise = settle(fetch(request)).then(response => {
+    if (response && (response.ok || response.type === "opaque")) {
+      extendLifetime(event, putCache(cache, request, response));
+    }
+    return response;
+  });
 
   if (cached) {
+    extendLifetime(event, networkPromise);
     return cached;
   }
   const networkResp = await networkPromise;
   if (networkResp) return networkResp;
   if (fallbackRequest) {
-    const fallback = await cache.match(fallbackRequest);
+    const fallback = await matchCache(cache, fallbackRequest, { ignoreSearch: true });
     if (fallback) return fallback;
   }
-  return new Response("Offline", { status: 503, statusText: "Offline" });
+  return offlineResponse(request);
 }
 
 async function networkFirst(event, request, fallbackUrl = null) {
-  const cache = await caches.open(CACHE_NAME);
-  try {
-    const preload = event.preloadResponse ? await Promise.race([event.preloadResponse,new Promise(r=>setTimeout(()=>r(null),15000))]) : null;
-    // Render Free cold starts and Facebook in-app referrals can take longer
-    // than 4s. Do not turn a slow-but-valid navigation into Offline/failed.
-    const resp = preload || await Promise.race([fetch(request, { cache: "no-cache" }),new Promise((_,rej)=>setTimeout(()=>rej(new Error("nav timeout")),15000))]);
-    if (resp && (resp.ok || (resp.status >= 300 && resp.status < 400))) {
-      // Auth redirects (e.g. /tools -> /login?next=/tools) must reach
-      // the browser; falling back to cached index would bypass login.
-      if (resp.ok) {
-        // Normalize the public home page so tracking queries (fbclid/utm_*)
-        // do not create separate stale landing-page cache entries.
-        const cacheRequest = new URL(request.url).pathname === "/" ? new Request(new URL("./", self.location.origin)) : request;
-        cache.put(cacheRequest, resp.clone()).catch(() => {});
-      }
-      return resp;
+  const cache = await openCache(CACHE_NAME);
+  const cachedFallback = async () =>
+    (await matchCache(cache, request, { ignoreSearch: true })) ||
+    (fallbackUrl ? await matchCache(cache, fallbackUrl, { ignoreSearch: true }) : null);
+
+  // One shared network attempt: after the slow-cold-start timeout we either
+  // serve the cached copy or keep waiting on this same request, never a
+  // second fetch of an already-used navigation request.
+  let networkPromise = null;
+  const startFetch = () => {
+    if (!networkPromise) {
+      networkPromise = settle(fetch(request, { cache: "no-cache" }));
     }
-    throw new Error("Network response not ok");
-  } catch {
-    // Offline / network failure only: serve the last good copy.
-    const cached = await cache.match(request, { ignoreSearch: true }) || (fallbackUrl ? await cache.match(fallbackUrl, { ignoreSearch: true }) : null);
-    if (cached) return cached;
-    // With no cached shell, let the browser keep waiting on the real network
-    // instead of synthesizing a failure during a hosting cold start.
-    return fetch(request);
+    return networkPromise;
+  };
+  const withTimeout = promise => {
+    let timer = null;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), NAVIGATION_TIMEOUT_MS); })
+    ]).finally(() => { if (timer) clearTimeout(timer); });
+  };
+
+  let response = null;
+  if (event.preloadResponse) {
+    response = await withTimeout(settle(event.preloadResponse));
   }
+  if (!response) {
+    response = await withTimeout(startFetch());
+    if (!response) {
+      // Render Free cold starts and Facebook referrals can exceed the
+      // timeout. Prefer the last good copy; without one, keep waiting on
+      // the real network instead of synthesizing a failure.
+      const cached = await cachedFallback();
+      if (cached) {
+        extendLifetime(event, startFetch());
+        return cached;
+      }
+      response = await startFetch();
+    }
+  }
+
+  if (response && (response.ok || (response.status >= 300 && response.status < 400))) {
+    // Auth redirects (e.g. /tools -> /login?next=/tools) must reach the
+    // browser; falling back to cached index would bypass login.
+    if (response.ok) {
+      // Normalize the public home page so tracking queries (fbclid/utm_*)
+      // do not create separate stale landing-page cache entries.
+      let cacheRequest = request;
+      try {
+        if (new URL(request.url).pathname === "/") {
+          cacheRequest = new Request(new URL("./", self.location.origin));
+        }
+      } catch {
+        cacheRequest = request;
+      }
+      extendLifetime(event, putCache(cache, cacheRequest, response));
+    }
+    return response;
+  }
+
+  // Network error status or no response at all: last good copy wins,
+  // then the real error response, then the branded retry page. Never reject.
+  const cached = await cachedFallback();
+  if (cached) return cached;
+  if (response) return response;
+  return offlineResponse(request);
 }
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET") return;
-  const url = new URL(request.url);
+  try {
+    if (!request || request.method !== "GET") return;
+    const url = new URL(request.url);
 
-  // Cache static CDN libraries & fonts (Cache-First + background refresh)
-  if (url.origin !== self.location.origin) {
-    if (CACHEABLE_CDN_HOSTS.has(url.hostname)) {
-      event.respondWith(staleWhileRevalidate(CDN_CACHE_NAME, request));
+    // Cache static CDN libraries & fonts (Cache-First + background refresh)
+    if (url.origin !== self.location.origin) {
+      if (CACHEABLE_CDN_HOSTS.has(url.hostname)) {
+        safeRespond(event, staleWhileRevalidate(event, CDN_CACHE_NAME, request), request);
+      }
+      return;
     }
-    return;
-  }
 
-  // MediaPipe WASM runtime (~3.8MB gzip) + selfie model: cache-first so
-  // background removal is instant on every visit after the first.
-  if (url.pathname.startsWith("/mediapipe/")) {
-    event.respondWith(staleWhileRevalidate(MEDIAPIPE_CACHE_NAME, request));
-    return;
-  }
+    // MediaPipe WASM runtime (~3.8MB gzip) + selfie model: cache-first so
+    // background removal is instant on every visit after the first.
+    if (url.pathname.startsWith("/mediapipe/")) {
+      safeRespond(event, staleWhileRevalidate(event, MEDIAPIPE_CACHE_NAME, request), request);
+      return;
+    }
 
-  const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|customer|tools|studio-hub|photo-studio|joint-photo|ai-studio|nid-scanner|ocr|gamma|datawrapper|cleanup|google-fonts|class-central|a4-print-copy|links|community|account|admin|doc-generator|studio|grocery)(\/|$)/i.test(url.pathname);
-  if (request.mode === "navigate" && url.pathname === "/") {
-    event.respondWith(networkFirst(event, request, "./"));
-    return;
-  }
-  if (isSpaRoute) {
-    event.respondWith(networkFirst(event, request, "./index.html"));
-    return;
-  }
+    const isSpaRoute = request.mode === "navigate" && /^\/(index\.html$|login|shop-select|customer|tools|studio-hub|photo-studio|joint-photo|ai-studio|nid-scanner|ocr|gamma|datawrapper|cleanup|google-fonts|class-central|a4-print-copy|links|community|account|admin|doc-generator|studio|grocery)(\/|$)/i.test(url.pathname);
+    if (request.mode === "navigate" && url.pathname === "/") {
+      safeRespond(event, networkFirst(event, request, "./"), request);
+      return;
+    }
+    if (isSpaRoute) {
+      safeRespond(event, networkFirst(event, request, "./index.html"), request);
+      return;
+    }
 
-  if (!APP_SHELL_PATHS.has(url.pathname)) return;
-  const versionedAsset = /[?&]v=/.test(url.search) && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(url.pathname);
-  if (versionedAsset) {
-    // Immutable versioned asset: cache-first with background refresh.
-    event.respondWith(staleWhileRevalidate(CACHE_NAME, request));
-    return;
+    if (!APP_SHELL_PATHS.has(url.pathname)) return;
+    const versionedAsset = /[?&]v=/.test(url.search) && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(url.pathname);
+    if (versionedAsset) {
+      // Immutable versioned asset: cache-first with background refresh.
+      safeRespond(event, staleWhileRevalidate(event, CACHE_NAME, request), request);
+      return;
+    }
+    if (/\.(?:js|css|html|json|webmanifest)$/i.test(url.pathname) || url.pathname === "/") {
+      safeRespond(event, networkFirst(event, request), request);
+      return;
+    }
+    safeRespond(event, staleWhileRevalidate(event, CACHE_NAME, request, "./index.html"), request);
+  } catch {
+    safeRespond(event, Promise.resolve(offlineResponse(request)), request);
   }
-  if (/\.(?:js|css|html|json|webmanifest)$/i.test(url.pathname) || url.pathname === "/") {
-    event.respondWith(networkFirst(event, request));
-    return;
-  }
-  event.respondWith(staleWhileRevalidate(CACHE_NAME, request, "./index.html"));
 });
 
 self.addEventListener("notificationclick", event => {
-  event.notification.close();
+  try { event.notification.close(); } catch { /* already closed */ }
   const targetUrl = "./studio/ai-agent";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+  event.waitUntil((async () => {
+    const clientList = await settle(self.clients.matchAll({ type: "window", includeUncontrolled: true }));
+    if (Array.isArray(clientList)) {
       for (const client of clientList) {
         if ("focus" in client) {
-          client.postMessage({ type: "OPEN_JARVIS_HUD" });
-          return client.focus();
+          try { client.postMessage({ type: "OPEN_JARVIS_HUD" }); } catch { /* stale client */ }
+          await settle(client.focus());
+          return;
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-      return undefined;
-    })
-  );
+    }
+    if (self.clients.openWindow) {
+      await settle(self.clients.openWindow(targetUrl));
+    }
+  })());
 });

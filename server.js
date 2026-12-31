@@ -7898,10 +7898,42 @@ function hasValidWorkspacePageSession(req) {
   const refresh = findSessionByRefreshToken(cookies.sera_ws_refresh || "");
   return Boolean(refresh && !refresh.reuseDetected);
 }
+// Share links from Facebook/Google/etc. arrive as /?fbclid=... or with
+// utm_* parameters. Redirect those to the clean canonical URL (keeping any
+// real parameters) so tracking queries never become separate cache entries
+// or stale service-worker navigations. The browser carries the #hash over
+// to the redirect target, so /?fbclid=...#online-tools still scrolls.
+const TRACKING_QUERY_PARAMS = new Set([
+  "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "ttclid",
+  "twclid", "igshid", "mc_cid", "mc_eid", "_ga", "_gl", "yclid"
+]);
+function cleanedTrackingQuery(req) {
+  let params;
+  try {
+    params = new URL(String(req.originalUrl || "/"), "http://localhost").searchParams;
+  } catch {
+    return null;
+  }
+  let changed = false;
+  for (const key of [...params.keys()]) {
+    if (TRACKING_QUERY_PARAMS.has(key.toLowerCase()) || /^utm_/i.test(key)) {
+      params.delete(key);
+      changed = true;
+    }
+  }
+  if (!changed) return null;
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
+}
 app.get("/", (req, res) => {
   if (hasValidWorkspacePageSession(req)) {
     res.setHeader("cache-control", "no-store");
     return res.redirect(302, "/studio/dashboard");
+  }
+  const cleanedUrl = cleanedTrackingQuery(req);
+  if (cleanedUrl) {
+    res.setHeader("cache-control", "no-store");
+    return res.redirect(302, cleanedUrl);
   }
   // HTML must revalidate on every visit so a new landing deploy is
   // visible immediately; ETag still lets unchanged pages answer 304.
@@ -8067,7 +8099,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "131", "boot-loader.js": "5", "design-themes.css": "5", "design-themes.js": "4", "style.css": "112", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "3", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "131", "boot-loader.js": "5", "design-themes.css": "5", "design-themes.js": "4", "style.css": "112", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "3", "landing.js": "1", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {
