@@ -78,8 +78,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="preload" href="script.js?v=138" as="script" crossorigin>
-  <link rel="stylesheet" href="style.css?v=115">
+  <link rel="preload" href="script.js?v=139" as="script" crossorigin>
+  <link rel="stylesheet" href="style.css?v=116">
   <link rel="stylesheet" href="design-themes.css?v=10">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Noto+Sans+Bengali:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -118,9 +118,9 @@
     </div>
   </div>
   <div class="entry-card entry-login-card">
-    <div class="entry-step-kicker" data-i18n="entryStep1Kicker">ধাপ ১ / ৩ · অ্যাকাউন্ট লগইন</div>
-    <h1 id="entry-login-title" class="entry-title" data-i18n="entryLoginTitle">আপনার ব্যবসা পরিচালনায় স্বাগতম</h1>
-    <p class="entry-subtitle" data-i18n="entryLoginSubtitle">প্রথমে লগইন করুন, এরপর আপনার দোকান (স্টুডিও নাকি মুদির দোকান) বেছে সরাসরি ড্যাশবোর্ডে প্রবেশ করুন।</p>
+    <div class="entry-step-kicker" data-i18n="entryStep1Kicker">স্বাগতম</div>
+    <h1 id="entry-login-title" class="entry-title" data-i18n="entryLoginTitle">লগইন করুন</h1>
+    <p class="entry-subtitle" data-i18n="entryLoginSubtitle">একবার লগইন করলেই এই ডিভাইসে লগইন থাকবে। নতুন হলে “নতুন অ্যাকাউন্ট” চাপুন।</p>
 
     <button type="button" id="entry-google-login-btn" class="btn btn-primary entry-google-btn">
       <i class="fa-brands fa-google"></i> <span data-i18n="loginGoogleOption">Google (Gmail) দিয়ে লগইন</span>
@@ -142,7 +142,7 @@
     <form id="entry-login-form" class="auth-form">
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="auth-field-label" for="entry-login-id" data-i18n="authEmailLabel">ইমেইল ঠিকানা</label><input id="entry-login-id" type="text" maxlength="160" autocomplete="username" placeholder="জিমেইল / ইমেইল ঠিকানা" data-i18n-placeholder="authEmailPlaceholder" required>
-      <label class="auth-field-label" for="entry-login-pass" data-i18n="authPasswordLabel">পাসওয়ার্ড</label><input id="entry-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required>
+      <label class="auth-field-label" for="entry-login-pass" data-i18n="authPasswordLabel">পাসওয়ার্ড</label><span class="auth-pass-wrap"><input id="entry-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="entry-login-pass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
       <button type="submit" id="entry-login-submit" class="btn btn-primary" data-i18n="authLoginSubmit">লগইন করুন</button>
       <div class="auth-recovery-row">
         <button type="button" id="entry-forgot-pass-btn" class="auth-link-btn" data-i18n="authForgotPass">পাসওয়ার্ড ভুলে গেছেন?</button>
@@ -152,8 +152,8 @@
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="auth-field-label" for="entry-reg-name" data-i18n="authNameLabel">আপনার নাম / দোকানের নাম</label><input id="entry-reg-name" type="text" maxlength="80" autocomplete="name" placeholder="আপনার নাম / দোকানের নাম" data-i18n-placeholder="authNamePlaceholder" required>
       <label class="auth-field-label" for="entry-reg-id" data-i18n="authEmailLabel">ইমেইল ঠিকানা</label><input id="entry-reg-id" type="email" maxlength="160" autocomplete="email" placeholder="আপনার Gmail / ইমেইল (যেমন: name@gmail.com)" data-i18n-placeholder="authRegEmailPlaceholder" required>
-      <label class="auth-field-label" for="entry-reg-pass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><input id="entry-reg-pass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
-      <p class="hint auth-alias-note" data-i18n="authAliasBindHint">ইমেইল দিয়ে অ্যাকাউন্ট খুললে সেটিংস থেকে ইমেইল যাচাই করতে হবে; যাচাই না হওয়া পর্যন্ত ইমেইলটি নিশ্চিত ধরা হবে না। Google দিয়ে লগইন করলে Google-এর যাচাই করা ইমেইল ব্যবহৃত হবে।</p><p class="hint">অ্যাকাউন্ট খুললে <a href="/terms">শর্তাবলি</a> ও <a href="/privacy">প্রাইভেসি পলিসি</a> প্রযোজ্য হবে।</p>
+      <label class="auth-field-label" for="entry-reg-pass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><span class="auth-pass-wrap"><input id="entry-reg-pass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="entry-reg-pass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
+      <p class="auth-pass-strength" id="entry-reg-pass-strength" role="status" aria-live="polite"></p><p class="hint auth-alias-note" data-i18n="authAliasBindHint">ইমেইল দিয়ে অ্যাকাউন্ট খুললে সেটিংস থেকে ইমেইল যাচাই করতে হবে; যাচাই না হওয়া পর্যন্ত ইমেইলটি নিশ্চিত ধরা হবে না। Google দিয়ে লগইন করলে Google-এর যাচাই করা ইমেইল ব্যবহৃত হবে।</p><p class="hint">অ্যাকাউন্ট খুললে <a href="/terms">শর্তাবলি</a> ও <a href="/privacy">প্রাইভেসি পলিসি</a> প্রযোজ্য হবে।</p>
       <button type="submit" id="entry-reg-submit" class="btn btn-primary" data-i18n="authRegisterSubmit">অ্যাকাউন্ট তৈরি ও লগইন</button>
     </form>
     <form id="entry-mfa-form" class="auth-form auth-mfa-box" hidden>
@@ -173,7 +173,7 @@
       </form>
       <form id="entry-recover-reset-form" class="auth-form" style="margin-top:8px" hidden>
         <label class="auth-field-label" for="entry-recover-code" data-i18n="authRecoveryCodeLabel">রিকভারি কোড</label><input id="entry-recover-code" type="text" maxlength="16" autocomplete="one-time-code" placeholder="রিকভারি কোড" data-i18n-placeholder="authRecoveryCodePh" required>
-        <label class="auth-field-label" for="entry-recover-newpass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><input id="entry-recover-newpass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
+        <label class="auth-field-label" for="entry-recover-newpass" data-i18n="authNewPasswordLabel">নতুন পাসওয়ার্ড</label><span class="auth-pass-wrap"><input id="entry-recover-newpass" type="password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="entry-recover-newpass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
         <button type="submit" id="entry-recover-reset-btn" class="btn btn-primary" data-i18n="authRecoveryResetBtn">পাসওয়ার্ড পরিবর্তন ও লগইন</button>
       </form>
       <button type="button" id="entry-recover-close-btn" class="auth-link-btn" style="margin-top:6px" data-i18n="authBackToLogin">← লগইন ফর্মে ফিরুন</button>
@@ -2612,7 +2612,7 @@
     <form id="ws-login-form" class="auth-form">
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
       <input id="ws-login-id" type="text" maxlength="160" autocomplete="username" placeholder="জিমেইল / ইমেইল ঠিকানা" data-i18n-placeholder="authEmailPlaceholder" required>
-      <input id="ws-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required>
+      <span class="auth-pass-wrap"><input id="ws-login-pass" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড" data-i18n-placeholder="authPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="ws-login-pass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
       <button type="submit" id="ws-login-submit" class="btn btn-primary" data-i18n="authLoginSubmit">লগইন করুন</button>
       <div class="auth-recovery-row">
         <button type="button" id="ws-forgot-pass-btn" class="auth-link-btn" data-i18n="authForgotPass">পাসওয়ার্ড ভুলে গেছেন?</button>
@@ -2622,8 +2622,8 @@
       <input type="text" name="company_website" class="bot-trap-field" tabindex="-1" autocomplete="off" aria-hidden="true">
       <input id="ws-reg-name" type="text" maxlength="80" autocomplete="name" placeholder="আপনার নাম / দোকানের নাম" data-i18n-placeholder="authNamePlaceholder" required>
       <input id="ws-reg-id" type="email" maxlength="160" autocomplete="email" placeholder="আপনার Gmail / ইমেইল (যেমন: name@gmail.com)" data-i18n-placeholder="authRegEmailPlaceholder" required>
-      <input id="ws-reg-pass" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
-      <p class="hint auth-alias-note" data-i18n="authAliasBindHint">প্রতিটি Gmail / ইমেইলের সাথে একটি স্থায়ী অ্যাকাউন্ট যুক্ত থাকবে। পরে লগআউট করে Google বা পাসওয়ার্ড যেভাবেই লগইন করুন একই অ্যাকাউন্ট খুলবে।</p>
+      <span class="auth-pass-wrap"><input id="ws-reg-pass" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="ws-reg-pass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
+      <p class="auth-pass-strength" id="ws-reg-pass-strength" role="status" aria-live="polite"></p><p class="hint auth-alias-note" data-i18n="authAliasBindHint">প্রতিটি Gmail / ইমেইলের সাথে একটি স্থায়ী অ্যাকাউন্ট যুক্ত থাকবে। পরে লগআউট করে Google বা পাসওয়ার্ড যেভাবেই লগইন করুন একই অ্যাকাউন্ট খুলবে।</p>
       <button type="submit" id="ws-reg-submit" class="btn btn-primary" data-i18n="authRegisterSubmit">অ্যাকাউন্ট তৈরি ও লগইন</button>
     </form>
     <form id="ws-mfa-form" class="auth-form auth-mfa-box" hidden>
@@ -2643,7 +2643,7 @@
       </form>
       <form id="ws-recover-reset-form" class="auth-form" style="margin-top:8px" hidden>
         <input id="ws-recover-code" type="text" maxlength="16" autocomplete="one-time-code" placeholder="রিকভারি কোড" data-i18n-placeholder="authRecoveryCodePh" required>
-        <input id="ws-recover-newpass" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required>
+        <span class="auth-pass-wrap"><input id="ws-recover-newpass" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা" data-i18n-placeholder="authNewPasswordPlaceholder" required><button type="button" class="auth-pass-toggle" data-toggle-password="ws-recover-newpass" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false"><i class="fa-solid fa-eye"></i></button></span>
         <button type="submit" id="ws-recover-reset-btn" class="btn btn-primary" data-i18n="authRecoveryResetBtn">পাসওয়ার্ড পরিবর্তন ও লগইন</button>
       </form>
       <button type="button" id="ws-recover-close-btn" class="auth-link-btn" style="margin-top:6px" data-i18n="authBackToLogin">← লগইন ফর্মে ফিরুন</button>
@@ -2964,6 +2964,6 @@
 <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden></div>
 <script src="pwa.js?v=111" defer></script>
 <script src="customer-helpers.js?v=4" defer></script>
-<script type="module" src="script.js?v=138"></script>
+<script type="module" src="script.js?v=139"></script>
 </body>
 </html>

@@ -1144,9 +1144,9 @@ Object.assign(translations.bn,{
  authNamePlaceholder:"আপনার নাম / দোকানের নাম",authNewPasswordPlaceholder:"কমপক্ষে ৮ অক্ষর, অক্ষর + সংখ্যা",
  authLoginSubmit:"লগইন করুন",authRegisterSubmit:"অ্যাকাউন্ট তৈরি ও লগইন",
  authWorkspaceWelcome:"সফলভাবে লগইন হয়েছে",
- entryStep1Kicker:"ধাপ ১ / ৩ · অ্যাকাউন্ট লগইন",
- entryLoginTitle:"আপনার ব্যবসা পরিচালনায় স্বাগতম",
- entryLoginSubtitle:"প্রথমে লগইন করুন, এরপর আপনার দোকান (স্টুডিও নাকি মুদির দোকান) বেছে সরাসরি ড্যাশবোর্ডে প্রবেশ করুন।",
+ entryStep1Kicker:"স্বাগতম",
+ entryLoginTitle:"লগইন করুন",
+ entryLoginSubtitle:"একবার লগইন করলেই এই ডিভাইসে লগইন থাকবে। নতুন হলে “নতুন অ্যাকাউন্ট” চাপুন।",
  entryStep2Kicker:"ধাপ ২ / ৩ · দোকানের ধরন নির্বাচন",
  entryShopTitle:"আপনার দোকান কোন ধরনের?",
  entryShopSubtitle:"সঠিক ধরন নির্বাচন করুন — একবার বেছে নেওয়ার পরে আর পরিবর্তন করা যাবে না। পরের বার থেকে লগইন থাকলেই সরাসরি মেইন ড্যাশবোর্ডে ঢুকবে।",
@@ -1214,9 +1214,9 @@ Object.assign(translations.bn,{
 });
 Object.assign(translations.en,{
  authHelpTitle:"Gmail Sign-In Help",retryLogin:"Retry Sign-In",redirectLogin:"Redirect Sign-In",
- entryStep1Kicker:"Step 1 / 3 · Account Sign-In",
- entryLoginTitle:"Welcome to Sera Business Hub",
- entryLoginSubtitle:"Sign in first, then choose your branch (Studio Shop or Grocery Store) to open your workspace.",
+ entryStep1Kicker:"Welcome",
+ entryLoginTitle:"Sign in",
+ entryLoginSubtitle:"Sign in once and this device stays signed in. New here? Tap “New account”.",
  entryStep2Kicker:"Step 2 / 3 · Choose Shop Type",
  entryShopTitle:"Which shop type are you running?",
  entryShopSubtitle:"Choose carefully — once selected, it cannot be changed later. Future visits open straight to your dashboard.",
@@ -3296,7 +3296,7 @@ function describeAuthError(err){
  if(code==="auth/operation-not-allowed")return{kind:"provider",summary:t("authErrProviderDisabled"),showRedirect:false};
  if(code==="auth/network-request-failed")return{kind:"network",summary:t("authErrNetwork"),showRedirect:false};
  if(code==="auth/no-config")return{kind:"config",summary:t("authErrNoKey"),showRedirect:false};
- return{kind:"other",summary:t("loginFailed")+(err?.message||code||"Unknown error"),showRedirect:true};
+ return{kind:"other",summary:language==="en"?"Sign-in did not complete. Please try again, or use Email & Password below.":"লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন, অথবা নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",showRedirect:true};
 }
 let gisLoadPromise=null,gisInitializedClient="",gisPendingResolver=null;
 async function handleGisCredential(response){
@@ -3797,6 +3797,54 @@ async function signInWithPasskey(uiPrefix="entry"){
   setWsAuthError(err?.message||"Passkey sign-in failed");
  }
 }
+const COMMON_PASSWORDS_CLIENT=new Set(["password","password1","password123","12345678","123456789","1234567890","qwerty123","11111111","abc12345","abcd1234","admin123","welcome1","bangladesh","bangladesh1","dhaka123","sera1234","business1","bkash123","nagad123","freefire","pubg1234"]);
+function newPasswordProblem(password,email=""){
+ const pw=String(password||"");
+ if(pw.length<8||pw.length>128||!/[A-Za-z]/.test(pw)||!/[0-9]/.test(pw))return language==="en"?"Use at least 8 characters with a letter and a number.":"কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা দিন।";
+ if(COMMON_PASSWORDS_CLIENT.has(pw.toLowerCase()))return language==="en"?"That password is too common. Choose a stronger one.":"এই পাসওয়ার্ডটি খুব সহজ ও পরিচিত। অন্য একটি শক্ত পাসওয়ার্ড দিন।";
+ const local=String(email||"").split("@")[0].toLowerCase().replace(/[^a-z0-9]/g,"");
+ if(local.length>=4&&pw.toLowerCase().replace(/[^a-z0-9]/g,"").includes(local))return language==="en"?"Do not put your email name in the password.":"পাসওয়ার্ডে নিজের ইমেইলের নাম রাখা যাবে না।";
+ return "";
+}
+function passwordStrengthLabel(password){
+ const pw=String(password||"");
+ if(!pw)return{text:"",cls:""};
+ if(newPasswordProblem(pw))return{text:language==="en"?"Weak password — 8+ characters, letter + number, not a common one.":"দুর্বল পাসওয়ার্ড — ৮+ অক্ষর, অক্ষর + সংখ্যা, পরিচিত পাসওয়ার্ড নয়।",cls:"is-weak"};
+ let score=0;
+ if(pw.length>=12)score++;
+ if(/[A-Z]/.test(pw)&&/[a-z]/.test(pw))score++;
+ if(/[^A-Za-z0-9]/.test(pw))score++;
+ if(score>=2)return{text:language==="en"?"Strong password ✓":"শক্ত পাসওয়ার্ড ✓",cls:"is-strong"};
+ return{text:language==="en"?"Okay password. Longer or with a symbol (#, @) is stronger.":"চলবে। আরও লম্বা বা চিহ্ন (#, @) দিলে আরও শক্ত হবে।",cls:"is-ok"};
+}
+function bindPasswordTogglesAndStrength(){
+ document.querySelectorAll("[data-toggle-password]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+   const input=$(btn.dataset.togglePassword);
+   if(!input)return;
+   const show=input.type==="password";
+   input.type=show?"text":"password";
+   btn.setAttribute("aria-pressed",String(show));
+   btn.setAttribute("aria-label",show?(language==="en"?"Hide password":"পাসওয়ার্ড লুকান"):(language==="en"?"Show password":"পাসওয়ার্ড দেখুন"));
+   const icon=btn.querySelector("i");
+   if(icon)icon.className=show?"fa-solid fa-eye-slash":"fa-solid fa-eye";
+   input.focus();
+  });
+ });
+ [["entry-reg-pass","entry-reg-pass-strength"],["ws-reg-pass","ws-reg-pass-strength"]].forEach(([inputId,hintId])=>{
+  const input=$(inputId),hint=$(hintId);
+  if(!input||!hint)return;
+  input.addEventListener("input",()=>{
+   const r=passwordStrengthLabel(input.value);
+   hint.textContent=r.text;
+   hint.className="auth-pass-strength "+r.cls;
+  });
+ });
+ if(!window.PublicKeyCredential||!navigator.credentials?.get){
+  ["entry-passkey-login-btn","ws-passkey-login-btn"].forEach(id=>{const b=$(id);if(b)b.hidden=true;});
+ }
+}
+bindPasswordTogglesAndStrength();
 async function performPasswordAuth({mode,name="",identifier="",password="",submitBtn=null,formEl=null,uiPrefix="entry"}){
  setWsAuthError("");
  const cleanId=String(identifier||"").trim();
@@ -3804,9 +3852,9 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
   setWsAuthError(t("authValidEmailRequired"));
   return;
  }
- if(mode==="register"&&!(password.length>=8&&/[A-Za-z]/.test(password)&&/[0-9]/.test(password))){
-  setWsAuthError(language==="en"?"Use at least 8 characters with a letter and a number.":"কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা দিন।");
-  return;
+ if(mode==="register"){
+  const pwProblem=newPasswordProblem(password,cleanId);
+  if(pwProblem){setWsAuthError(pwProblem);return;}
  }
  if(submitBtn)submitBtn.disabled=true;
  try{
@@ -3858,7 +3906,7 @@ async function performPasswordAuth({mode,name="",identifier="",password="",submi
    }
   }
   if(res&&![404,405,501].includes(res.status)){
-   if(res.status===409&&data?.alreadyExists&&$(uiPrefix+"-login-id")){
+   if(res.status===409&&mode==="register"&&$(uiPrefix+"-login-id")){
     $(uiPrefix+"-login-id").value=cleanId;
    }
    throw new Error(data?.error||`Login server error (${res.status}). Please try again.`);
@@ -11581,6 +11629,15 @@ async function loadAccountSecurityOnce(){
   if($("sec-email-verify-box"))$("sec-email-verify-box").hidden=Boolean(data.emailVerified);
   if(provEl)provEl.textContent=(data.providers||[]).join(" + ")||"-";
   accountMfaEnabled=Boolean(data.mfaEnabled);
+  // Optional security nudge: at most once per 30 days, never a lockout.
+  try{
+   const hasPasskey=Array.isArray(data.passkeys)&&data.passkeys.length>0;
+   const lastNudge=Number(localStorage.getItem("sera-security-nudge-at")||0);
+   if(!data.mfaEnabled&&!hasPasskey&&Date.now()-lastNudge>30*24*60*60*1000&&document.body?.dataset?.entryStage==="app"){
+    localStorage.setItem("sera-security-nudge-at",String(Date.now()));
+    setTimeout(()=>showToast(language==="en"?"Tip: add a Passkey or MFA in Settings for stronger account security.":"পরামর্শ: অ্যাকাউন্ট আরও নিরাপদ করতে সেটিংস থেকে Passkey বা MFA চালু করুন।","info",6000),2500);
+   }
+  }catch{}
   if(mfaStat)mfaStat.textContent=data.mfaEnabled?t("secMfaOn"):t("secMfaOff");
   if(mfaSetupBtn)mfaSetupBtn.hidden=Boolean(data.mfaEnabled);
   if(mfaDisableBtn)mfaDisableBtn.hidden=!Boolean(data.mfaEnabled);
@@ -11762,8 +11819,11 @@ $("sec-mfa-disable-btn")?.addEventListener("click",async()=>{
  const statusEl=$("sec-status-msg");
  if(statusEl)statusEl.textContent="";
  try{
-  const res=await fetch("/api/auth/mfa/disable",{method:"POST",headers:await subAuthHeaders()});
-  if(!res.ok)throw new Error("Could not disable MFA");
+  const code=window.prompt(language==="en"?"Enter the 6-digit authenticator code to turn MFA off:":"MFA বন্ধ করতে Authenticator অ্যাপের ৬ সংখ্যার কোডটি দিন:");
+  if(!code)return;
+  const res=await fetch("/api/auth/mfa/disable",{method:"POST",headers:await subAuthHeaders({"content-type":"application/json"}),body:JSON.stringify({code:code.trim()})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||"Could not disable MFA");
   if($("sec-mfa-setup-box"))$("sec-mfa-setup-box").hidden=true;
   loadAccountSecurity();
  }catch(err){

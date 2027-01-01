@@ -8251,3 +8251,12 @@ body,.btn,input,select,textarea{font-family:"Noto Sans Bengali","Hind Siliguri",
 .sec-activity-row{flex-wrap:wrap;gap:4px 12px}
 .sec-activity-row .hint{overflow-wrap:anywhere}
 @media(max-width:760px){.sidebar .u-name{max-width:none}.inline-form{grid-template-columns:1fr!important}}
+/* Simple login: show/hide password + strength hint */
+.auth-pass-wrap{position:relative;display:block;width:100%}
+.auth-pass-wrap input{width:100%;box-sizing:border-box;padding-right:48px}
+.auth-pass-toggle{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;opacity:.75}
+.auth-pass-toggle:hover,.auth-pass-toggle:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:-2px}
+.auth-pass-strength{min-height:18px;margin:0;font-size:12.5px;line-height:1.4}
+.auth-pass-strength.is-weak{color:#b91c1c}
+.auth-pass-strength.is-ok{color:#b45309}
+.auth-pass-strength.is-strong{color:#047857}

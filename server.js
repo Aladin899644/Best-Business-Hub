@@ -18,6 +18,7 @@ const {
   isValidChallenge,
   validateGoogleIdTokenClaims
 } = require("./lib/app-login-code");
+const { validateNewPassword, LoginGuard } = require("./lib/auth-security");
 
 if (typeof process.loadEnvFile === "function" && fs.existsSync(path.join(__dirname, ".env"))) {
   try {
@@ -406,6 +407,16 @@ const usedBotChallengeNonces = new Map();
 const apiGlobalRateLimits = new Map();
 const ipViolationBuckets = new Map();
 const failedLoginBuckets = new Map();
+const loginGuard = new LoginGuard();
+const LOGIN_LOCKED_ERROR = "অনেকবার ভুল চেষ্টা হয়েছে। নিরাপত্তার জন্য কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।";
+function loginGuardKey(req, identifier) {
+  const norm = normalizeEmailAlias(identifier) || String(identifier || "").trim().toLowerCase().slice(0, 140);
+  return `${getClientIp(req)}|${norm}`;
+}
+function sendLoginLocked(res, retryAfterSec) {
+  res.setHeader("retry-after", String(Math.max(1, retryAfterSec || 60)));
+  return res.status(429).json({ error: LOGIN_LOCKED_ERROR, retryAfterSec: Math.max(1, retryAfterSec || 60) });
+}
 const workspaceDb = Object.create(null);
 
 try {
@@ -730,6 +741,11 @@ function enforceStructuredWaf(req, res) {
   res.status(400).json({ error: "Request rejected by API Security Gateway (WAF)." });
   return false;
 }
+
+app.use("/api/auth", (req, res, next) => {
+  res.setHeader("cache-control", "no-store");
+  next();
+});
 
 // API Security Gateway: Strict CORS Allowlisting, IP Blocking, Global Rate Limit & Request Validation
 app.use("/api", (req, res, next) => {
@@ -4542,6 +4558,7 @@ function issueWorkspaceSession(req, res, userRecord, alias, methodLabel = "passw
   });
   saveWorkspaceSessions();
   clearAuthRateLimit(req);
+  loginGuard.success(loginGuardKey(req, canonicalEmail || displayEmail));
   setWorkspaceAuthCookies(req, res, accessToken, refreshToken, expiresAt);
   recordSecurityEvent({
     type: "LOGIN_SUCCESS",
@@ -4587,22 +4604,18 @@ app.post("/api/auth/register", express.json({ limit: "16kb" }), (req, res) => {
   if (!canonicalEmail) {
     return res.status(400).json({ error: "সঠিক Gmail বা ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)।" });
   }
-  if (!(password.length >= 8 && password.length <= 128 && /[A-Za-z]/.test(password) && /[0-9]/.test(password))) {
-    return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষর, একটি ইংরেজি অক্ষর ও একটি সংখ্যা হতে হবে।" });
+  const pwCheck = validateNewPassword(password, { email: canonicalEmail });
+  if (!pwCheck.ok) {
+    return res.status(400).json({ error: pwCheck.error });
   }
 
   const existingAlias = emailAliases.get(canonicalEmail);
   const existingWs = findWorkspaceUserByIdentifier(displayEmail) || findWorkspaceUserByIdentifier(canonicalEmail);
   if (existingAlias || existingWs) {
-    const providers = existingAlias?.providers?.length ? existingAlias.providers : ["password"];
-    const hasGoogle = providers.includes("google");
+    // No account enumeration: never reveal whether/how the email is
+    // registered (no provider list, no hint). Point to login/recovery.
     return res.status(409).json({
-      error: hasGoogle
-        ? "এই জিমেইলটি আগেই একটি অ্যাকাউন্টের সাথে যুক্ত আছে। নতুন অ্যাকাউন্ট না খুলে 'Google (Gmail) দিয়ে লগইন' অথবা আপনার আগের অ্যাকাউন্টে লগইন / রিকভারি করুন।"
-        : "এই ইমেইল ঠিকানায় আগেই একটি অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন অথবা পাসওয়ার্ড ভুলে গেলে অ্যাকাউন্ট রিকভারি ব্যবহার করুন।",
-      alreadyExists: true,
-      existingProviders: providers,
-      canonicalHint: canonicalEmail.replace(/^(.{2}).*(@.*)$/, "$1***$2")
+      error: "এই ইমেইল দিয়ে নতুন অ্যাকাউন্ট খোলা যাচ্ছে না। আপনার অ্যাকাউন্ট থাকলে লগইন করুন, Google (Gmail) দিয়ে লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে রিকভারি ব্যবহার করুন।"
     });
   }
 
@@ -4683,11 +4696,15 @@ app.post("/api/auth/login", express.json({ limit: "16kb" }), (req, res) => {
   const b = req.body && typeof req.body === "object" ? req.body : {};
   const rawIdentifier = String(b.identifier || b.email || "").trim().toLowerCase().slice(0, 160);
   const password = typeof b.password === "string" ? b.password : "";
+  const guardKey = loginGuardKey(req, rawIdentifier);
+  const guardState = loginGuard.check(guardKey);
+  if (guardState.locked) return sendLoginLocked(res, guardState.retryAfterSec);
   const userRecord = findWorkspaceUserByIdentifier(rawIdentifier);
 
   if (!userRecord || !password) {
     // Perform dummy scrypt to keep timing uniform against email enumeration
     hashPasscode(password || "dummy-pass-timing", "00112233445566778899aabbccddeeff");
+    loginGuard.fail(guardKey);
     trackFailedLogin(req, rawIdentifier);
     return res.status(401).json({ error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।" });
   }
@@ -4695,6 +4712,7 @@ app.post("/api/auth/login", express.json({ limit: "16kb" }), (req, res) => {
   const candidate = Buffer.from(hashPasscode(password, userRecord.salt), "hex");
   const expected = Buffer.from(userRecord.passwordHash, "hex");
   if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+    loginGuard.fail(guardKey);
     trackFailedLogin(req, rawIdentifier);
     return res.status(401).json({ error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।" });
   }
@@ -4746,6 +4764,7 @@ app.post("/api/auth/login/mfa", express.json({ limit: "16kb" }), (req, res) => {
   const userRecord = [...workspaceUsers.values()].find((u) => u.id === challenge.userId);
   if (!alias || !userRecord || !verifyTotpCode(alias.mfaSecret, code)) {
     challenge.attempts = (challenge.attempts || 0) + 1;
+    loginGuard.fail(loginGuardKey(req, challenge.canonicalEmail));
     trackFailedLogin(req, challenge.canonicalEmail);
     if (challenge.attempts >= 5) {
       mfaChallenges.delete(challengeId);
@@ -4961,7 +4980,7 @@ app.post("/api/auth/recover", express.json({ limit: "16kb" }), async (req, res) 
       for (const [k, v] of recoveryTokens.entries()) {
         if (v.canonicalEmail === canonical) recoveryTokens.delete(k);
       }
-      const rawCode = crypto.randomBytes(4).toString("hex").toUpperCase();
+      const rawCode = crypto.randomBytes(5).toString("hex").toUpperCase();
       const tokenHash = hashTokenSha256(`${canonical}:${rawCode}`);
       recoveryTokens.set(tokenHash, {
         canonicalEmail: canonical,
@@ -5001,12 +5020,17 @@ app.post("/api/auth/reset-password", express.json({ limit: "16kb" }), (req, res)
   const canonical = normalizeEmailAlias(b.email || b.identifier || "");
   const code = String(b.recoveryCode || b.code || "").trim().toUpperCase();
   const newPassword = typeof b.newPassword === "string" ? b.newPassword : "";
-  if (!canonical || !code || !(newPassword.length >= 8 && /[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword)) || newPassword.length > 128) {
-    return res.status(400).json({ error: "সঠিক ইমেইল, রিকভারি কোড এবং কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন।" });
+  const pwCheck = validateNewPassword(newPassword, { email: canonical });
+  if (!canonical || !code || !pwCheck.ok) {
+    return res.status(400).json({ error: !canonical || !code ? "সঠিক ইমেইল ও রিকভারি কোড দিন।" : pwCheck.error });
   }
+  const resetGuardKey = loginGuardKey(req, canonical);
+  const resetGuardState = loginGuard.check(resetGuardKey);
+  if (resetGuardState.locked) return sendLoginLocked(res, resetGuardState.retryAfterSec);
   const tokenHash = hashTokenSha256(`${canonical}:${code}`);
   const tokenRec = recoveryTokens.get(tokenHash);
   if (!tokenRec || tokenRec.expiresAt < Date.now() || tokenRec.canonicalEmail !== canonical) {
+    loginGuard.fail(resetGuardKey);
     recoveryTokens.delete(tokenHash);
     return res.status(401).json({ error: "রিকভারি কোডটি ভুল অথবা মেয়াদ শেষ হয়ে গেছে।" });
   }
@@ -5110,10 +5134,11 @@ app.post("/api/auth/set-password", express.json({ limit: "16kb" }), async (req, 
     return res.status(401).json({ error: "Sign in required." });
   }
   const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
-  if (!(newPassword.length >= 8 && /[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword)) || newPassword.length > 128) {
-    return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" });
-  }
   const canonical = normalizeEmailAlias(user.canonicalEmail || user.email || "");
+  const pwCheck = validateNewPassword(newPassword, { email: canonical });
+  if (!pwCheck.ok) {
+    return res.status(400).json({ error: pwCheck.error });
+  }
   if (!canonical) {
     return res.status(400).json({ error: "অ্যাকাউন্টের সাথে বৈধ ইমেইল যুক্ত নেই।" });
   }
@@ -5167,6 +5192,31 @@ app.post("/api/auth/set-password", express.json({ limit: "16kb" }), async (req, 
   alias.updatedAt = nowIso;
   saveWorkspaceUsers();
   saveEmailAliases();
+  // Password change revokes every other session for this account; the
+  // current session (cookie/bearer on this request) stays signed in.
+  const currentAccessHash = (() => {
+    const authHeader = String(req.headers.authorization || "");
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const token = (bearer && /^[a-f0-9]{64}$/i.test(bearer) ? bearer : "") || parseCookies(req).sera_ws_session || "";
+    return token && /^[a-f0-9]{64}$/i.test(token) ? hashTokenSha256(token) : "";
+  })();
+  let revokedSessions = 0;
+  for (const [sid, sess] of workspaceSessions.entries()) {
+    if (sess.userId === wsUser.id && sess.accessTokenHash !== currentAccessHash) {
+      workspaceSessions.delete(sid);
+      revokedSessions += 1;
+    }
+  }
+  if (revokedSessions) saveWorkspaceSessions();
+  recordSecurityEvent({
+    type: "PASSWORD_CHANGED",
+    severity: "warning",
+    category: "auth",
+    req,
+    actor: alias.displayEmail,
+    email: canonical,
+    details: `Password changed; ${revokedSessions} other session(s) revoked`
+  });
   recordAdminAudit("LINK_PASSWORD_AUTH", alias.displayEmail, `Password credential updated on 1-to-1 alias (${alias.primaryUserId})`);
   res.json({ ok: true, providers: alias.providers, hasPassword: true });
 });
@@ -5210,13 +5260,21 @@ app.post("/api/auth/mfa/enable", express.json({ limit: "16kb" }), async (req, re
   res.json({ ok: true, mfaEnabled: true });
 });
 
-app.post("/api/auth/mfa/disable", async (req, res) => {
+app.post("/api/auth/mfa/disable", express.json({ limit: "16kb" }), async (req, res) => {
   if (!verifyCookieOrigin(req)) return res.status(403).json({ error: "Cross-origin request rejected." });
   if (!checkAuthRateLimit(req)) return res.status(429).json({ error: "অনেকবার চেষ্টা করা হয়েছে। অনুগ্রহ করে কয়েক মিনিট পরে আবার চেষ্টা করুন।" });
   const user = await userFromRequest(req);
   if (!user || user.uid === "local-workspace") return res.status(401).json({ error: "Sign in required." });
   const canonical = normalizeEmailAlias(user.canonicalEmail || user.email || "");
   const alias = (canonical && emailAliases.get(canonical)) || findAliasByAnyUid(user.uid);
+  if (alias?.mfaEnabled && alias?.mfaSecret) {
+    // Turning MFA off requires proving possession of the authenticator.
+    const code = String(req.body?.code || "").trim();
+    if (!verifyTotpCode(alias.mfaSecret, code)) {
+      loginGuard.fail(loginGuardKey(req, canonical));
+      return res.status(401).json({ error: "MFA বন্ধ করতে Authenticator অ্যাপের ৬ সংখ্যার কোডটি সঠিকভাবে দিন।" });
+    }
+  }
   if (alias) {
     alias.mfaEnabled = false;
     alias.mfaSecret = "";
@@ -8250,7 +8308,7 @@ app.use(express.static(__dirname, {
     const base = path.basename(filePath).toLowerCase();
     // Versioned URLs (script.js?v=112) are immutable: browsers/CDN keep
     // them a year, saving free-tier bandwidth and repeat loading.
-    const KNOWN_VERSIONS = { "script.js": "136", "boot-loader.js": "5", "boot-init.js": "1", "design-themes.css": "10", "design-themes.js": "4", "style.css": "115", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "4", "landing.js": "2", "all.min.css": "640" };
+    const KNOWN_VERSIONS = { "script.js": "139", "boot-loader.js": "5", "boot-init.js": "1", "design-themes.css": "10", "design-themes.js": "4", "style.css": "116", "due-ledger-engine.js": "108", "payment-gateway-ui.js": "110", "jarvis-assistant.js": "108", "pwa.js": "111", "customer-helpers.js": "4", "landing.js": "2", "all.min.css": "640" };
     const vMatch = /[?&]v=(\d+)/.exec(String(res.req?.originalUrl || ""));
     const versioned = Boolean(vMatch && KNOWN_VERSIONS[base] === vMatch[1]);
     if (versioned && /\.(?:js|css|png|svg|webp|ico|jpg|jpeg|woff2?)$/i.test(base)) {

@@ -1,6 +1,6 @@
 import assert from "node:assert"; import fs from "node:fs";
 const read=f=>fs.readFileSync(new URL(`../${f}`,import.meta.url),"utf8"); let n=0; const ok=(c,m)=>{assert.ok(c,m);n++};
-const script=read("script.js"),index=read("index.html"),landing=read("landing.html"),server=read("server.js"),tools=read("src/data/tools.ts"),design=read("design-themes.js"),css=read("style.css");
+const script=read("script.js"),index=read("index.html"),landing=read("landing.html"),server=read("server.js"),tools=read("src/data/tools.ts"),design=read("design-themes.js"),css=read("style.css"),authSec=read("lib/auth-security.js");
 ok(script.includes("controller.abort(),25000")&&script.includes("২৫ সেকেন্ড"),"1 Jarvis timeout");
 ok(script.includes("localProduct.stock=stock")&&script.includes("renderProductPages();renderDashboardTable"),"2 stock immediate");
 ok(index.includes('id="bkash-webhook-url" type="password"')&&index.includes("bkash-toggle-webhook-btn")&&script.includes("dataset.fullUrl"),"3 webhook masked");
@@ -18,7 +18,7 @@ ok(script.includes("currentUser?.displayName")&&script.includes('showToast(t("se
 ok(script.includes("দোকানের বিক্রি (আলাদা)")&&script.includes("এজেন্ট ক্যাশ বক্স"),"15 agent separation");
 ok(script.includes("withTimeout")&&script.includes("আবার চেষ্টা করুন"),"16 online retry");
 ok(landing.includes('href="/privacy"')&&server.includes('"/terms"')&&server.includes('"/support"'),"17 footer policy");
-ok(index.includes("auth-field-label")&&index.includes('minlength="8"')&&server.includes("একটি ইংরেজি অক্ষর ও একটি সংখ্যা"),"18 login form/password");
+ok(index.includes("auth-field-label")&&index.includes('minlength="8"')&&authSec.includes("একটি ইংরেজি অক্ষর ও একটি সংখ্যা"),"18 login form/password");
 ok(landing.includes('id="guide"')&&!landing.includes("fa-bell"),"19 guide/no public bell");
 ok(!/stationary/i.test(script+index+landing),"20 spelling");
 ok(design.includes('name: "প্রিমিয়াম কাচ + বক্স"')&&index.includes("প্রিমিয়াম কাচ + বক্স (ডিফল্ট)"),"21/22 style names match/easy");
