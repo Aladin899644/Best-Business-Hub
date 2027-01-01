@@ -13,6 +13,11 @@ const { WebSocketServer } = require("ws");
 const QRCode = require("qrcode");
 const subCore = require("./lib/subscription-core");
 const { createSubscriptionFirestore } = require("./lib/subscription-firestore");
+const {
+  AppLoginCodeStore,
+  isValidChallenge,
+  validateGoogleIdTokenClaims
+} = require("./lib/app-login-code");
 
 if (typeof process.loadEnvFile === "function" && fs.existsSync(path.join(__dirname, ".env"))) {
   try {
@@ -1495,6 +1500,9 @@ function getFirebaseConfig() {
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "gen-lang-client-0050429980.firebasestorage.app",
     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "430392829983",
     appId: process.env.FIREBASE_APP_ID || "1:430392829983:web:55c08652b088f4f0d18d2a",
+    oAuthClientId:
+      process.env.GOOGLE_OAUTH_CLIENT_ID ||
+      "430392829983-iu1u6op4a2lauaakfuu2sce333v66rta.apps.googleusercontent.com",
     measurementId: process.env.FIREBASE_MEASUREMENT_ID || ""
   };
 }
@@ -4748,6 +4756,63 @@ app.post("/api/auth/login/mfa", express.json({ limit: "16kb" }), (req, res) => {
   mfaChallenges.delete(challengeId);
   const issued = issueWorkspaceSession(req, res, userRecord, alias, "password+mfa");
   res.json({ ok: true, token: issued.token, expiresIn: issued.expiresIn, accessExpiresAt: issued.accessExpiresAt, user: issued.user });
+});
+
+// App Google-login handoff: the local-first app (http://localhost:<port>)
+// cannot run Google sign-in on its own origin, so the user signs in on this
+// cloud origin and receives a one-time PKCE-bound code to carry back to the
+// app. Codes/tokens are kept in memory only and never logged.
+const appLoginCodes = new AppLoginCodeStore();
+const APP_LOGIN_ERROR = "Gmail লগইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।";
+
+app.post("/api/auth/app-code", express.json({ limit: "16kb" }), async (req, res) => {
+  res.setHeader("cache-control", "no-store");
+  if (!checkAuthRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  const fbUser = await userFromRequest(req);
+  if (!fbUser || !fbUser.verified || !fbUser.uid || fbUser.workspaceAuth || !fbUser.email) {
+    return res.status(401).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  const challenge = String(req.body?.challenge || "").trim();
+  const googleIdToken = String(req.body?.googleIdToken || "").trim();
+  if (!isValidChallenge(challenge) || !googleIdToken || googleIdToken.length > 8192) {
+    return res.status(400).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  const expectedAud = String(
+    process.env.GOOGLE_OAUTH_CLIENT_ID || getFirebaseConfig().oAuthClientId || ""
+  ).trim();
+  let claims = null;
+  try {
+    const response = await fetch(
+      "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(googleIdToken),
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (response.ok) claims = await response.json().catch(() => null);
+  } catch {}
+  if (!validateGoogleIdTokenClaims(claims, { expectedAud, expectedEmail: fbUser.email })) {
+    return res.status(401).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  const code = appLoginCodes.issue({ challenge, googleIdToken });
+  if (!code) {
+    return res.status(429).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  return res.json({ ok: true, code });
+});
+
+app.post("/api/auth/app-code/exchange", express.json({ limit: "16kb" }), async (req, res) => {
+  res.setHeader("cache-control", "no-store");
+  if (!checkAuthRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  const googleIdToken = appLoginCodes.exchange({
+    code: String(req.body?.code || ""),
+    verifier: String(req.body?.verifier || "")
+  });
+  if (!googleIdToken) {
+    return res.status(401).json({ ok: false, error: APP_LOGIN_ERROR });
+  }
+  return res.json({ ok: true, googleIdToken });
 });
 
 app.post("/api/auth/sync-google", express.json({ limit: "16kb" }), async (req, res) => {

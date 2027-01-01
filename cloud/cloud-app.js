@@ -415,7 +415,7 @@ function showLoginStatus(msg) {
 
 function formatAuthError(e) {
   const code = e?.code || "";
-  if (code === "auth/unauthorized-domain") return `Google লগইন করতে ${location.hostname} Firebase Authorized domains-এ যোগ করতে হবে, অথবা উপরের ইমেইল ও পাসওয়ার্ড ফর্ম দিয়ে সরাসরি লগইন করুন।`;
+  if (code === "auth/unauthorized-domain") return "Gmail লগইনে সমস্যা হয়েছে। আবার চেষ্টা করুন, অথবা উপরের ইমেইল ও পাসওয়ার্ড ফর্ম দিয়ে সরাসরি লগইন করুন।";
   if (code === "auth/popup-blocked") return "ব্রাউজার পপআপ ব্লক করেছে। উপরের ইমেইল/পাসওয়ার্ড দিয়ে লগইন করুন বা পপআপ অনুমতি দিন।";
   if (code === "auth/popup-closed-by-user") return "লগইন পপআপ বন্ধ করা হয়েছে।";
   return e?.message || "লগইন করা যায়নি।";

@@ -133,6 +133,7 @@ async function initFirebaseSdk() {
         } catch {}
         if (res?.user) {
           closeAuthHelpModal();
+          maybeCompleteAppLoginFromResult(res).catch(() => {});
         } else if (hadRecentRedirect && Date.now() - hadRecentRedirect < 90000 && !auth.currentUser) {
           setInlineAuthError(t("authRedirectSilentFailed"), true);
           renderGisFallbackButtons(true).catch(() => {});
@@ -551,10 +552,10 @@ function scheduleIdleFeatureScripts(){
 
 const translations={
  bn:{
-  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। OTP verification ব্যবহার করতে Firebase Console-এ Phone Authentication চালু করতে হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের Firebase ডাটায় রাখা হবে। SMS OTP login/verification চালু করতে Firebase Authentication → Phone সেটিং করতে হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
+  appTitle:"সেরা বিজনেস হাব",login:"লগইন / অ্যাকাউন্ট",logout:"লগআউট",dashboard:"ড্যাশবোর্ড",products:"পণ্য তালিকা",electronics:"ইলেকট্রনিক্স পণ্য",computer:"কম্পিউটার সার্ভিস",studioHubMenu:"স্টুডিও",school:"স্কুল কলেজ",print:"কার্ড/ফটো প্রিন্ট",bkash:"বিকাশ এজেন্ট",nagad:"নগদ এজেন্ট",due:"বাকি খাতা",settings:"সেটিং",search:"অনুসন্ধান করুন",monthlyReport:"মাসিকের রিপোর্ট (PDF)",monthlySales:"মাসিক মোট বিক্রি",monthlyProfit:"মাসিক মোট লাভ",totalDue:"মোট বাকি",addNewItem:"নতুন আইটেম যোগ করুন",newProduct:"নতুন পণ্য",recentProducts:"সাম্প্রতিক পণ্য তালিকা",image:"ছবি",productName:"পণ্যের নাম",category:"ক্যাটাগরি",stock:"স্টক",buyPrice:"ক্রয়মূল্য",sellPrice:"বিক্রয়মূল্য",action:"অ্যাকশন",loginToView:"তথ্য দেখতে অনুগ্রহ করে লগইন করুন।",dataLoading:"তথ্য লোড হচ্ছে...",dataLoadRetry:"তথ্য লোডে সমস্যা হয়েছে, আবার চেষ্টা করা হচ্ছে...",grandTotal:"সর্বমোট",addProduct:"পণ্য যোগ করুন",addService:"+ সার্ভিস যোগ করুন",customerService:"কাস্টমার/সার্ভিস",mobile:"মোবাইল নম্বর",serviceDetails:"সার্ভিসের বিবরণ",price:"মূল্য",save:"সেভ",addInfo:"+ তথ্য যোগ করুন",studentName:"শিক্ষার্থীর নাম",class:"শ্রেণি/ক্লাস",fee:"ফি",addOrder:"+ অর্ডার যোগ করুন",customerName:"কাস্টমারের নাম",orderType:"অর্ডারের ধরন (কার্ড/ফটো/প্রিন্ট)",quantity:"পরিমাণ",saveCustomerTransaction:"কাস্টমারের নম্বর / লেনদেন সংরক্ষণ",dueShort:"বাকি",paid:"পরিশোধ",dueAmount:"বাকি টাকা",note:"নোট",languageSettings:"ভাষা",selectLanguage:"ভাষা নির্বাচন করুন",businessInfo:"ব্যবসার তথ্য",businessName:"ব্যবসার নাম",businessMobile:"ব্যবসার মোবাইল নম্বর",address:"ঠিকানা",saveSettings:"সেটিং সেভ করুন",phoneNumbers:"ফোন নম্বর",deleteAllTitle:"সব হিসাব ও ডাটা মুছুন",deleteAll:"সব ডাটা মুছুন",addNewProduct:"নতুন পণ্য যোগ করুন",productImage:"পণ্যের ছবি:",categoryExample:"ক্যাটাগরি (যেমন: ইলেকট্রনিক্স)",stockQuantity:"স্টক পরিমাণ",buyPriceCurrency:"ক্রয়মূল্য (৳)",sellPriceCurrency:"বিক্রয়মূল্য (৳)",add:"যোগ করুন",cancel:"বাতিল",sell:"বিক্রি",delete:"ডিলিট",addStock:"স্টক যোগ",noProducts:"কোনো পণ্য নেই।",noData:"কোনো তথ্য পাওয়া যায়নি।",noRecords:"কোনো তথ্য নেই।",noTransactions:"কোনো লেনদেন নেই।",name:"নাম",phone:"নম্বর",type:"ধরন",amount:"টাকা",status:"স্ট্যাটাস",date:"তারিখ",details:"বিবরণ",className:"শ্রেণি",orderQuantity:"পরিমাণ",deletePrompt:"ডাটা ডিলিট করবেন?",deleteProductPrompt:"পণ্যটি ডিলিট করতে চান?",stockPrompt:"কতটি স্টক যোগ করবেন?",stockEnded:"স্টক শেষ!",invalidStock:"সঠিক স্টক পরিমাণ লিখুন।",loginRequired:"এই অংশ ব্যবহার করতে আগে লগইন করুন!",loginFailed:"লগইন করা যায়নি: ",saveFailed:"ডাটা সেভ করতে সমস্যা হয়েছে: ",actionFailed:"কাজটি সম্পন্ন হয়নি: ",deleted:"পরিশোধিত",dueStatus:"বাকি",saveError:"সেভ করা যায়নি: ",bkashInfo:"এখানে নম্বর আলাদা করে সংরক্ষণ হবে। এই ফর্ম নিজে থেকে bKash-এর আসল অ্যাকাউন্টের লেনদেন পড়বে না; SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।",nagadInfo:"নম্বর ও লেনদেন আলাদাভাবে Firebase-এ সংরক্ষণ হবে। আসল Nagad account-এর transaction automatically পড়ার জন্য Nagad API/merchant access প্রয়োজন।",settingsPhoneHint:"bKash/Nagad নম্বর আপনার নিজের অ্যাকাউন্টের ডাটায় রাখা হবে।",deleteAllHint:"এই অ্যাকাউন্টের পণ্য, বিক্রি, লাভ, বাকি এবং অন্যান্য সংরক্ষিত হিসাব স্থায়ীভাবে মুছে যাবে। Gmail লগইন অ্যাকাউন্ট মুছবে না。",bkashNumber:"বিকাশ নম্বর",nagadNumber:"নগদ নম্বর",saveTransaction:"লেনদেন সেভ",bkashSummary:"বিকাশ হিসাব",nagadSummary:"নগদ হিসাব"
  },
  en:{
-  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",dataLoading:"Loading data...",dataLoadRetry:"Data could not load; retrying...",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. To use OTP verification, enable Phone Authentication in Firebase Console. This form does not read transactions from the actual bKash account.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your Firebase data. To enable SMS OTP login/verification, configure Firebase Authentication → Phone.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
+  appTitle:"Sera Business Hub",login:"Sign In / Account",logout:"Log out",dashboard:"Dashboard",products:"Product List",electronics:"Electronics Products",computer:"Computer Service",studioHubMenu:"Studio",school:"School & College",print:"Card/Photo Printing",bkash:"bKash Agent",nagad:"Nagad Agent",due:"Due Ledger",settings:"Settings",search:"Search",monthlyReport:"Monthly Report (PDF)",monthlySales:"Total Monthly Sales",monthlyProfit:"Total Monthly Profit",totalDue:"Total Due",addNewItem:"Add New Item",newProduct:"New Product",recentProducts:"Recent Products",image:"Image",productName:"Product Name",category:"Category",stock:"Stock",buyPrice:"Buy Price",sellPrice:"Sell Price",action:"Action",loginToView:"Please log in to view data.",dataLoading:"Loading data...",dataLoadRetry:"Data could not load; retrying...",grandTotal:"Grand Total",addProduct:"Add Product",addService:"+ Add Service",customerService:"Customer/Service",mobile:"Mobile Number",serviceDetails:"Service Details",price:"Price",save:"Save",addInfo:"+ Add Information",studentName:"Student Name",class:"Class/Grade",fee:"Fee",addOrder:"+ Add Order",customerName:"Customer Name",orderType:"Order Type (Card/Photo/Print)",quantity:"Quantity",saveCustomerTransaction:"Save Customer Number / Transaction",dueShort:"Due",paid:"Paid",dueAmount:"Due Amount",note:"Note",languageSettings:"Language",selectLanguage:"Select language",businessInfo:"Business Information",businessName:"Business Name",businessMobile:"Business Phone Number",address:"Address",saveSettings:"Save Settings",phoneNumbers:"Phone Numbers",deleteAllTitle:"Delete All Records & Data",deleteAll:"Delete All Data",addNewProduct:"Add New Product",productImage:"Product Image:",categoryExample:"Category (e.g. Electronics)",stockQuantity:"Stock Quantity",buyPriceCurrency:"Buy Price (৳)",sellPriceCurrency:"Sell Price (৳)",add:"Add",cancel:"Cancel",sell:"Sell",delete:"Delete",addStock:"Add Stock",noProducts:"No products found.",noData:"No information found.",noRecords:"No records found.",noTransactions:"No transactions found.",name:"Name",phone:"Phone",type:"Type",amount:"Amount",status:"Status",date:"Date",details:"Details",className:"Class",orderQuantity:"Quantity",deletePrompt:"Delete this record?",deleteProductPrompt:"Delete this product?",stockPrompt:"How many units would you like to add?",stockEnded:"Out of stock!",invalidStock:"Enter a valid stock quantity.",loginRequired:"Please sign in first to use this feature.",loginFailed:"Could not sign in: ",saveFailed:"Could not save data: ",actionFailed:"Action failed: ",deleted:"Paid",dueStatus:"Due",saveError:"Could not save: ",bkashInfo:"This form stores the number separately. It does not read transactions from the actual bKash account; use SMS / Webhook auto-sync.",nagadInfo:"Numbers and transactions are stored separately in Firebase. Reading transactions from the actual Nagad account requires Nagad API/merchant access.",settingsPhoneHint:"bKash/Nagad numbers are stored in your account data.",deleteAllHint:"This permanently deletes this account's products, sales, profit, dues, and other saved records. It does not delete the Gmail login account.",bkashNumber:"bKash Number",nagadNumber:"Nagad Number",saveTransaction:"Save Transaction",bkashSummary:"bKash Records",nagadSummary:"Nagad Records"
  }
 };
 Object.assign(translations.bn,{
@@ -608,8 +609,8 @@ Object.assign(translations.en,{
 });
 Object.assign(translations.bn,{savingFileDetails:"ফাইল আপলোড হয়েছে, হিসাব সেভ হচ্ছে..."});
 Object.assign(translations.en,{savingFileDetails:"File uploaded, saving the record..."});
-Object.assign(translations.bn,{storageBucketMissing:"Firebase Storage bucket পাওয়া যায়নি। Firebase Console-এ Storage চালু করে bucket-এর নাম app config-এর সাথে মিলিয়ে নিন।",uploadRetryExpired:"Storage আপলোডের retry limit শেষ হয়েছে। ইন্টারনেট ও Storage নিয়ম পরীক্ষা করে আবার চেষ্টা করুন।"});
-Object.assign(translations.en,{storageBucketMissing:"Firebase Storage bucket was not found. Enable Storage in Firebase Console and make sure its name matches the app config.",uploadRetryExpired:"The Storage upload retry limit was reached. Check the internet connection and Storage rules, then try again."});
+Object.assign(translations.bn,{storageBucketMissing:"ক্লাউড স্টোরেজ এখন পাওয়া যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",uploadRetryExpired:"Storage আপলোডের retry limit শেষ হয়েছে। ইন্টারনেট ও Storage নিয়ম পরীক্ষা করে আবার চেষ্টা করুন।"});
+Object.assign(translations.en,{storageBucketMissing:"Cloud storage is not available right now. Check your internet connection and try again.",uploadRetryExpired:"The Storage upload retry limit was reached. Check the internet connection and Storage rules, then try again."});
 Object.assign(translations.bn,{
  appearanceSettings:"চেহারা",selectTheme:"থিম নির্বাচন করুন",glassMode:"ডার্ক ট্রান্সপারেন্ট গ্লাস (Dark Glass)",lightMode:"লাইট মোড",darkMode:"ডার্ক মোড",nightMode:"নাইট মোড"
 });
@@ -1121,18 +1122,14 @@ Object.assign(translations.en,{
  adminActive:"Active",adminDisabled:"Disabled",adminCloudUsersCount:"Users",adminFilesLabel:"Files"
 });
 Object.assign(translations.bn,{
- authHelpTitle:"Gmail লগইন সহায়তা",copyDomain:"ডোমেইন কপি",copiedDomain:"ডোমেইন কপি হয়েছে",
- openFirebaseConsole:"Firebase Console খুলুন",retryLogin:"আবার লগইন",redirectLogin:"রিডাইরেক্ট লগইন",
+ authHelpTitle:"Gmail লগইন সহায়তা",retryLogin:"আবার লগইন",redirectLogin:"রিডাইরেক্ট লগইন",
  loggingIn:"লগইন হচ্ছে...",viewAuthFix:"সমাধান দেখুন",
- authErrDomain:"এই ওয়েব ডোমেইনটি Firebase Authentication-এ অনুমোদিত নয়। নিচের ডোমেইনটি Firebase Console-এ যোগ করলে Gmail লগইন সাথে সাথে কাজ করবে:",
- authStep1:"নিচের 'ডোমেইন কপি' বাটনে ক্লিক করে ঠিকানা কপি করুন।",
- authStep2:"'Firebase Console খুলুন' থেকে Authentication → Settings → Authorized domains-এ যান।",
- authStep3:"Add domain চাপুন, ডোমেইনটি পেস্ট করে Save করুন এবং আবার 'আবার লগইন' চাপুন।",
+ authErrDomain:"Gmail লগইনে সমস্যা হয়েছে। আবার চেষ্টা করুন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
  authErrPopupBlocked:"ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিন অথবা নিচের 'রিডাইরেক্ট লগইন' ব্যবহার করুন (ইন-ফ্রেম প্রিভিউ হলে নতুন ট্যাবে ওপেন করুন)।",
  authErrClosed:"লগইন উইন্ডো সম্পন্ন হওয়ার আগেই বন্ধ হয়েছে। নিচের Google বাটন বা ইমেইল-পাসওয়ার্ড দিয়ে লগইন করুন।",
  authRedirectSilentFailed:"ব্রাউজার/অ্যাপ রিডাইরেক্ট সেশন সংরক্ষণ করতে পারেনি। নিচের Google বাটন অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
  useEmailPasswordBtn:"ইমেইল ও পাসওয়ার্ড ব্যবহার করুন",
- authErrProviderDisabled:"Firebase Console → Authentication → Sign-in method থেকে Google Provider চালু (Enable) করুন।",
+ authErrProviderDisabled:"Gmail লগইন এখন চালু নেই। ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন, অথবা কিছুক্ষণ পর আবার চেষ্টা করুন।",
  authErrNetwork:"ইন্টারনেট সংযোগ বা ব্রাউজার কুকি ব্লকার পরীক্ষা করে আবার চেষ্টা করুন।",
  authErrNoKey:"Google লগইন প্রস্তুত করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার Google বাটনে চাপ দিন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
  adminSignInGoogle:"অ্যাডমিন Gmail দিয়ে লগইন করুন",
@@ -1216,8 +1213,7 @@ Object.assign(translations.bn,{
  adminAliasStatusCol:"স্ট্যাটাস"
 });
 Object.assign(translations.en,{
- authHelpTitle:"Gmail Sign-In Help",copyDomain:"Copy Domain",copiedDomain:"Domain copied",
- openFirebaseConsole:"Open Firebase Console",retryLogin:"Retry Sign-In",redirectLogin:"Redirect Sign-In",
+ authHelpTitle:"Gmail Sign-In Help",retryLogin:"Retry Sign-In",redirectLogin:"Redirect Sign-In",
  entryStep1Kicker:"Step 1 / 3 · Account Sign-In",
  entryLoginTitle:"Welcome to Sera Business Hub",
  entryLoginSubtitle:"Sign in first, then choose your branch (Studio Shop or Grocery Store) to open your workspace.",
@@ -1243,15 +1239,12 @@ Object.assign(translations.en,{
  shopModeSwitchedStudio:"Studio Shop permanently selected — all options enabled.",
  shopModeSwitchedGrocery:"Grocery Store permanently selected.",
  loggingIn:"Signing in...",viewAuthFix:"View Fix",
- authErrDomain:"This domain is not authorized in Firebase Authentication yet. Add the domain below in Firebase Console to enable Gmail sign-in:",
+ authErrDomain:"Gmail sign-in ran into a problem. Please try again, or sign in with email and password.",
  authErrPopupBlocked:"Your browser blocked the sign-in popup. Allow popups or use Redirect Sign-In (if inside a preview frame, open the app in a new tab).",
- authStep1:"Click 'Copy Domain' below to copy this hostname.",
- authStep2:"Click 'Open Firebase Console' → Authentication → Settings → Authorized domains.",
- authStep3:"Click Add domain, paste the hostname, Save, and then click 'Retry Sign-In'.",
  authErrClosed:"The sign-in popup closed before completing. Use the Google button below or sign in with Email & Password.",
  authRedirectSilentFailed:"Your browser or PWA blocked the redirect session. Use the Google button below or Email & Password.",
  useEmailPasswordBtn:"Use Email & Password",
- authErrProviderDisabled:"Enable the Google sign-in provider in Firebase Console → Authentication → Sign-in method.",
+ authErrProviderDisabled:"Gmail sign-in is not available right now. Sign in with email and password, or try again later.",
  authErrNetwork:"Check your internet connection or third-party cookie/adblock settings and try again.",
  authErrNoKey:"Google sign-in could not be prepared. Check your internet connection and tap the Google button again, or sign in with Email & Password.",
  adminSignInGoogle:"Sign in with Admin Gmail",
@@ -3143,6 +3136,145 @@ function setInlineAuthError(msg,showHelpBtn=true){
  if(entryErr){entryErr.hidden=!msg;entryErr.textContent=msg||"";}
  if(entryHelp){entryHelp.hidden=!(msg&&showHelpBtn);}
 }
+// --- App Google-login handoff -------------------------------------------
+// The local-first app serves this UI from http://localhost:<port>, where
+// Google sign-in cannot run. Tapping Google in the app therefore goes to
+// the cloud login page with a PKCE challenge; after sign-in there, a
+// one-time code brings the browser back here and is exchanged (with the
+// verifier kept in sessionStorage) for the Google ID token.
+const APP_LOGIN_CLOUD_ORIGIN="https://sera-business-hub.onrender.com";
+const APP_LOGIN_VERIFIER_KEY="sera-app-login-verifier";
+function isLocalAppHost(){
+ return location.hostname==="localhost"||location.hostname==="127.0.0.1";
+}
+function parseAppLoginHandoff(){
+ try{
+  const params=new URLSearchParams(location.search);
+  if(params.get("appLogin")!=="1")return null;
+  const challenge=String(params.get("challenge")||"").trim();
+  if(!/^[a-f0-9]{64}$/i.test(challenge))return null;
+  const returnUrl=new URL(String(params.get("return")||""));
+  if(returnUrl.protocol!=="http:")return null;
+  if(returnUrl.hostname!=="localhost"&&returnUrl.hostname!=="127.0.0.1")return null;
+  if(returnUrl.username||returnUrl.password)return null;
+  return{challenge:challenge.toLowerCase(),returnUrl};
+ }catch{return null}
+}
+let appLoginHandoff=parseAppLoginHandoff();
+let appLoginCompleting=false;
+function appLoginText(bn,en){return language==="en"?en:bn}
+function showAppLoginNotice(){
+ const box=$("app-login-notice");
+ if(!box)return;
+ box.hidden=!appLoginHandoff;
+ const msg=$("app-login-notice-text");
+ if(msg&&appLoginHandoff){
+  msg.textContent=appLoginText(
+   "অ্যাপ থেকে Gmail লগইন: নিচের Google বাটনে লগইন করলেই আবার অ্যাপে ফিরে যাবেন।",
+   "Gmail sign-in from the app: sign in with the Google button below and you will return to the app.");
+ }
+}
+function cancelAppLoginHandoff(){
+ appLoginHandoff=null;
+ try{
+  const params=new URLSearchParams(location.search);
+  ["appLogin","challenge","return"].forEach(k=>params.delete(k));
+  const qs=params.toString();
+  history.replaceState(null,"",location.pathname+(qs?"?"+qs:"")+location.hash);
+ }catch{}
+ showAppLoginNotice();
+ if(currentUser){lastAuthKey="__unset__";handleAuthState(currentUser);}
+}
+async function sha256HexClient(text){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+ return[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function startAppGoogleLoginHandoff(){
+ const msg=appLoginText("Gmail লগইনের জন্য নিরাপদ পেজে যাচ্ছি…","Going to the secure page for Gmail sign-in…");
+ setInlineAuthError(msg,false);
+ showToast(msg,"info",4000);
+ const bytes=new Uint8Array(32);
+ crypto.getRandomValues(bytes);
+ const verifier=btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+ try{sessionStorage.setItem(APP_LOGIN_VERIFIER_KEY,verifier)}catch{}
+ const challenge=await sha256HexClient(verifier);
+ const returnUrl=`http://${location.host}/login`;
+ const target=`${APP_LOGIN_CLOUD_ORIGIN}/login?appLogin=1&challenge=${challenge}&return=${encodeURIComponent(returnUrl)}`;
+ location.assign(target);
+}
+async function completeAppLoginHandoff(googleIdToken){
+ if(!appLoginHandoff||appLoginCompleting||!googleIdToken)return false;
+ appLoginCompleting=true;
+ const failMsg=appLoginText(
+  "Gmail লগইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
+  "Gmail sign-in could not be completed. Please try again, or sign in with email and password.");
+ try{
+  setInlineAuthError(appLoginText("লগইন হয়েছে, অ্যাপে ফিরে যাচ্ছি…","Signed in, returning to the app…"),false);
+  const bearer=await auth?.currentUser?.getIdToken();
+  if(!bearer)throw new Error("no-session");
+  const res=await fetch("/api/auth/app-code",{
+   method:"POST",
+   headers:{"content-type":"application/json",authorization:"Bearer "+bearer},
+   body:JSON.stringify({challenge:appLoginHandoff.challenge,googleIdToken})
+  });
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data?.code)throw new Error("app-code-failed");
+  const back=new URL(appLoginHandoff.returnUrl.href);
+  back.searchParams.set("appCode",data.code);
+  location.replace(back.href);
+  return true;
+ }catch{
+  appLoginCompleting=false;
+  setInlineAuthError(failMsg,false);
+  showToast(failMsg,"warning",6000);
+  return false;
+ }
+}
+async function maybeCompleteAppLoginFromResult(result){
+ if(!appLoginHandoff||!result?.user)return false;
+ let idToken="";
+ try{idToken=fbGoogleAuthProvider?.credentialFromResult(result)?.idToken||""}catch{}
+ if(!idToken)return false;
+ return completeAppLoginHandoff(idToken);
+}
+async function handleAppCodeReturn(){
+ let code="";
+ try{code=new URLSearchParams(location.search).get("appCode")||""}catch{}
+ if(!code)return false;
+ try{
+  const params=new URLSearchParams(location.search);
+  params.delete("appCode");
+  const qs=params.toString();
+  history.replaceState(null,"",location.pathname+(qs?"?"+qs:"")+location.hash);
+ }catch{}
+ let verifier="";
+ try{
+  verifier=sessionStorage.getItem(APP_LOGIN_VERIFIER_KEY)||"";
+  sessionStorage.removeItem(APP_LOGIN_VERIFIER_KEY);
+ }catch{}
+ const failMsg=appLoginText(
+  "Gmail লগইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন, অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।",
+  "Gmail sign-in could not be completed. Please try again, or sign in with email and password.");
+ if(!verifier){setInlineAuthError(failMsg,false);return true}
+ setInlineAuthError(appLoginText("Gmail লগইন সম্পন্ন হচ্ছে…","Completing Gmail sign-in…"),false);
+ try{
+  const res=await fetch("/api/auth/app-code/exchange",{
+   method:"POST",
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({code,verifier})
+  });
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data?.googleIdToken)throw new Error("exchange-failed");
+  await ensureFirebaseAuthReady();
+  if(!auth||!fbGoogleAuthProvider||!fbSignInWithCredential)throw new Error("auth-not-ready");
+  await fbSignInWithCredential(auth,fbGoogleAuthProvider.credential(data.googleIdToken));
+  setInlineAuthError("",false);
+ }catch{
+  setInlineAuthError(failMsg,false);
+  showToast(failMsg,"warning",6000);
+ }
+ return true;
+}
 function describeAuthError(err){
  const code=err?.code||"";
  if(code==="auth/unauthorized-domain")return{kind:"domain",summary:t("authErrDomain"),showRedirect:false};
@@ -3173,6 +3305,10 @@ async function handleGisCredential(response){
  try{
   const cred=fbGoogleAuthProvider.credential(idToken);
   await fbSignInWithCredential(auth,cred);
+  if(appLoginHandoff){
+   const handedOff=await completeAppLoginHandoff(idToken);
+   if(handedOff)return true;
+  }
   closeAuthHelpModal();
   closeAuthModal();
   setInlineAuthError("",false);
@@ -3292,23 +3428,9 @@ async function renderGisFallbackButtons(showEntrySlot=false){
 function openAuthHelpModal(err){
  lastAuthError=err;
  const info=describeAuthError(err);
- const modalEl=$("auth-help-modal"),msgEl=$("auth-help-message"),domBox=$("auth-help-domain-box"),domCode=$("auth-help-domain-code"),stepsEl=$("auth-help-steps"),consoleLink=$("auth-console-link"),redirBtn=$("auth-retry-redirect-btn");
+ const modalEl=$("auth-help-modal"),msgEl=$("auth-help-message"),redirBtn=$("auth-retry-redirect-btn");
  if(msgEl)msgEl.textContent=info.summary;
- if(domBox)domBox.hidden=info.kind!=="domain";
- if(info.kind==="domain"){
-  if(domCode)domCode.textContent=window.location.hostname;
-  if(stepsEl){
-   stepsEl.replaceChildren();
-   [t("authStep1"),t("authStep2"),t("authStep3")].forEach(txt=>{
-    const li=document.createElement("li");li.textContent=txt;stepsEl.appendChild(li);
-   });
-  }
-  if(consoleLink){
-   const pid=encodeURIComponent(firebaseConfig.projectId||"sera-business-hub");
-   consoleLink.href=`https://console.firebase.google.com/project/${pid}/authentication/settings`;
-  }
- }
- if(redirBtn)redirBtn.hidden=!info.showRedirect||!auth||!provider||window.self!==window.top;
+ if(redirBtn)redirBtn.hidden=!info.showRedirect||isLocalAppHost()||!auth||!provider||window.self!==window.top;
  if(info.showRedirect)renderGisFallbackButtons(true).catch(()=>{});
  if(modalEl)modalEl.style.display="flex";
 }
@@ -3343,6 +3465,7 @@ function withAuthTimeout(promise,ms){
  ]);
 }
 async function startGoogleRedirectFallback(reasonMsg){
+ if(isLocalAppHost()){await startAppGoogleLoginHandoff();return true}
  const recent=(()=>{try{return Date.now()-Number(sessionStorage.getItem("sera-google-redir-at")||0)<90000}catch{return false}})();
  if(recent||window.self!==window.top||!auth||!provider||!signInWithRedirect)return false;
  const msg=reasonMsg||(language==="en"?"Popup did not open. Continuing with redirect sign-in...":"পপআপ খোলেনি। এখন রিডাইরেক্ট লগইনে যাচ্ছি, একটু অপেক্ষা করুন...");
@@ -3362,15 +3485,23 @@ async function triggerGoogleLogin(useRedirect=false){
  authLoginBusy=true;authLoginBusySince=Date.now();
  setGoogleLoginLoading(true);
  setInlineAuthError("",false);
- showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
  let redirecting=false;
  try{
+  if(isLocalAppHost()){
+   // Inside the app (localhost origin) Google sign-in cannot run here;
+   // hand off to the secure cloud login page and return with a code.
+   redirecting=true;
+   await startAppGoogleLoginHandoff();
+   return;
+  }
+  showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
   const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
   // Popup must start inside the click gesture: if auth is ready, call
   // signInWithPopup synchronously, before any await, or browsers block it silently.
   if(!useRedirect&&!isStandalonePwa&&auth&&provider&&signInWithPopup){
-   await withAuthTimeout(signInWithPopup(auth,provider),30000);
+   const popupResult=await withAuthTimeout(signInWithPopup(auth,provider),30000);
    closeAuthHelpModal();
+   if(appLoginHandoff)redirecting=await maybeCompleteAppLoginFromResult(popupResult);
    return;
   }
   if(!auth||!provider||!signInWithPopup){
@@ -3395,8 +3526,9 @@ async function triggerGoogleLogin(useRedirect=false){
    const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
    if(gisOk){setInlineAuthError("",false);return;}
   }
-  await withAuthTimeout(signInWithPopup(auth,provider),30000);
+  const popupResult=await withAuthTimeout(signInWithPopup(auth,provider),30000);
   closeAuthHelpModal();
+  if(appLoginHandoff)redirecting=await maybeCompleteAppLoginFromResult(popupResult);
  }catch(e){
   const popupBlocked=e?.code==="auth/popup-blocked"||e?.code==="auth/operation-not-supported-in-this-environment"||e?.code==="auth/popup-timeout";
   const popupClosed=e?.code==="auth/popup-closed-by-user"||e?.code==="auth/cancelled-popup-request";
@@ -3904,6 +4036,7 @@ $("entry-login-theme-btn")?.addEventListener("click",()=>{
 $("entry-shop-logout-btn")?.addEventListener("click",()=>logoutBtn?.click());
 window.__seraAppReady=true;document.getElementById("boot-loading-note")?.remove();
 $("auth-help-close-btn")?.addEventListener("click",closeAuthHelpModal);
+$("app-login-cancel-btn")?.addEventListener("click",cancelAppLoginHandoff);
 $("auth-help-modal")?.addEventListener("click",e=>{if(e.target===$("auth-help-modal"))closeAuthHelpModal()});
 $("auth-retry-popup-btn")?.addEventListener("click",()=>{closeAuthHelpModal();triggerGoogleLogin(false)});
 $("auth-retry-redirect-btn")?.addEventListener("click",()=>{closeAuthHelpModal();triggerGoogleLogin(true)});
@@ -3915,14 +4048,6 @@ $("auth-use-email-btn")?.addEventListener("click",()=>{
  }else{
   openAuthModal("login");
   $("ws-login-id")?.focus();
- }
-});
-$("auth-copy-domain-btn")?.addEventListener("click",async()=>{
- try{
-  await navigator.clipboard.writeText(window.location.hostname);
-  showToast(t("copiedDomain")+": "+window.location.hostname,"success",2600);
- }catch{
-  showToast(window.location.hostname,"info",3000);
  }
 });
 logoutBtn.addEventListener("click",async()=>{
@@ -4336,6 +4461,17 @@ const handleAuthState=user=>{
    return;
   }
   if($("mobile-drawer-user-text"))$("mobile-drawer-user-text").textContent=user?(user.displayName||user.email||"ইউজার"):t("login");
+  if(user&&appLoginHandoff){
+    // Cloud side of the app login handoff: stay on the login page until
+    // the Google sign-in completes and sends the browser back to the app.
+    authInitialSettled=true;
+    authMode=user.workspaceAuth?"workspace":"firebase";
+    applySignupEntryTab();
+    setEntryStage("login");
+    showAppLoginNotice();
+    dismissBootLoader();
+    return;
+  }
   if(user){
     authInitialSettled=true;
     authMode=user.workspaceAuth?"workspace":"firebase";
@@ -6240,7 +6376,7 @@ async function saveWalletAgentNumber(prefix,{verified=false}={}){
  if(statusEl){
   statusEl.textContent=finalVerified
    ?(language==="en"?`Number ${normalized} verified ✓. Paste SMS or connect SMS Forwarder Webhook above to auto-add transactions.`:`${normalized} নম্বরটি ভেরিফাই হয়েছে ✓। এখন SMS পেস্ট বা Webhook দিয়ে সব লেনদেন অটো যোগ হবে।`)
-   :(language==="en"?`Number ${normalized} saved. Click "Verify via OTP" (requires Firebase Phone Auth) or use SMS / Webhook auto-sync now.`:`${normalized} নম্বরটি সেভ হয়েছে। চাইলে OTP ভেরিফাই করুন অথবা এখনই SMS / Webhook দিয়ে অটো যোগ ব্যবহার করুন।`);
+   :(language==="en"?`Number ${normalized} saved. Click "Verify via OTP" or use SMS / Webhook auto-sync now.`:`${normalized} নম্বরটি সেভ হয়েছে। চাইলে OTP ভেরিফাই করুন অথবা এখনই SMS / Webhook দিয়ে অটো যোগ ব্যবহার করুন।`);
  }
  return true;
 }
@@ -6255,14 +6391,14 @@ async function startWalletPhoneOtp(prefix){
  }
  if(!auth||!auth.currentUser||isWorkspaceMode()||!fbPhoneAuthProvider||!fbRecaptchaVerifier){
   if(statusEl)statusEl.textContent=language==="en"
-   ?"Real SMS OTP requires Google Sign-In + Firebase Phone Authentication enabled in Firebase Console. You can still click Save Number and use SMS / Webhook auto-sync."
-   :"আসল SMS OTP-এর জন্য Gmail দিয়ে লগইন ও Firebase Console → Authentication → Phone চালু থাকতে হবে। তবে 'নম্বর সেভ' করে SMS / Webhook অটো-সিঙ্ক এখনই ব্যবহার করতে পারবেন।";
+   ?"SMS OTP is not available right now. You can still click Save Number and use SMS / Webhook auto-sync."
+   :"SMS OTP এখন পাওয়া যাচ্ছে না। তবে 'নম্বর সেভ' করে SMS / Webhook অটো-সিঙ্ক এখনই ব্যবহার করতে পারবেন।";
   return;
  }
  const btn=$(prefix+"-send-otp-btn");
  walletVerifyState[prefix].sending=true;
  if(btn)btn.disabled=true;
- if(statusEl)statusEl.textContent=language==="en"?"Sending SMS OTP via Firebase...":"Firebase থেকে SMS OTP পাঠানো হচ্ছে...";
+ if(statusEl)statusEl.textContent=language==="en"?"Sending SMS OTP...":"SMS OTP পাঠানো হচ্ছে...";
  try{
   const staleRecaptcha=walletVerifyState[prefix].recaptcha;
   walletVerifyState[prefix].recaptcha=null;
@@ -6300,34 +6436,21 @@ async function startWalletPhoneOtp(prefix){
   const code=err?.code||"";
   let msg=err?.message||"OTP failed";
   if(code==="auth/operation-not-allowed"||/CONFIGURATION_NOT_FOUND/i.test(msg)){
-   if(statusEl){
-    statusEl.textContent=language==="en"
-     ?"Firebase Phone Auth is disabled in Firebase Console. Open "
-     :"Firebase Console-এ Phone Authentication চালু নেই। ";
-    const link=document.createElement("a");
-    const pid=encodeURIComponent(firebaseConfig?.projectId||"gen-lang-client-0050429980");
-    link.href=`https://console.firebase.google.com/project/${pid}/authentication/providers`;
-    link.target="_blank";
-    link.rel="noopener noreferrer";
-    link.textContent=language==="en"?"Authentication → Sign-in method → Phone ↗":"এখান থেকে Phone চালু করুন (Authentication → Sign-in method) ↗";
-    const tail=document.createTextNode(language==="en"
-     ?" to enable Phone (once SMS sends, the 6-digit OTP box opens right below), or click Save Number to use SMS/Webhook auto-sync right now."
-     :" (চালু করলে নিচে ৬ ডিজিটের OTP বসানোর ঘর খুলে যাবে)—অথবা এখনই 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।");
-    statusEl.append(link,tail);
-   }
-   return;
+   msg=language==="en"
+    ?"SMS OTP is not available right now. Click Save Number to use SMS/Webhook auto-sync."
+    :"SMS OTP এখন পাওয়া যাচ্ছে না। 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।";
   }else if(code==="auth/billing-not-enabled"||/BILLING_NOT_ENABLED/i.test(msg)){
    msg=language==="en"
-    ?"Firebase Spark ($0/month) free plan blocks live SMS. Upgrade to Blaze in Firebase Console, add a test number under Phone → Phone numbers for testing, or click Save Number to use SMS/Webhook auto-sync."
-    :"Firebase ফ্রি Spark ($0/month) প্ল্যানে আসল নম্বরে লাইভ SMS বন্ধ থাকে। লাইভ SMS পেতে Firebase-এ Blaze প্ল্যান নিন, অথবা Phone → Phone numbers for testing-এ টেস্ট নম্বর দিয়ে পরীক্ষা করুন, অথবা 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।";
+    ?"Live SMS OTP is not available right now. Click Save Number to use SMS/Webhook auto-sync."
+    :"লাইভ SMS OTP এখন পাওয়া যাচ্ছে না। 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।";
   }else if(code==="auth/unauthorized-domain"||code==="auth/app-not-authorized"){
    msg=language==="en"
-    ?`Add "${location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains.`
-    :`Firebase Console → Authentication → Authorized domains-এ "${location.hostname}" যোগ করুন।`;
+    ?"SMS OTP could not be sent from here. Click Save Number to use SMS/Webhook auto-sync."
+    :"এখান থেকে SMS OTP পাঠানো যায়নি। 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।";
   }else if(code==="auth/too-many-requests"||code==="auth/quota-exceeded"){
    msg=language==="en"
-    ?"SMS quota exceeded or blocked temporarily. Try again later, use a Firebase test phone number, or click Save Number."
-    :"SMS লিমিট পূর্ণ হয়েছে বা সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন, টেস্ট নম্বর ব্যবহার করুন, অথবা 'নম্বর সেভ' চাপুন।";
+    ?"SMS limit reached or blocked temporarily. Try again later, or click Save Number."
+    :"SMS লিমিট পূর্ণ হয়েছে বা সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন, অথবা 'নম্বর সেভ' চাপুন।";
   }else if(code==="auth/invalid-phone-number"){
    msg=language==="en"
     ?"Invalid phone number format. Use 11 digits starting with 01 (e.g., 017XXXXXXXX)."
@@ -6338,8 +6461,8 @@ async function startWalletPhoneOtp(prefix){
     :"reCAPTCHA যাচাই ব্যর্থ হয়েছে। ব্রাউজার এক্সটেনশন/অ্যাড-ব্লকার বন্ধ করে Ctrl+Shift+R দিয়ে রিলোড করে আবার চেষ্টা করুন।";
   }else if(/SMS_REGION|region|blocked/i.test(msg)){
    msg=language==="en"
-    ?"SMS sending for +880 may be blocked in Firebase Authentication → Settings → SMS region policy."
-    :"Firebase Authentication → Settings → SMS region policy-তে বাংলাদেশ (+880) ব্লক থাকতে পারে। সেখান থেকে Allow করে দিন।";
+    ?"SMS could not be sent to this number right now. Click Save Number to use SMS/Webhook auto-sync."
+    :"এই নম্বরে এখন SMS পাঠানো যায়নি। 'নম্বর সেভ' চেপে SMS / Webhook অটো-সিঙ্ক ব্যবহার করুন।";
   }
   if(statusEl)statusEl.textContent=msg;
  }finally{
@@ -12417,6 +12540,8 @@ function enhanceInlineFormFields(){
 }
 enhanceInlineFormFields();
 loadPublicSiteConfig();
+showAppLoginNotice();
+handleAppCodeReturn().catch(()=>{});
 initFirebaseSdk();
 
 window.SeraJarvisBridge={

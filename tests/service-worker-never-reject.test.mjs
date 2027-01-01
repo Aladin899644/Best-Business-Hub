@@ -137,7 +137,7 @@ function navEvent(url) {
 {
   const { listeners } = loadWorker({ cachesImpl: brokenCaches, fetchImpl: deadNetwork });
   const event = {
-    request: new Request('https://sera-business-hub.onrender.com/script.js?v=136'),
+    request: new Request('https://sera-business-hub.onrender.com/script.js?v=138'),
     response: null,
     respondWith(promise) { event.response = Promise.resolve(promise); },
     waitUntil() {}

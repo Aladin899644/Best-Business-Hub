@@ -46,9 +46,9 @@ ok(script.includes("চার্জ ও সীমা দোকানে এস�
 ok(design.includes(".sidebar-shop-status strong,") && design.includes("color:var(--sera-sidebar-ink);opacity:1"), "sidebar shop type uses sidebar ink in all styles");
 // Cache markers consistent everywhere.
 for (const [name, s] of [["index", index], ["sw", sw], ["server", server]]) {
-  ok(s.includes("script.js?v=136") || name === "server", `${name} script marker`);
+  ok(s.includes("script.js?v=138") || name === "server", `${name} script marker`);
 }
 ok(index.includes("style.css?v=115") && index.includes("design-themes.css?v=10"), "index css markers bumped");
-ok(sw.includes("sera-business-hub-v150") && sw.includes("style.css?v=115") && sw.includes("design-themes.css?v=10"), "SW precache markers match");
+ok(sw.includes("sera-business-hub-v152") && sw.includes("style.css?v=115") && sw.includes("design-themes.css?v=10"), "SW precache markers match");
 ok(server.includes('"script.js": "136"') && server.includes('"style.css": "115"') && server.includes('"design-themes.css": "10"'), "server immutable versions match");
 console.log(`live-remaining-2026-12-31: ${n} checks passed`);

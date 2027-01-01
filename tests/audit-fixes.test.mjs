@@ -73,8 +73,8 @@ ok(!/views: [1-9]/.test(circ) && !/deadline: "20/.test(circ), "demo circulars no
 
 // Cache versions bumped together
 const index = read("index.html");
-ok(index.includes("script.js?v=136"), "index script v136");
-ok(sw.includes('sera-business-hub-v150') && sw.includes("script.js?v=136"), "SW v150 + script v136");
+ok(index.includes("script.js?v=138"), "index script v138");
+ok(sw.includes('sera-business-hub-v152') && sw.includes("script.js?v=138"), "SW v152 + script v138");
 ok(index.includes("boot-loader.js?v=5") && sw.includes("boot-loader.js?v=5"), "boot-loader v5");
 
 console.log(`audit-fixes: ${n} checks passed`);

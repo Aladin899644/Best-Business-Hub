@@ -78,7 +78,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="preload" href="script.js?v=136" as="script" crossorigin>
+  <link rel="preload" href="script.js?v=138" as="script" crossorigin>
   <link rel="stylesheet" href="style.css?v=115">
   <link rel="stylesheet" href="design-themes.css?v=10">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=640">
@@ -125,6 +125,10 @@
     <button type="button" id="entry-google-login-btn" class="btn btn-primary entry-google-btn">
       <i class="fa-brands fa-google"></i> <span data-i18n="loginGoogleOption">Google (Gmail) দিয়ে লগইন</span>
     </button>
+    <div id="app-login-notice" class="status-box" role="status" aria-live="polite" hidden style="margin-top:8px;background:#ecfdf5;border:1px solid #34d399;color:#065f46;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5">
+      <span id="app-login-notice-text">অ্যাপ থেকে Gmail লগইন: নিচের Google বাটনে লগইন করলেই আবার অ্যাপে ফিরে যাবেন।</span>
+      <button type="button" id="app-login-cancel-btn" class="auth-link-btn" style="display:block;margin-top:6px">ওয়েবসাইটেই থাকুন</button>
+    </div>
     <div id="entry-google-error-banner" class="status-box" role="alert" aria-live="polite" hidden style="margin-top:8px;background:#fef2f2;border:1px solid #f87171;color:#b91c1c;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5"></div>
     <button type="button" id="entry-passkey-login-btn" class="btn btn-secondary entry-google-btn" style="margin-top:8px">
       <i class="fa-solid fa-fingerprint"></i> <span data-i18n="authPasskeyLoginBtn">Passkey / বায়োমেট্রিক দিয়ে লগইন</span>
@@ -2651,14 +2655,6 @@
   <div class="modal-content auth-help-modal-content">
     <h3 id="auth-help-title" data-i18n="authHelpTitle">লগইন সহায়তা</h3>
     <p id="auth-help-message" class="hint"></p>
-    <div id="auth-help-domain-box" class="sell-wallet-box" hidden>
-      <div class="sell-shop-wallet">
-        <code id="auth-help-domain-code"></code>
-        <button type="button" id="auth-copy-domain-btn" class="jarvis-copy-btn" data-i18n="copyDomain">ডোমেইন কপি</button>
-      </div>
-      <ol id="auth-help-steps" class="auth-help-steps"></ol>
-      <a id="auth-console-link" class="btn btn-secondary" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-up-right-from-square"></i> <span data-i18n="openFirebaseConsole">Firebase Console খুলুন</span></a>
-    </div>
     <div id="auth-help-gis-wrap" class="gis-btn-slot" hidden></div>
     <div class="modal-actions">
       <button type="button" id="auth-retry-popup-btn" class="btn btn-primary"><i class="fa-brands fa-google"></i> <span data-i18n="retryLogin">আবার লগইন</span></button>
@@ -2968,6 +2964,6 @@
 <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden></div>
 <script src="pwa.js?v=111" defer></script>
 <script src="customer-helpers.js?v=4" defer></script>
-<script type="module" src="script.js?v=136"></script>
+<script type="module" src="script.js?v=138"></script>
 </body>
 </html>
