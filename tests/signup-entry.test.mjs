@@ -62,8 +62,8 @@ assert.equal((landing.match(/href="\/login\?signup=1"/g) || []).length, 5, "five
 ok(landing.includes('href="/login">লগইন</a>'), "plain login link remains login, not signup");
 
 // Cache bump so returning visitors receive the fix.
-ok(index.includes("script.js?v=139") && sw.includes("script.js?v=139"), "script v139 in index + SW precache");
-ok(sw.includes("sera-business-hub-v153"), "SW v153");
-ok(server.includes('"script.js": "139"'), "server immutable-cache version knows script v139");
+ok(index.includes("script.js?v=140") && sw.includes("script.js?v=140"), "script v139 in index + SW precache");
+ok(sw.includes("sera-business-hub-v154"), "SW v153");
+ok(server.includes('"script.js": "140"'), "server immutable-cache version knows script v139");
 
 console.log(`signup-entry: ${n} checks passed`);

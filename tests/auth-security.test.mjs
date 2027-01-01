@@ -67,6 +67,6 @@ ok(script.includes("bindPasswordTogglesAndStrength"), "toggle/strength wired");
 ok(script.includes("sera-security-nudge-at"), "optional MFA/passkey nudge, throttled");
 ok(script.includes('b.hidden=true') && script.includes("PublicKeyCredential"), "passkey button hidden when unsupported");
 ok(!script.includes('t("loginFailed")+(err?.message'), "raw auth error not shown");
-ok(index.includes("script.js?v=139") && sw.includes("sera-business-hub-v153"), "cache versions bumped");
+ok(index.includes("script.js?v=140") && sw.includes("sera-business-hub-v154"), "cache versions bumped");
 
 console.log(`auth-security: ${n} checks passed`);

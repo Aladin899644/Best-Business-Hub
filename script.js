@@ -121,9 +121,12 @@ async function initFirebaseSdk() {
         new Promise(resolve => setTimeout(resolve, 2500))
       ]).catch(() => {});
 
-      if (firebaseConfig.oAuthClientId) {
-        ensureGisInitialized().catch(() => {});
-      }
+      // Google Identity Services (One Tap / GIS button) is intentionally
+      // never initialized: its OAuth client has no registered JavaScript
+      // origin for the app (localhost) or this site, so it only produced
+      // Google's origin_mismatch developer error page for end users.
+      // Google sign-in uses the Firebase popup/redirect flow instead, and
+      // inside the app it hands off to the authorized cloud origin.
 
       getRedirectResult(auth).then(res => {
         let hadRecentRedirect = 0;
@@ -3147,17 +3150,28 @@ const APP_LOGIN_VERIFIER_KEY="sera-app-login-verifier";
 function isLocalAppHost(){
  return location.hostname==="localhost"||location.hostname==="127.0.0.1";
 }
+const APP_LOGIN_HANDOFF_KEY="sera-app-login-handoff";
 function parseAppLoginHandoff(){
  try{
   const params=new URLSearchParams(location.search);
-  if(params.get("appLogin")!=="1")return null;
-  const challenge=String(params.get("challenge")||"").trim();
+  let challenge="",returnRaw="";
+  if(params.get("appLogin")==="1"){
+   challenge=String(params.get("challenge")||"").trim();
+   returnRaw=String(params.get("return")||"");
+  }else{
+   // Firebase redirect sign-in may return without the original query;
+   // restore the handoff saved before redirecting to Google.
+   const saved=JSON.parse(sessionStorage.getItem(APP_LOGIN_HANDOFF_KEY)||"null");
+   if(saved){challenge=String(saved.challenge||"");returnRaw=String(saved.returnUrl||"");}
+  }
   if(!/^[a-f0-9]{64}$/i.test(challenge))return null;
-  const returnUrl=new URL(String(params.get("return")||""));
+  const returnUrl=new URL(returnRaw);
   if(returnUrl.protocol!=="http:")return null;
   if(returnUrl.hostname!=="localhost"&&returnUrl.hostname!=="127.0.0.1")return null;
   if(returnUrl.username||returnUrl.password)return null;
-  return{challenge:challenge.toLowerCase(),returnUrl};
+  const handoff={challenge:challenge.toLowerCase(),returnUrl};
+  try{sessionStorage.setItem(APP_LOGIN_HANDOFF_KEY,JSON.stringify({challenge:handoff.challenge,returnUrl:returnUrl.href}))}catch{}
+  return handoff;
  }catch{return null}
 }
 let appLoginHandoff=parseAppLoginHandoff();
@@ -3176,6 +3190,7 @@ function showAppLoginNotice(){
 }
 function cancelAppLoginHandoff(){
  appLoginHandoff=null;
+ try{sessionStorage.removeItem(APP_LOGIN_HANDOFF_KEY)}catch{}
  try{
   const params=new URLSearchParams(location.search);
   ["appLogin","challenge","return"].forEach(k=>params.delete(k));
@@ -3219,6 +3234,7 @@ async function completeAppLoginHandoff(googleIdToken){
   });
   const data=await res.json().catch(()=>null);
   if(!res.ok||!data?.code)throw new Error("app-code-failed");
+  try{sessionStorage.removeItem(APP_LOGIN_HANDOFF_KEY)}catch{}
   const back=new URL(appLoginHandoff.returnUrl.href);
   back.searchParams.set("appCode",data.code);
   location.replace(back.href);
@@ -3319,111 +3335,21 @@ async function handleGisCredential(response){
   return false;
  }
 }
+// GIS / One Tap is disabled on every origin (app localhost, cloud site,
+// PWA): the OAuth client's registered JavaScript origins do not include
+// these, so GIS only showed Google's origin_mismatch developer error.
+// These stubs keep old call sites safe without ever loading the GIS client.
 function ensureGisInitialized(){
- const clientId=String(firebaseConfig?.oAuthClientId||PUBLIC_FIREBASE_CONFIG.oAuthClientId||"").trim();
- if(!clientId)return Promise.resolve(false);
- if(window.google?.accounts?.id&&gisInitializedClient===clientId)return Promise.resolve(true);
- if(!gisLoadPromise){
-  gisLoadPromise=new Promise(resolve=>{
-   if(window.google?.accounts?.id){resolve(true);return;}
-   const existing=document.querySelector('script[data-sera-gis="1"]');
-   if(existing){
-    existing.addEventListener("load",()=>resolve(Boolean(window.google?.accounts?.id)),{once:true});
-    existing.addEventListener("error",()=>resolve(false),{once:true});
-    setTimeout(()=>resolve(Boolean(window.google?.accounts?.id)),5000);
-    return;
-   }
-   const sc=document.createElement("script");
-   sc.src="https://accounts.google.com/gsi/client";
-   sc.async=true;
-   sc.defer=true;
-   sc.dataset.seraGis="1";
-   const timer=setTimeout(()=>resolve(Boolean(window.google?.accounts?.id)),6000);
-   sc.onload=()=>{clearTimeout(timer);resolve(Boolean(window.google?.accounts?.id));};
-   sc.onerror=()=>{clearTimeout(timer);resolve(false);};
-   document.head.appendChild(sc);
-  }).then(ok=>{
-   if(!ok){gisLoadPromise=null;return false;}
-   try{
-    window.google.accounts.id.initialize({
-     client_id:clientId,
-     callback:async resp=>{
-      const okCred=await handleGisCredential(resp);
-      if(gisPendingResolver){
-       const fn=gisPendingResolver;
-       gisPendingResolver=null;
-       fn(okCred);
-      }
-     },
-     use_fedcm_for_prompt:true,
-     itp_support:true,
-     context:"signin",
-     cancel_on_tap_outside:false
-    });
-    gisInitializedClient=clientId;
-    return true;
-   }catch{
-    gisLoadPromise=null;
-    return false;
-   }
-  });
- }
- return gisLoadPromise;
+ return Promise.resolve(false);
 }
 async function tryGisOneTapPrompt(){
- const ready=await ensureGisInitialized();
- if(!ready||!window.google?.accounts?.id)return false;
- return new Promise(resolve=>{
-  let settled=false;
-  const finish=val=>{
-   if(settled)return;
-   settled=true;
-   if(gisPendingResolver===onCred)gisPendingResolver=null;
-   clearTimeout(displayGuard);
-   resolve(Boolean(val));
-  };
-  const onCred=ok=>finish(ok);
-  gisPendingResolver=onCred;
-  const displayGuard=setTimeout(()=>finish(false),2500);
-  try{
-   window.google.accounts.id.prompt(notification=>{
-    if(notification.isDisplayed?.()){
-     clearTimeout(displayGuard);
-     setTimeout(()=>finish(false),20000);
-    }else if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()||notification.isDismissedMoment?.()){
-     finish(false);
-    }
-   });
-  }catch{
-   finish(false);
-  }
- });
+ return false;
 }
-async function renderGisFallbackButtons(showEntrySlot=false){
- const ready=await ensureGisInitialized();
- if(!ready||!window.google?.accounts?.id)return false;
- const slots=[$("auth-help-gis-wrap")];
- if(showEntrySlot)slots.push($("entry-gis-fallback"));
- let renderedAny=false;
- slots.forEach(slot=>{
-  if(!slot)return;
-  try{
-   slot.replaceChildren();
-   const w=Math.min(340,Math.max(220,Math.floor((slot.parentElement?.clientWidth||320)-24)));
-   window.google.accounts.id.renderButton(slot,{
-    type:"standard",
-    theme:"outline",
-    size:"large",
-    text:"continue_with",
-    shape:"pill",
-    width:w,
-    locale:language==="en"?"en":"bn"
-   });
-   slot.hidden=false;
-   renderedAny=true;
-  }catch{}
+async function renderGisFallbackButtons(){
+ [$("auth-help-gis-wrap"),$("entry-gis-fallback")].forEach(slot=>{
+  if(slot){slot.replaceChildren();slot.hidden=true;}
  });
- return renderedAny;
+ return false;
 }
 function openAuthHelpModal(err){
  lastAuthError=err;
@@ -3495,6 +3421,20 @@ async function triggerGoogleLogin(useRedirect=false){
    return;
   }
   showToast(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...","info",2500);
+  if(appLoginHandoff){
+   // Cloud side of the app handoff, running inside the app's Electron /
+   // Android WebView window where popups are unreliable. Use the Firebase
+   // redirect flow in this same window; the handoff is kept in
+   // sessionStorage so the return to this page can complete it.
+   if(!auth||!provider||!signInWithRedirect){
+    await withAuthTimeout(ensureFirebaseAuthReady(),12000).catch(()=>false);
+   }
+   if(!auth||!provider||!signInWithRedirect)throw{ code:"auth/no-config",message:t("authErrNoKey")};
+   redirecting=true;
+   try{sessionStorage.setItem("sera-google-redir-at",String(Date.now()))}catch{}
+   await signInWithRedirect(auth,provider);
+   return;
+  }
   const isStandalonePwa=Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches||window.navigator?.standalone===true);
   // Popup must start inside the click gesture: if auth is ready, call
   // signInWithPopup synchronously, before any await, or browsers block it silently.
@@ -3522,9 +3462,9 @@ async function triggerGoogleLogin(useRedirect=false){
    throw {code:"auth/operation-not-supported-in-this-environment",message:"Redirect sign-in unavailable here"};
   }
   if(isStandalonePwa){
-   setInlineAuthError(language==="en"?"Opening Google sign-in...":"Google লগইন খুলছে, একটু অপেক্ষা করুন...",false);
-   const gisOk=await withAuthTimeout(tryGisOneTapPrompt(),8000).catch(()=>false);
-   if(gisOk){setInlineAuthError("",false);return;}
+   // No One Tap (origin_mismatch); redirect works in installed PWAs.
+   redirecting=await startGoogleRedirectFallback(language==="en"?"Continuing with redirect sign-in...":"রিডাইরেক্ট লগইনে যাচ্ছি, একটু অপেক্ষা করুন...");
+   if(redirecting)return;
   }
   const popupResult=await withAuthTimeout(signInWithPopup(auth,provider),30000);
   closeAuthHelpModal();

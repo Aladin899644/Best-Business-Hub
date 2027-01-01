@@ -110,7 +110,7 @@ ok(index.includes('id="app-login-notice"'), "cloud app-login notice element");
 ok(script.includes("function parseAppLoginHandoff()"), "appLogin param parser");
 ok(script.includes('returnUrl.hostname!=="localhost"&&returnUrl.hostname!=="127.0.0.1"'), "strict return host check");
 ok(script.includes("credentialFromResult(result)?.idToken"), "popup/redirect token extraction");
-ok(script.includes("completeAppLoginHandoff(idToken)"), "GIS credential completes handoff");
+ok(script.includes("completeAppLoginHandoff(idToken)"), "google credential completes handoff");
 ok(script.includes('fetch("/api/auth/app-code"'), "cloud posts to app-code endpoint");
 ok(script.includes('back.searchParams.set("appCode",data.code)'), "returns to app with code");
 ok(script.includes("appLoginHandoff"), "auth-state guard for handoff");
@@ -130,9 +130,27 @@ ok(server.includes("checkAuthRateLimit(req)"), "auth rate limit reused");
 
 // --- app wrapper versions ---
 const gradle = read("android-apk/app/build.gradle");
-ok(gradle.includes("versionCode 4"), "android versionCode 4");
-ok(gradle.includes('versionName "1.2.1"'), "android versionName 1.2.1");
+ok(gradle.includes("versionCode 5"), "android versionCode 5");
+ok(gradle.includes('versionName "1.2.2"'), "android versionName 1.2.2");
 const winPkg = JSON.parse(read("windows-exe/package.json"));
-ok(winPkg.version === "1.2.1", "windows version 1.2.1");
+ok(winPkg.version === "1.2.2", "windows version 1.2.2");
 
+
+// --- GIS / One Tap fully disabled (origin_mismatch fix) ---
+ok(!script.includes("accounts.google.com/gsi/client"), "GIS client script never loaded");
+ok(!script.includes("accounts.id.initialize"), "GIS never initialized");
+ok(!script.includes("accounts.id.prompt"), "One Tap prompt never shown");
+ok(!script.includes("accounts.id.renderButton"), "GIS button never rendered");
+ok(script.includes("GIS / One Tap is disabled on every origin"), "GIS disabled note present");
+ok(!script.includes("ensureGisInitialized().catch"), "no auto GIS init on firebase load");
+// --- cloud handoff uses redirect, not popup, inside app windows ---
+ok(script.includes("APP_LOGIN_HANDOFF_KEY"), "handoff kept in sessionStorage across redirect");
+const trig2 = script.slice(script.indexOf("async function triggerGoogleLogin"), script.indexOf("async function triggerGoogleLogin") + 3000);
+ok(trig2.includes("if(appLoginHandoff)"), "trigger branches on app handoff");
+ok(trig2.indexOf("signInWithRedirect(auth,provider)") < trig2.indexOf("signInWithPopup(auth,provider)"), "handoff redirect runs before popup path");
+const mainJs = read("windows-exe/main.js");
+ok(mainJs.includes("setUserAgent(cleanUa)"), "electron clean user agent");
+ok(mainJs.includes('app.setName("সেরা বিজনেস হাব")'), "electron app name");
+const mainActivity = read("android-apk/app/src/main/java/com/serabusinesshub/app/MainActivity.java");
+ok(mainActivity.includes('replace("; wv", "")'), "android webview clean user agent");
 console.log(`app-login-handoff: ${n} checks passed`);
