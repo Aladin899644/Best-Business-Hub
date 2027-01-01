@@ -6095,24 +6095,30 @@ app.post("/api/wallet/agent-link", express.json({ limit: "16kb" }), async (req, 
   });
 });
 
-app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urlencoded({ extended: false, limit: "64kb" }), (req, res) => {
+app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urlencoded({ extended: false, limit: "64kb" }), express.text({ type: ["text/plain", "text/*"], limit: "64kb" }), (req, res) => {
   if (req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed." });
   }
   if (!checkRateLimitBucket(webhookRateLimits, req, 60, 60 * 1000)) {
     return res.status(429).json({ error: "Too many webhook requests." });
   }
-  const b = req.body && typeof req.body === "object" ? req.body : {};
+  // SMS Forwarder apps send different shapes: JSON fields, form fields,
+  // or the raw SMS as a plain-text body. Accept all of them.
+  let b = req.body && typeof req.body === "object" ? req.body : {};
+  let plainBody = typeof req.body === "string" ? req.body.trim() : "";
+  if (plainBody.startsWith("{")) {
+    try { const parsedJson = JSON.parse(plainBody); if (parsedJson && typeof parsedJson === "object") { b = parsedJson; plainBody = ""; } } catch { /* keep plain text */ }
+  }
   const q = req.query && typeof req.query === "object" ? req.query : {};
   const token = String(q.token || req.headers["x-webhook-token"] || b.token || "").trim();
   const link = findWalletLinkByToken(token);
   if (!link) {
     return res.status(401).json({ error: "Invalid or missing webhook token." });
   }
-  const rawTitle = String(b.title || q.title || b.app || q.app || "").trim();
-  const rawBody = String(b.message || b.text || b.body || b.msg || b.content || b.sms || b.notification || q.message || q.text || q.msg || q.sms || "").trim();
+  const rawTitle = String(b.title || q.title || b.app || q.app || b.contact || "").trim();
+  const rawBody = String(b.message || b.text || b.body || b.msg || b.content || b.sms || b.notification || b.formatted_message || b.smsBody || b.messageBody || q.message || q.text || q.msg || q.sms || plainBody || "").trim();
   const rawSms = rawTitle && rawBody && !rawBody.toLowerCase().includes(rawTitle.toLowerCase()) ? `${rawTitle} ${rawBody}` : rawBody;
-  const sender = String(b.from || b.sender || b.address || q.from || q.sender || rawTitle || "").trim();
+  const sender = String(b.from || b.sender || b.address || b.sender_number || b.senderNumber || b.originator || q.from || q.sender || rawTitle || "").trim();
   const receiver = String(b.sim || b.receiver || b.to || b.agentNumber || q.sim || q.receiver || q.to || "").trim();
   if (!rawSms) {
     return res.status(400).json({ error: "SMS text field (message/text/body/msg) is required." });
@@ -6120,7 +6126,15 @@ app.all("/api/wallet/sms-webhook", express.json({ limit: "64kb" }), express.urle
   const providerHint = String(q.provider || b.provider || "").trim().toLowerCase();
   const parsedItems = parseMfsSmsBatchServer(rawSms, { sender, receiver, link, providerHint });
   if (!parsedItems.length && !parsedItems.skippedMismatch) {
-    return res.status(422).json({ ok: false, error: "Could not recognize a bKash/Nagad transaction in SMS." });
+    // Valid token but not a transaction (e.g. the forwarder app's
+    // built-in "This is a test message."): acknowledge with 200 so the
+    // app shows success and does not retry; nothing is queued.
+    return res.status(200).json({
+      ok: true,
+      queued: 0,
+      ignored: true,
+      reason: "No bKash/Nagad transaction recognized; message ignored."
+    });
   }
   if (!parsedItems.length && parsedItems.skippedMismatch) {
     return res.status(200).json({

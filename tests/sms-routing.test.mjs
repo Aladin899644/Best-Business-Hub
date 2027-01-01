@@ -132,4 +132,22 @@ moduleData.bkash = [{ sourceColl: "sales", sourceId: "SRCIDBK001", note: "" }];
 assert(client.walletExistingTrxSet("nagad").has("SRCIDNG001"), "smsPaste sourceId counts as duplicate");
 assert(!client.walletExistingTrxSet("bkash").has("SRCIDBK001"), "non-smsPaste sourceId must not false-duplicate");
 
+// Webhook compatibility (SMS Forwarder app, com.frzinapps.smsforward):
+// its built-in test text is not a transaction, so the parser returns
+// null and the endpoint must acknowledge (200, ignored) instead of
+// failing the app's delivery; plain-text bodies must be accepted too.
+assert(server.parseMfsSmsServer("This is a test message.", { link, providerHint: "bkash" }) === null,
+  "forwarder test message is not a transaction");
+const synthBk = server.parseMfsSmsServer(
+  "bKash Cash In Tk 500 from 01700000000. TrxID SYNTHBK001. Balance Tk 1500.",
+  { link, sender: "16247", providerHint: "bkash" });
+assert(synthBk && synthBk.provider === "bkash" && synthBk.type === "cash-in" && synthBk.amount === 500,
+  `synthetic bKash SMS parses: ${JSON.stringify(synthBk)}`);
+assert(serverSrc.includes('express.text({ type: ["text/plain", "text/*"]'),
+  "webhook accepts plain-text SMS bodies");
+assert(serverSrc.includes("ignored: true") && !serverSrc.includes("status(422)"),
+  "unrecognized valid-token message is acknowledged, not failed");
+assert(serverSrc.includes("b.formatted_message") && serverSrc.includes("b.sender_number"),
+  "common forwarder field aliases accepted");
+
 console.log("sms-routing.test.mjs: all assertions passed");
